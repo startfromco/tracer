@@ -41,3 +41,14 @@ export async function getCapturedRequest(id: string): Promise<CapturedRequest | 
   db.close()
   return isCapturedRequest(request) ? request : undefined
 }
+
+/** The history: every request outside a Recording, newest Sent Time first; malformed records are skipped. */
+export async function listCapturedRequests(): Promise<CapturedRequest[]> {
+  const db = await openTracerDb()
+  const records: unknown[] = await db.getAllFromIndex('captured-requests', 'by-sentAt')
+  db.close()
+  return records
+    .filter(isCapturedRequest)
+    .filter((request) => request.recordingId === undefined)
+    .reverse()
+}
