@@ -21,6 +21,7 @@ import { onActivePatternsChanged, readActivePatterns } from '../storage/match-pa
 import { HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RequestDetails } from './RequestDetails'
+import { SidebarHeader } from './SidebarHeader'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
@@ -184,6 +185,11 @@ export function App({ tabId }: { tabId: number }) {
               sidebarToggle.current?.focus()
             }}
           >
+            <SidebarHeader
+              capturing={patterns.length > 0}
+              last={requests.find((request) => request.id === newestOwn)}
+              onOpenMatchPatterns={toggleMatchPatterns}
+            />
             <HistorySidebar
               rows={requests}
               selected={selected}
