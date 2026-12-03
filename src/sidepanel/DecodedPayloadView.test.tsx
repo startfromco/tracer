@@ -129,3 +129,15 @@ test('values clamp to 3 lines; focus shows the full value in a tooltip that Esca
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await vi.waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
 })
+
+test('each row has a Copy value button that shows on hover or focus', () => {
+  show('en=page_view&ep.items=%7B%22a%22%3A1%7D')
+  const row = screen.getByRole('row', { name: /items/ })
+  const copy = within(row).getByRole('button', { name: 'Copy value' })
+  expect(copy.parentElement?.className).toMatch(
+    /opacity-0.*group-hover:opacity-100.*group-focus-within:opacity-100/,
+  )
+  expect(row.className).toContain('group')
+  fireEvent.click(copy)
+  expect(writeText).toHaveBeenCalledWith('{"a":1}')
+})

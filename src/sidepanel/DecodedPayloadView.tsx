@@ -118,7 +118,7 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
               // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
               key={i}
               className={cn(
-                'block border-t',
+                'group block border-t',
                 WIDE.row,
                 plumbing.has(param.section) && 'text-muted-foreground',
               )}
@@ -131,7 +131,7 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
               </td>
               <td
                 className={cn(
-                  'block px-2 pb-1 align-top font-mono text-xs break-all @[35rem]/params:pt-1',
+                  'relative block px-2 pb-1 align-top font-mono text-xs break-all @[35rem]/params:pt-1',
                   WIDE.cell,
                 )}
               >
@@ -147,6 +147,9 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
                     {param.decodedValue}
                   </span>
                 </Tooltip>
+                <div className="absolute top-0.5 right-0.5 bg-background opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                  <CopyButton text={param.decodedValue} label="Copy value" />
+                </div>
               </td>
             </tr>
           ))}
