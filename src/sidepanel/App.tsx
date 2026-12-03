@@ -110,7 +110,7 @@ export function App({ tabId }: { tabId: number }) {
   const after = shownAt >= 0 ? shownAt + 1 : older
   const select = (row: Row) => {
     setSelectedId(row.id)
-    setFollow(row === all[0])
+    setFollow(row.id === newestOwn)
   }
   const onPrevious = current && before >= 0 ? () => select(requests[before]) : undefined
   const onNext = current && after >= 0 && after <= last ? () => select(requests[after]) : undefined

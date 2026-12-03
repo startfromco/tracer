@@ -387,6 +387,18 @@ test('a request from another tab joins the list but never takes the selection', 
   expect(title()).toBe('/next')
 })
 
+test("selecting this tab's newest request keeps following, though another tab has a newer one", async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('old', 'mine')
+  await announce('theirs', 9)
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/old')
+  fireEvent.click(screen.getAllByRole('option')[1])
+  expect(title()).toBe('/mine')
+  await capture('next')
+})
+
 test('j selects the next request in list order and k the previous, but not in text fields or dialogs', async () => {
   render(<App tabId={3} />)
   await capture('one', 'two')
