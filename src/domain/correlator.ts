@@ -47,8 +47,15 @@ interface Exchange {
 const keyOf = (tabId: number, method: string, url: string) =>
   `${tabId} ${method.toUpperCase()} ${url.split('#')[0]}`
 
-/** Holds each exchange until both channels are in, then hands `save` exactly one record for it. */
-export function createCorrelator(save: (request: CapturedRequest) => void, timers: Timers) {
+/**
+ * Holds each exchange until both channels are in, then hands `save` exactly one record for it.
+ * Until then `inFlight` gets the record so far, under the same id, after each observation.
+ */
+export function createCorrelator(
+  save: (request: CapturedRequest) => void,
+  timers: Timers,
+  inFlight: (request: CapturedRequest) => void = () => {},
+) {
   // Insertion order is age order, so iteration finds the oldest exchange first.
   const held = new Map<string, Exchange>()
   const byRequestId = new Map<string, Exchange>()
@@ -73,7 +80,7 @@ export function createCorrelator(save: (request: CapturedRequest) => void, timer
 
   function releaseIfComplete(exchange: Exchange) {
     const { web, page } = exchange
-    if (!web?.outcome) return
+    if (!web?.outcome) return inFlight(toCapturedRequest(exchange, false))
     if (page || !PAGE_VISIBLE_TYPES.has(web.resourceType)) release(exchange)
     else exchange.timers.push(timers.setTimeout(() => release(exchange), PAGE_GRACE_MS))
   }
@@ -86,6 +93,7 @@ export function createCorrelator(save: (request: CapturedRequest) => void, timer
       const exchange = oldestUnmatched(key, 'web') ?? open(key, start.tabId, start.matchedPattern)
       exchange.web = start
       byRequestId.set(start.requestId, exchange)
+      releaseIfComplete(exchange)
     },
     webRequestHeaders(requestId: string, requestHeaders: HttpHeader[]) {
       const web = byRequestId.get(requestId)?.web

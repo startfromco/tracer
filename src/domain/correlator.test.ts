@@ -216,3 +216,22 @@ test('clearing drops held exchanges unsaved', () => {
   vi.advanceTimersByTime(20_000)
   expect(saved).toEqual([])
 })
+
+test('an exchange is announced in flight under its saved id as each channel sees it', () => {
+  const inFlight: CapturedRequest[] = []
+  correlator = createCorrelator(
+    (request) => saved.push(request),
+    { setTimeout, clearTimeout },
+    (request) => inFlight.push(request),
+  )
+  const start = started()
+  correlator.webRequestStarted(start)
+  expect(inFlight).toEqual([expect.objectContaining({ url: 'https://a.com/g/collect?v=2' })])
+  expect(inFlight[0]).not.toHaveProperty('statusCode')
+  correlator.pageObserved(5, page(), 'g/collect')
+  expect(inFlight).toHaveLength(2)
+  expect(inFlight[1]).toMatchObject({ id: inFlight[0].id, requestBody: 'en=page_view' })
+  correlator.webRequestSettled(start.requestId, COMPLETED)
+  expect(inFlight).toHaveLength(2)
+  expect(saved).toEqual([expect.objectContaining({ id: inFlight[0].id })])
+})
