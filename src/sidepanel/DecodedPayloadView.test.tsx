@@ -57,3 +57,18 @@ test('a single Hit has no chips', () => {
   show('en=page_view')
   expect(screen.queryByRole('button', { name: /^1\./ })).toBeNull()
 })
+
+test('the filter narrows parameters by raw key, display key, value, pretty value or label, ignoring case', () => {
+  show('en=page_view&ep.page_type=Home&dl=x&ep.items=%7B%22a%22%3A1%7D')
+  const filter = screen.getByRole('searchbox', { name: 'Filter parameters' })
+  const by = (text: string) => {
+    fireEvent.change(filter, { target: { value: text } })
+    return keys()
+  }
+  expect(by('EP.PAGE')).toEqual(['page_type'])
+  expect(by('PAGE_T')).toEqual(['page_type'])
+  expect(by('home')).toEqual(['page_type'])
+  expect(by('"a": 1')).toEqual(['items'])
+  expect(by('document LOC')).toEqual(['dl'])
+  expect(by('')).toEqual(['en', 'page_type', 'items', 'dl'])
+})

@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, Vendor } from '../domain/vendor'
 import { cn } from './ui/cn'
@@ -8,7 +9,8 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
   // The selection belongs to one Payload; a new request starts back at its first Hit.
   const [selected, setSelected] = useState({ payload, index: 0 })
   const index = selected.payload === payload ? selected.index : 0
-  const params = events[index]?.params ?? []
+  const [filter, setFilter] = useState('')
+  const params = (events[index]?.params ?? []).filter((param) => matches(param, filter))
   return (
     <section className="flex flex-col gap-2">
       {events.length > 1 && (
@@ -30,8 +32,28 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
           ))}
         </div>
       )}
+      <div className="flex items-center gap-1">
+        <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+          <Search className="size-4 shrink-0" aria-hidden />
+          <input
+            type="search"
+            aria-label="Filter parameters"
+            placeholder="Filter by key or value…"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
+          />
+        </label>
+      </div>
       <ParamsTable params={params} />
     </section>
+  )
+}
+
+function matches(param: DecodedParam, filter: string) {
+  const needle = filter.toLowerCase()
+  return [param.key, param.displayKey, param.decodedValue, param.prettyValue, param.label].some(
+    (text) => text?.toLowerCase().includes(needle),
   )
 }
 
