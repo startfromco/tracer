@@ -230,3 +230,13 @@ test('a raw body is cut to its first 256 KB', async () => {
 test('a request without a body saves none', async () => {
   expect(await savedBody(undefined)).toBeUndefined()
 })
+
+test('a matching request with no query and no body is still saved', async () => {
+  await savePattern('a.com/ping')
+  const port = fake.connect(monitorPortName(5))
+  observe(request(5, 'https://a.com/ping'))
+  const [message] = await announced(port, 1)
+  const saved = await getCapturedRequest((message as { id: string }).id)
+  expect(saved).toMatchObject({ query: '' })
+  expect(saved?.requestBody).toBeUndefined()
+})

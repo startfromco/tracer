@@ -187,3 +187,21 @@ test('an announced Captured Request shows its method, URL and query', async () =
   expect(screen.getByText('https://a.com/g/collect?v=2&en=page_view')).toBeDefined()
   expect(screen.getByText('v=2&en=page_view')).toBeDefined()
 })
+
+test('a Captured Request that is not a Hit shows its payload raw, even when empty', async () => {
+  const api = { tabId: 3, sentAt: 1000, matchedPattern: 'api', resourceType: 'xmlhttprequest' }
+  await putCapturedRequest({ ...api, id: 'r1', method: 'GET', url: 'https://a.com/api', query: '' })
+  await putCapturedRequest({
+    ...api,
+    id: 'r2',
+    method: 'POST',
+    url: 'https://a.com/api',
+    query: '',
+    requestBody: '{"a":1}',
+  })
+  render(<App tabId={3} />)
+  act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' }))
+  expect(await screen.findByText('No payload was sent with this request.')).toBeDefined()
+  act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r2' }))
+  expect(await screen.findByText('"a"')).toBeDefined()
+})
