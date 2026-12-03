@@ -1,0 +1,3 @@
+allowBuilds:
+  # `pnpm prepare` installs the hooks, so lefthook's own postinstall is not needed.
+  lefthook: false
