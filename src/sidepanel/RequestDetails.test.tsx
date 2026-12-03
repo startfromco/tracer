@@ -120,3 +120,34 @@ test('the resource type and matched pattern show from 35rem; narrower they fold 
   expect(fullUrl.classList).toContain('overflow-x-auto')
   expect(fullUrl.classList).toContain('min-[35rem]:hidden')
 })
+
+const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent
+
+test('every captured request shows the Payload, Headers and Response tabs', () => {
+  show(captured({}))
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Payload',
+    'Headers',
+    'Response',
+  ])
+})
+
+test('an API call GET opens on Response, everything else on Payload, and a new selection resets the tab', () => {
+  const apiGet = captured({ id: 'r2', url: 'https://api.example.com/v1/cart?id=7', query: 'id=7' })
+  const { rerender } = show(apiGet)
+  expect(selectedTab()).toBe('Response')
+  const rerenderWith = (request: CapturedRequest) =>
+    rerender(
+      <TooltipProvider>
+        <RequestDetails request={request} />
+      </TooltipProvider>,
+    )
+  rerenderWith(captured({}))
+  expect(selectedTab()).toBe('Payload')
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Headers' }))
+  expect(selectedTab()).toBe('Headers')
+  rerenderWith(captured({ ...apiGet, id: 'r3', method: 'POST' }))
+  expect(selectedTab()).toBe('Payload')
+  rerenderWith(apiGet)
+  expect(selectedTab()).toBe('Response')
+})
