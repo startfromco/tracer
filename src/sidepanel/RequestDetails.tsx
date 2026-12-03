@@ -20,17 +20,18 @@ export function RequestDetails({
   inFlight,
   onPrevious,
   onNext,
+  stepping = true,
 }: {
   request: CapturedRequest
   /** An In-flight Request: sent, not yet completed. */
   inFlight?: boolean
   onPrevious?: () => void
   onNext?: () => void
+  /** False hides Previous and Next, as when the sidebar is docked beside the details. */
+  stepping?: boolean
 }) {
   const [moreInfo, setMoreInfo] = useState(false)
-  const payload = requestPayload(request)
-  const vendor = detectVendor(request.url, payload)
-  const events = vendor?.decode(payload) ?? []
+  const { payload, vendor, events, title } = describeRequest(request)
   const parameters = vendor
     ? events.reduce((sum, event) => sum + event.params.length, 0)
     : apiCallParameterCount(payload)
@@ -53,19 +54,23 @@ export function RequestDetails({
                 <span tabIndex={0}>{`${events[0].name} +${events.length - 1}`}</span>
               </Tooltip>
             ) : (
-              (events[0]?.name ?? new URL(request.url).pathname)
+              title
             )}
           </h1>
           <p className="text-xs text-muted-foreground tabular-nums">
             {summary.filter(Boolean).join(' · ')}
           </p>
         </div>
-        <StepButton label="Previous request" onClick={onPrevious}>
-          <ChevronUp />
-        </StepButton>
-        <StepButton label="Next request" onClick={onNext}>
-          <ChevronDown />
-        </StepButton>
+        {stepping && (
+          <>
+            <StepButton label="Previous request" onClick={onPrevious}>
+              <ChevronUp />
+            </StepButton>
+            <StepButton label="Next request" onClick={onNext}>
+              <ChevronDown />
+            </StepButton>
+          </>
+        )}
       </header>
       <section aria-label="Request metadata" className="mt-2 flex items-center gap-2">
         <span className={CHIP}>{request.method}</span>
@@ -133,6 +138,16 @@ export function RequestDetails({
       </Tabs.Root>
     </article>
   )
+}
+
+/** The request's Payload, Vendor and decoded events, shared by the details card and the sidebar. */
+export function describeRequest(request: CapturedRequest) {
+  const payload = requestPayload(request)
+  const vendor = detectVendor(request.url, payload)
+  const events = vendor?.decode(payload) ?? []
+  // SOURCE.md §8.2: the first event name, else the URL pathname.
+  const title = events[0]?.name ?? new URL(request.url).pathname
+  return { payload, vendor, events, title }
 }
 
 const TABS = [
