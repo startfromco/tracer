@@ -1,5 +1,6 @@
 // Runs in the page's MAIN world (SOURCE §5.2 channel 2). Stays dormant until the bridge
 // hands it a private port, and must never throw, log or change a page request (ADR-0002).
+import { firstMatch } from '../domain/match'
 import {
   PAGE_HOOK_INIT,
   type PageHookApi,
@@ -38,7 +39,7 @@ export function installPageHook(page: Page): void {
   function watched(url: string | URL): string | undefined {
     if (!port) return
     const absolute = new URL(String(url), page.location.href).href
-    return patterns.some((pattern) => absolute.includes(pattern)) ? absolute : undefined
+    return firstMatch(absolute, patterns) === undefined ? undefined : absolute
   }
 
   function post(via: PageHookApi, observation: Observation) {
