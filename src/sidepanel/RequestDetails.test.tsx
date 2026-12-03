@@ -151,3 +151,56 @@ test('an API call GET opens on Response, everything else on Payload, and a new s
   rerenderWith(apiGet)
   expect(selectedTab()).toBe('Response')
 })
+
+const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }))
+
+test('Headers lists request and response headers with counts, including Cookie and Set-Cookie', () => {
+  show(
+    captured({
+      requestHeaders: [
+        { name: 'Cookie', value: 's=1' },
+        { name: 'User-Agent', value: 'Chrome' },
+      ],
+      statusCode: 204,
+      responseHeaders: [{ name: 'Set-Cookie', value: 's=2' }],
+    }),
+  )
+  openTab('Headers')
+  const requestSection = screen.getByRole('region', { name: 'Request headers' })
+  expect(within(requestSection).getByText('2')).toBeDefined()
+  expect(within(requestSection).getByText('Cookie').classList).toContain('font-mono')
+  expect(within(requestSection).getByText('s=1')).toBeDefined()
+  expect(within(requestSection).getByText('Chrome')).toBeDefined()
+  const responseSection = screen.getByRole('region', { name: 'Response headers' })
+  expect(within(responseSection).getByText('1')).toBeDefined()
+  expect(within(responseSection).getByText('Set-Cookie')).toBeDefined()
+  fireEvent.click(within(responseSection).getByRole('button', { name: 'Copy Set-Cookie' }))
+  expect(writeText).toHaveBeenCalledWith('s=2')
+  expect(screen.queryByText(/Page-visible headers only/)).toBeNull()
+})
+
+test('headers seen only by the page-hook carry the page-visible notice', () => {
+  show(captured({ requestHeaders: [], requestHeadersSource: 'pageHook', statusCode: 200 }))
+  openTab('Headers')
+  const requestSection = screen.getByRole('region', { name: 'Request headers' })
+  expect(
+    within(requestSection).getByText(
+      'Page-visible headers only; browser-managed and CORS-hidden headers are unavailable.',
+    ),
+  ).toBeDefined()
+  const responseSection = screen.getByRole('region', { name: 'Response headers' })
+  expect(within(responseSection).queryByText(/Page-visible/)).toBeNull()
+})
+
+test('an In-flight Request shows a spinner and "Waiting for response…" in Response headers and the Response tab', () => {
+  render(
+    <TooltipProvider>
+      <RequestDetails request={captured({})} inFlight />
+    </TooltipProvider>,
+  )
+  openTab('Headers')
+  const responseSection = screen.getByRole('region', { name: 'Response headers' })
+  expect(within(responseSection).getByRole('status').textContent).toBe('Waiting for response…')
+  openTab('Response')
+  expect(screen.getByRole('status').textContent).toBe('Waiting for response…')
+})

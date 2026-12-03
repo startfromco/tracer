@@ -5,7 +5,9 @@ import { type CapturedRequest, isJsonDocument, requestPayload } from '../domain/
 import { hitPairs, splitHits } from '../domain/hit'
 import { detectVendor } from '../domain/vendors'
 import { DecodedPayloadView } from './DecodedPayloadView'
+import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
+import { ResponseView } from './ResponseView'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
@@ -14,10 +16,13 @@ import { Tooltip } from './ui/tooltip'
 /** The Request Details card for one Captured Request (SOURCE.md §8.2–§8.3). A missing step handler disables its button. */
 export function RequestDetails({
   request,
+  inFlight,
   onPrevious,
   onNext,
 }: {
   request: CapturedRequest
+  /** An In-flight Request: sent, not yet completed. */
+  inFlight?: boolean
   onPrevious?: () => void
   onNext?: () => void
 }) {
@@ -117,8 +122,12 @@ export function RequestDetails({
             <RawPayloadView payload={payload} />
           )}
         </Tabs.Content>
-        <Tabs.Content value="headers" className="mt-3" />
-        <Tabs.Content value="response" className="mt-3" />
+        <Tabs.Content value="headers" className="mt-3">
+          <HeadersView request={request} inFlight={inFlight} />
+        </Tabs.Content>
+        <Tabs.Content value="response" className="mt-3">
+          <ResponseView request={request} inFlight={inFlight} />
+        </Tabs.Content>
       </Tabs.Root>
     </article>
   )
