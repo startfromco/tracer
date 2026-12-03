@@ -15,11 +15,14 @@ export async function readActivePatterns(): Promise<string[]> {
   return activePatterns(items[MATCH_PATTERN_CONFIG_KEY] as MatchPatternConfig | undefined)
 }
 
-export function onActivePatternsChanged(listener: (patterns: string[]) => void): void {
-  chrome.storage.onChanged.addListener((changes, area) => {
+/** Returns a function that stops listening. */
+export function onActivePatternsChanged(listener: (patterns: string[]) => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     const change = changes[MATCH_PATTERN_CONFIG_KEY]
     if (area === 'local' && change) listener(activePatterns(change.newValue as MatchPatternConfig))
-  })
+  }
+  chrome.storage.onChanged.addListener(onChanged)
+  return () => chrome.storage.onChanged.removeListener(onChanged)
 }
 
 export async function saveMatchPatternConfig(config: MatchPatternConfig): Promise<void> {

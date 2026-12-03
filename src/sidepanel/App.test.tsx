@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { putCapturedRequest } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
@@ -7,19 +8,114 @@ import { App } from './App'
 
 let fake: ReturnType<typeof installFakeChrome>
 
+/** jsdom has no matchMedia; this one answers `prefers-color-scheme: dark` with `dark`. */
+function preferDark(dark: boolean) {
+  window.matchMedia = (query: string) =>
+    ({ matches: dark && query === '(prefers-color-scheme: dark)' }) as MediaQueryList
+}
+
 beforeEach(() => {
   fake = installFakeChrome()
+  localStorage.clear()
+  document.documentElement.className = ''
+  preferDark(false)
 })
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
+const isDark = () => document.documentElement.classList.contains('dark')
+
+test('the theme starts from the saved choice', () => {
+  localStorage.setItem('tracer:theme', 'dark')
+  render(<App tabId={3} />)
+  expect(isDark()).toBe(true)
+})
+
+test('with no saved choice the theme follows prefers-color-scheme', () => {
+  preferDark(true)
+  render(<App tabId={3} />)
+  expect(isDark()).toBe(true)
+})
+
+test('the theme toggle switches light and dark and saves the choice', () => {
+  render(<App tabId={3} />)
+  const toggle = screen.getByRole('button', { name: 'Dark theme' })
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(toggle)
+  expect(isDark()).toBe(true)
+  expect(localStorage.getItem('tracer:theme')).toBe('dark')
+  fireEvent.click(toggle)
+  expect(isDark()).toBe(false)
+  expect(localStorage.getItem('tracer:theme')).toBe('light')
+})
+
 const panelPort = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
 
-test('shows the empty state before anything is captured', () => {
+test('with no active patterns the main pane says Tracer is not capturing', async () => {
   render(<App tabId={3} />)
-  expect(screen.getByText('No requests captured yet.')).toBeDefined()
+  expect(await screen.findByText("Tracer isn't capturing")).toBeDefined()
+  expect(screen.queryByRole('button', { name: /paste payload/i })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open Match patterns' }))
+  expect(screen.getByRole('heading', { name: 'Match patterns' })).toBeDefined()
+})
+
+test('with active patterns and no request the main pane is waiting for a request', async () => {
+  await fake.chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect'] } })
+  render(<App tabId={3} />)
+  expect(await screen.findByText('Waiting for a request')).toBeDefined()
+  expect(screen.queryByRole('button', { name: /paste payload/i })).toBeNull()
+})
+
+test('the empty state follows pattern changes', async () => {
+  render(<App tabId={3} />)
+  await screen.findByText("Tracer isn't capturing")
+  await act(() => fake.chrome.storage.local.set({ matchPatternConfig: { custom: ['b/ss'] } }))
+  expect(screen.getByText('Waiting for a request')).toBeDefined()
+})
+
+test('the rail holds only Match patterns and the theme toggle', () => {
+  render(<App tabId={3} />)
+  const rail = screen.getByRole('navigation')
+  // jsdom has no layout, so check the Tailwind classes: w-8 is 32px.
+  expect(rail.classList).toContain('w-8')
+  expect(rail.classList).toContain('sticky')
+  const names = within(rail)
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label'))
+  expect(names).toEqual(['Match patterns', 'Dark theme'])
+})
+
+test('Match patterns opens a secondary view and the back button returns', async () => {
+  render(<App tabId={3} />)
+  const railButton = screen.getByRole('button', { name: 'Match patterns' })
+  expect(railButton.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(railButton)
+  expect(railButton.getAttribute('aria-pressed')).toBe('true')
+  const back = screen.getByRole('button', { name: 'Back' })
+  fireEvent.focus(back)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Back to request details')
+  fireEvent.click(back)
+  expect(railButton.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.queryByRole('heading', { name: 'Match patterns' })).toBeNull()
+})
+
+test('every icon-only button has an aria-label', () => {
+  render(<App tabId={3} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Match patterns' }))
+  for (const button of screen.getAllByRole('button')) {
+    if (!button.textContent?.trim()) expect(button.getAttribute('aria-label')).toBeTruthy()
+  }
+})
+
+test('toasts appear bottom-right with square corners', async () => {
+  render(<App tabId={3} />)
+  act(() => void toast('Saved'))
+  const item = (await screen.findByText('Saved')).closest('[data-sonner-toast]') as HTMLElement
+  expect(item.dataset.yPosition).toBe('bottom')
+  expect(item.dataset.xPosition).toBe('right')
+  expect(item.style.borderRadius).toBe('0px')
 })
 
 test('connects to the background for its tab and pings every 20 s', () => {
@@ -47,6 +143,7 @@ test('closing the panel disconnects and stops pinging', () => {
 
 test('a typed Custom pattern is saved on Enter', async () => {
   render(<App tabId={3} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Match patterns' }))
   const input = screen.getByLabelText('Custom pattern')
   fireEvent.change(input, { target: { value: '  g/collect ' } })
   fireEvent.submit(input)

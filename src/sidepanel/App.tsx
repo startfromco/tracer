@@ -1,4 +1,6 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { Filter, Moon, Sun } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Toaster } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import {
   type BackgroundMessage,
@@ -7,12 +9,19 @@ import {
   PING_INTERVAL_MS,
 } from '../domain/messages'
 import { getCapturedRequest } from '../storage/db'
-import { saveMatchPatternConfig } from '../storage/match-patterns'
+import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
+import { MatchPatternsPage } from './MatchPatternsPage'
+import { useTheme } from './theme'
+import { Button } from './ui/button'
+import { Tooltip, TooltipProvider } from './ui/tooltip'
 
-// shortcut: walking skeleton UI; later tickets replace the input and the display.
+type View = 'details' | 'match-patterns'
+
 export function App({ tabId }: { tabId: number }) {
   const [requests, setRequests] = useState<CapturedRequest[]>([])
-  const [pattern, setPattern] = useState('')
+  const [patterns, setPatterns] = useState<string[]>([])
+  const [view, setView] = useState<View>('details')
+  const theme = useTheme()
 
   useEffect(() => {
     const port = chrome.runtime.connect({ name: monitorPortName(tabId) })
@@ -30,32 +39,98 @@ export function App({ tabId }: { tabId: number }) {
     }
   }, [tabId])
 
-  function savePattern(event: FormEvent) {
-    event.preventDefault()
-    const custom = pattern.trim()
-    if (custom) void saveMatchPatternConfig({ custom: [custom] })
-  }
+  useEffect(() => {
+    void readActivePatterns().then(setPatterns)
+    return onActivePatternsChanged(setPatterns)
+  }, [])
+
+  const toggleMatchPatterns = () =>
+    setView(view === 'match-patterns' ? 'details' : 'match-patterns')
 
   return (
-    <main>
-      <h1>Tracer</h1>
-      <form onSubmit={savePattern}>
-        <label>
-          Custom pattern
-          <input value={pattern} onChange={(event) => setPattern(event.target.value)} />
-        </label>
-      </form>
-      {requests.length === 0 ? (
-        <p>No requests captured yet.</p>
-      ) : (
-        <ul>
-          {requests.map((request) => (
-            <li key={request.id}>
-              <span>{request.method}</span> <span>{request.url}</span> <code>{request.query}</code>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+    <TooltipProvider>
+      <div className="flex min-h-screen">
+        <nav
+          aria-label="Tracer"
+          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center justify-end gap-1 border-r py-1"
+        >
+          <Tooltip label="Match patterns">
+            <Button
+              variant="icon"
+              aria-label="Match patterns"
+              aria-pressed={view === 'match-patterns'}
+              onClick={toggleMatchPatterns}
+            >
+              <Filter />
+            </Button>
+          </Tooltip>
+          <Tooltip label={theme.dark ? 'Light theme' : 'Dark theme'}>
+            <Button
+              variant="icon"
+              aria-label="Dark theme"
+              aria-pressed={theme.dark}
+              onClick={theme.toggle}
+            >
+              {theme.dark ? <Sun /> : <Moon />}
+            </Button>
+          </Tooltip>
+        </nav>
+        <main className="main-pane min-w-0 flex-1">
+          {view === 'match-patterns' ? (
+            <MatchPatternsPage onBack={() => setView('details')} />
+          ) : (
+            <Details
+              requests={requests}
+              capturing={patterns.length > 0}
+              onOpenMatchPatterns={() => setView('match-patterns')}
+            />
+          )}
+        </main>
+      </div>
+      <Toaster position="bottom-right" toastOptions={{ style: { borderRadius: 0 } }} />
+    </TooltipProvider>
+  )
+}
+
+function Details({
+  requests,
+  capturing,
+  onOpenMatchPatterns,
+}: {
+  requests: CapturedRequest[]
+  capturing: boolean
+  onOpenMatchPatterns: () => void
+}) {
+  if (requests.length === 0)
+    return capturing ? (
+      <EmptyState title="Waiting for a request">
+        Requests that match your patterns on this tab show up here.
+      </EmptyState>
+    ) : (
+      <EmptyState title="Tracer isn't capturing">
+        Add a Match pattern to start capturing requests on this tab.
+        <Button variant="primary" className="mt-3" onClick={onOpenMatchPatterns}>
+          Open Match patterns
+        </Button>
+      </EmptyState>
+    )
+  // shortcut: raw list from the walking skeleton; the Request Details ticket replaces it.
+  return (
+    <ul>
+      {requests.map((request) => (
+        <li key={request.id} className="font-mono text-xs">
+          <span>{request.method}</span> <span>{request.url}</span> <code>{request.query}</code>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function EmptyState({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center text-center">
+      <p className="font-semibold">{title}</p>
+      <p className="flex flex-col items-center text-muted-foreground">{children}</p>
+    </div>
   )
 }
