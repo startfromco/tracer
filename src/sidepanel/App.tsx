@@ -22,6 +22,7 @@ import { HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RequestDetails } from './RequestDetails'
 import { SidebarHeader } from './SidebarHeader'
+import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
@@ -45,6 +46,7 @@ export function App({ tabId }: { tabId: number }) {
   const wide = useWide()
   const [sidebarOpen, setSidebarOpen] = useState(wide)
   const [pinned, setPinned] = useState(() => localStorage.getItem(PINNED_KEY) === 'true')
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const pinTo = (value: boolean) => {
     localStorage.setItem(PINNED_KEY, String(value))
     setPinned(value)
@@ -186,9 +188,10 @@ export function App({ tabId }: { tabId: number }) {
           <aside
             className={
               wide
-                ? 'sticky top-0 h-screen w-64 shrink-0 overflow-y-auto border-r'
+                ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r'
                 : 'fixed inset-y-0 right-0 left-8 z-40 overflow-y-auto bg-background'
             }
+            style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
               if (wide || event.key !== 'Escape') return
               setSidebarOpen(false)
@@ -210,6 +213,7 @@ export function App({ tabId }: { tabId: number }) {
             />
           </aside>
         )}
+        {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />

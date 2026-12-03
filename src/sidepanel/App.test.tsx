@@ -462,7 +462,7 @@ test('at 560px and wider the sidebar docks at 256px and the details hide Previou
   setWide(true)
   render(<App tabId={3} />)
   await capture('one', 'two')
-  expect(sidebar().classList).toContain('w-64')
+  expect(sidebar().style.width).toBe('256px')
   expect(sidebar().classList).not.toContain('fixed')
   expect(screen.queryByRole('button', { name: 'Previous request' })).toBeNull()
   fireEvent.click(sidebarToggle())
