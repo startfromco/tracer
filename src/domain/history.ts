@@ -67,3 +67,9 @@ function dayLabel(time: number, now: number): string {
   if (day === startOfDay(today - 1)) return 'Yesterday'
   return new Date(time).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
 }
+
+/** The requests in list order, leaving out collapsed sections. */
+export const visibleRows = <T>(days: HistoryDay<T>[], collapsed: ReadonlySet<string>) =>
+  days.flatMap((day) =>
+    day.sections.flatMap((section) => (collapsed.has(section.key) ? [] : section.requests)),
+  )
