@@ -66,6 +66,7 @@ test('an announced Captured Request shows its method, URL and query', async () =
     query: 'v=2&en=page_view',
     sentAt: 1000,
     matchedPattern: 'g/collect',
+    resourceType: 'ping',
   })
   render(<App tabId={3} />)
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' }))

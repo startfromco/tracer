@@ -1,3 +1,4 @@
+import type { CapturedRequest } from '../domain/captured-request'
 import { firstMatch } from '../domain/match'
 import { type BackgroundMessage, tabIdFromPortName } from '../domain/messages'
 import { putCapturedRequest } from '../storage/db'
@@ -38,30 +39,46 @@ export function startBackground(): void {
       .catch((err) => console.error('sidePanel.open failed', err))
   })
 
-  async function capture(details: chrome.webRequest.OnBeforeRequestDetails) {
-    const ports = monitored.get(details.tabId)
-    const matchedPattern = ports && firstMatch(details.url, patterns)
-    if (!ports || !matchedPattern) return
-    const id = crypto.randomUUID()
-    await putCapturedRequest({
-      id,
+  // Requests seen by onBeforeRequest that have not completed or failed yet, by requestId.
+  const pending = new Map<string, CapturedRequest>()
+
+  const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
+    // A redirect hop reuses the requestId; keep the original request.
+    if (!monitored.has(details.tabId) || pending.has(details.requestId)) return
+    const matchedPattern = firstMatch(details.url, patterns)
+    if (!matchedPattern) return
+    pending.set(details.requestId, {
+      id: crypto.randomUUID(),
       tabId: details.tabId,
       method: details.method,
       url: details.url,
       query: new URL(details.url).search.slice(1),
       sentAt: details.timeStamp,
       matchedPattern,
+      resourceType: details.type,
     })
-    const message: BackgroundMessage = { type: 'REQUEST_CAPTURED', id }
-    for (const port of ports) port.postMessage(message)
   }
+  const onSendHeaders = (details: chrome.webRequest.OnSendHeadersDetails) => {
+    const request = pending.get(details.requestId)
+    if (request) request.requestHeaders = details.requestHeaders
+  }
+  const onCompleted = (details: chrome.webRequest.OnCompletedDetails) =>
+    finish(details.requestId, {
+      statusCode: details.statusCode,
+      statusLine: details.statusLine,
+      responseHeaders: details.responseHeaders,
+    })
+  const onErrorOccurred = (details: chrome.webRequest.OnErrorOccurredDetails) =>
+    finish(details.requestId, { error: details.error })
 
-  const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
-    void capture(details)
+  async function finish(requestId: string, outcome: Partial<CapturedRequest>) {
+    const request = pending.get(requestId)
+    if (!request) return
+    pending.delete(requestId)
+    await putCapturedRequest({ ...request, ...outcome })
+    const message: BackgroundMessage = { type: 'REQUEST_CAPTURED', id: request.id }
+    for (const port of monitored.get(request.tabId) ?? []) port.postMessage(message)
   }
-  const onSendHeaders = (_: chrome.webRequest.OnSendHeadersDetails) => {}
-  const onCompleted = (_: chrome.webRequest.OnCompletedDetails) => {}
-  const onErrorOccurred = (_: chrome.webRequest.OnErrorOccurredDetails) => {}
 
   // No `types` in the filter: every resource type and method is observed.
   const ALL = { urls: ['<all_urls>'] }
@@ -79,6 +96,8 @@ export function startBackground(): void {
     chrome.webRequest.onSendHeaders.removeListener(onSendHeaders)
     chrome.webRequest.onCompleted.removeListener(onCompleted)
     chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred)
+    // Their completion events will never arrive.
+    pending.clear()
   }
 
   chrome.runtime.onConnect.addListener((port) => {

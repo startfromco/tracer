@@ -12,6 +12,7 @@ const request: CapturedRequest = {
   query: 'v=2&en=page_view',
   sentAt: 1000,
   matchedPattern: 'g/collect',
+  resourceType: 'ping',
 }
 
 test('a saved Captured Request reads back by id', async () => {

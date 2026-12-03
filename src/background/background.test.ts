@@ -14,17 +14,29 @@ beforeEach(() => {
   startBackground()
 })
 
+let nextRequestId = 0
+
 const request = (tabId: number, url: string, method = 'GET') =>
   ({
-    requestId: '1',
+    requestId: String(++nextRequestId),
     tabId,
     url,
     method,
+    type: 'xmlhttprequest',
     timeStamp: 1000,
   }) as chrome.webRequest.OnBeforeRequestDetails
 
+/** Sends `details` through Chrome's events for a request that completes with 204. */
 function observe(details: chrome.webRequest.OnBeforeRequestDetails) {
-  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  const { webRequest } = fake.chrome
+  webRequest.onBeforeRequest.dispatch(details)
+  webRequest.onSendHeaders.dispatch({ ...details, requestHeaders: [] })
+  webRequest.onCompleted.dispatch({
+    ...details,
+    statusCode: 204,
+    statusLine: 'HTTP/1.1 204 No Content',
+    responseHeaders: [],
+  })
 }
 
 /** Waits until the panel end of `port` has received `count` messages in all. */
@@ -119,6 +131,49 @@ test('a matching request on the monitored tab is saved and announced by id', asy
     sentAt: 1000,
     matchedPattern: 'g/collect',
   })
+})
+
+test('a completed request is saved with its type, headers and status', async () => {
+  await savePattern('b/ss')
+  const port = fake.connect(monitorPortName(5))
+  const details = { ...request(5, 'https://a.com/b/ss/x', 'PUT'), type: 'image' as const }
+  const { webRequest } = fake.chrome
+  webRequest.onBeforeRequest.dispatch(details)
+  webRequest.onSendHeaders.dispatch({
+    ...details,
+    requestHeaders: [{ name: 'Cookie', value: 's=1' }],
+  })
+  expect(port.peer.sent).toEqual([])
+  webRequest.onCompleted.dispatch({
+    ...details,
+    statusCode: 200,
+    statusLine: 'HTTP/1.1 200 OK',
+    responseHeaders: [{ name: 'Set-Cookie', value: 's=2' }],
+  })
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    method: 'PUT',
+    resourceType: 'image',
+    requestHeaders: [{ name: 'Cookie', value: 's=1' }],
+    statusCode: 200,
+    statusLine: 'HTTP/1.1 200 OK',
+    responseHeaders: [{ name: 'Set-Cookie', value: 's=2' }],
+  })
+})
+
+test('a failed request is saved with its error', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  const details = request(5, 'https://a.com/g/collect')
+  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  fake.chrome.webRequest.onErrorOccurred.dispatch({
+    ...details,
+    error: 'net::ERR_BLOCKED_BY_CLIENT',
+  })
+  const [message] = await announced(port, 1)
+  const saved = await getCapturedRequest((message as { id: string }).id)
+  expect(saved).toMatchObject({ error: 'net::ERR_BLOCKED_BY_CLIENT' })
+  expect(saved).not.toHaveProperty('statusCode')
 })
 
 test('requests on other tabs or matching no pattern are not saved', async () => {
