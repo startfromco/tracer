@@ -8,17 +8,47 @@ afterEach(() => {
   for (const port of ports.splice(0)) port.close()
 })
 
+/** A stand-in XHR the test answers by hand with `respond`. */
+class FakeXhr extends EventTarget {
+  status = 0
+  statusText = ''
+  responseType: XMLHttpRequestResponseType = ''
+  response: unknown = ''
+  private responseHeaders: Record<string, string> = {}
+  open(_method: string, _url: string) {}
+  setRequestHeader(_name: string, _value: string) {}
+  send(_body?: unknown) {}
+  get responseText() {
+    return this.response as string
+  }
+  getResponseHeader(name: string) {
+    return this.responseHeaders[name.toLowerCase()] ?? null
+  }
+  getAllResponseHeaders() {
+    return Object.entries(this.responseHeaders)
+      .map(([name, value]) => `${name}: ${value}\r\n`)
+      .join('')
+  }
+  respond(status: number, response: unknown, headers: Record<string, string> = {}) {
+    Object.assign(this, { status, statusText: status ? 'OK' : '', response })
+    this.responseHeaders = headers
+    this.dispatchEvent(new Event('loadend'))
+  }
+}
+
 /** Just the parts of a window the page-hook patches. */
 function fakePage() {
   const page = Object.assign(new EventTarget(), {
     location: { href: PAGE_URL },
     navigator: { sendBeacon: vi.fn((_url: string, _data?: BodyInit | null) => true) },
+    XMLHttpRequest: class extends FakeXhr {},
     fetch: vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response()),
   })
   // The browser's own functions, kept before the hook replaces them.
   const network = { fetch: page.fetch, sendBeacon: page.navigator.sendBeacon }
-  installPageHook(page as unknown as Window & typeof globalThis)
-  return Object.assign(page, { network })
+  const hooked = Object.assign(page, { network })
+  installPageHook(hooked as unknown as Window & typeof globalThis)
+  return hooked
 }
 
 // Lets body reads and MessagePort deliveries finish.
@@ -176,4 +206,109 @@ test('a failed fetch rejects for the page as before and is reported without a re
   await expect(page.fetch('/collect')).rejects.toBe(failure)
   await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received[0].response).toBeUndefined()
+})
+
+test('a matching XHR is reported with its method, headers, body and response on loadend', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('post', '/collect?v=2')
+  xhr.setRequestHeader('X-Test', '1')
+  xhr.send('en=page_view')
+  await settled()
+  expect(received).toHaveLength(0)
+  xhr.respond(200, '{"ok":1}', { 'content-type': 'application/json' })
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0]).toMatchObject({
+    via: 'xhr',
+    method: 'POST',
+    url: 'https://site.com/collect?v=2',
+    requestHeaders: { 'x-test': '1' },
+    requestBody: 'en=page_view',
+    response: {
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'application/json' },
+      body: '{"ok":1}',
+      bodyTruncated: false,
+    },
+  })
+})
+
+test('an XHR with a json responseType reports the parsed response as text', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', '/collect')
+  xhr.responseType = 'json'
+  xhr.send()
+  xhr.respond(200, { ok: 1 })
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response?.body).toBe('{"ok":1}')
+})
+
+test('an XHR that ends with status 0 is reported without a response', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', '/collect')
+  xhr.send()
+  xhr.respond(0, '')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response).toBeUndefined()
+})
+
+test('an XHR to an unmatched URL is never reported', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', '/other')
+  xhr.send()
+  xhr.respond(200, 'x')
+  await settled()
+  expect(received).toHaveLength(0)
+})
+
+test('installing twice patches once, guarded by the tracer.page-hook symbol', async () => {
+  const page = fakePage()
+  const patched = page.fetch
+  installPageHook(page as unknown as Window & typeof globalThis)
+  expect(page.fetch).toBe(patched)
+  expect(Symbol.for('tracer.page-hook') in page).toBe(true)
+  const { received } = connect(page, ['collect'])
+  await page.fetch('/collect')
+  await settled()
+  expect(received).toHaveLength(1)
+})
+
+test('requests Tracer cannot read still go out unchanged, with nothing thrown or logged', async () => {
+  const log = vi.spyOn(console, 'log')
+  const error = vi.spyOn(console, 'error')
+  const warn = vi.spyOn(console, 'warn')
+  const page = fakePage()
+  connect(page, ['collect'])
+  const circular: Record<string, unknown> = {}
+  circular.self = circular
+  const response = new Response()
+  page.network.fetch.mockResolvedValueOnce(response)
+  await expect(page.fetch('http://[bad', { body: 'x' })).resolves.toBe(response)
+  expect(page.network.fetch).toHaveBeenCalledWith('http://[bad', { body: 'x' })
+  expect(page.navigator.sendBeacon('/collect', circular as unknown as BodyInit)).toBe(true)
+  expect(page.network.sendBeacon).toHaveBeenCalledWith('/collect', circular)
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', 'http://[bad')
+  expect(() => xhr.send()).not.toThrow()
+  await settled()
+  expect([...log.mock.calls, ...error.mock.calls, ...warn.mock.calls]).toEqual([])
+})
+
+test('a pattern change from the bridge applies to the next request', async () => {
+  const page = fakePage()
+  const { received, port } = connect(page, ['old'])
+  port.postMessage({ type: 'PATTERNS_CHANGED', patterns: ['new'] })
+  await settled()
+  page.navigator.sendBeacon('/old', 'x')
+  page.navigator.sendBeacon('/new', 'x')
+  await settled()
+  expect(received.map((message) => message.url)).toEqual(['https://site.com/new'])
 })

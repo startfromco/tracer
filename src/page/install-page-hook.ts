@@ -13,7 +13,11 @@ import {
 type Page = Window & typeof globalThis
 type Observation = Omit<PageRequestObserved, 'type' | 'hookId' | 'via' | 'sourceUrl'>
 
+const GUARD = Symbol.for('tracer.page-hook')
+
 export function installPageHook(page: Page): void {
+  if (GUARD in page) return
+  Object.defineProperty(page, GUARD, { value: true })
   let port: MessagePort | undefined
   let patterns: string[] = []
   let nextId = 0
@@ -72,6 +76,55 @@ export function installPageHook(page: Page): void {
     return result
   }
 
+  const xhrs = new WeakMap<XMLHttpRequest, { method: string; url: string; headers: Headers }>()
+  const xhr = page.XMLHttpRequest.prototype
+  const { open, setRequestHeader, send } = xhr
+  xhr.open = function (this: XMLHttpRequest, ...args: Parameters<typeof open>) {
+    try {
+      xhrs.set(this, {
+        method: args[0].toUpperCase(),
+        url: String(args[1]),
+        headers: new Headers(),
+      })
+    } catch {}
+    return open.apply(this, args)
+  } as typeof open
+  xhr.setRequestHeader = function (name, value) {
+    try {
+      xhrs.get(this)?.headers.append(name, value)
+    } catch {}
+    return setRequestHeader.call(this, name, value)
+  }
+  xhr.send = function (body) {
+    try {
+      observeXhr(this, body)
+    } catch {}
+    return send.call(this, body)
+  }
+
+  function observeXhr(request: XMLHttpRequest, body: unknown) {
+    const sentAt = Date.now()
+    const state = xhrs.get(request)
+    const url = state && watched(state.url)
+    if (!state || !url) return
+    const requestHeaders = Object.fromEntries(state.headers)
+    const requestBody = bodyToText(body)
+    requestBody.catch(() => {})
+    request.addEventListener('loadend', () => {
+      attempt(async () => {
+        const response = request.status === 0 ? undefined : readXhrResponse(request)
+        post('xhr', {
+          method: state.method,
+          url,
+          requestHeaders,
+          requestBody: await requestBody,
+          sentAt,
+          response,
+        })
+      })
+    })
+  }
+
   /** Captures the request before fetch consumes it; returns how to report once it settles. */
   function observeFetch(input: RequestInfo | URL, init: RequestInit | undefined) {
     const sentAt = Date.now()
@@ -119,6 +172,25 @@ function readResponse(response: Response): Promise<PageResponse> | undefined {
     .clone()
     .text()
     .then((text) => ({ ...head, ...capped(text) }))
+}
+
+function readXhrResponse(request: XMLHttpRequest): PageResponse {
+  const headers: Record<string, string> = {}
+  for (const line of request
+    .getAllResponseHeaders()
+    .trim()
+    .split(/[\r\n]+/)) {
+    const colon = line.indexOf(':')
+    if (colon > 0) headers[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim()
+  }
+  const head = { status: request.status, statusText: request.statusText, headers }
+  if (!isTextLike(request.getResponseHeader('content-type')))
+    return { ...head, bodyTruncated: false }
+  const { responseType } = request
+  if (responseType === '' || responseType === 'text')
+    return { ...head, ...capped(request.responseText) }
+  if (responseType === 'json') return { ...head, ...capped(JSON.stringify(request.response)) }
+  return { ...head, bodyTruncated: false }
 }
 
 const isTextLike = (contentType: string | null) =>
