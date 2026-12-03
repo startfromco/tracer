@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { putCapturedRequest } from '../storage/db'
+import { getCapturedRequest, putCapturedRequest } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { App } from './App'
 
@@ -205,4 +205,70 @@ test('a Captured Request that is not a Hit shows its payload raw, even when empt
   expect(await screen.findByText('No payload was sent with this request.')).toBeDefined()
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r2' }))
   expect(await screen.findByText('"a"')).toBeDefined()
+})
+
+/** Saves an API Call to `/<name>` and announces it. */
+async function announce(name: string) {
+  await putCapturedRequest({
+    id: name,
+    tabId: 3,
+    method: 'GET',
+    url: `https://a.com/${name}`,
+    query: '',
+    sentAt: 1000,
+    matchedPattern: 'a.com',
+    resourceType: 'xmlhttprequest',
+  })
+  act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: name }))
+}
+
+/** Announces each request and waits until the panel follows it. */
+async function capture(...names: string[]) {
+  for (const name of names) {
+    await announce(name)
+    await screen.findByRole('heading', { level: 1, name: `/${name}` })
+  }
+}
+
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+const step = (name: 'Previous request' | 'Next request') =>
+  fireEvent.click(screen.getByRole('button', { name }))
+const stepButton = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+test('the newest request is selected until the user steps back from the end', async () => {
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  expect(stepButton('Next request').disabled).toBe(true)
+  step('Previous request')
+  expect(title()).toBe('/one')
+  expect(stepButton('Previous request').disabled).toBe(true)
+  await announce('three')
+  // IndexedDB answers reads in order, so the panel has read /three once this one returns.
+  await act(() => getCapturedRequest('three'))
+  expect(title()).toBe('/one')
+  step('Next request')
+  step('Next request')
+  expect(title()).toBe('/three')
+  expect(stepButton('Next request').disabled).toBe(true)
+  await capture('four')
+  expect(title()).toBe('/four')
+})
+
+test('k selects the previous request and j the next, but not in text fields or dialogs', async () => {
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/one')
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/two')
+
+  const input = document.body.appendChild(document.createElement('input'))
+  fireEvent.keyDown(input, { key: 'k' })
+  const dialog = document.body.appendChild(document.createElement('div'))
+  dialog.setAttribute('role', 'dialog')
+  fireEvent.keyDown(dialog.appendChild(document.createElement('button')), { key: 'k' })
+  fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+  expect(title()).toBe('/two')
+  input.remove()
+  dialog.remove()
 })
