@@ -8,9 +8,10 @@ import {
   saveMatchPatternConfig,
 } from '../storage/match-patterns'
 import { SecondaryView } from './SecondaryView'
+import { UploadedApps } from './UploadedApps'
 import { Button } from './ui/button'
 
-/** Custom patterns (SOURCE §6.2). Writes go straight to chrome.storage.local; every panel follows onChanged. */
+/** Custom patterns (SOURCE §6.2) and uploaded Apps (§6.3). Writes go straight to chrome.storage.local; every panel follows onChanged. */
 export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
   const [config, setConfig] = useState<MatchPatternConfig>()
   const [draft, setDraft] = useState('')
@@ -78,6 +79,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
           </li>
         ))}
       </ul>
+      {config && <UploadedApps apps={config.apps ?? []} />}
     </SecondaryView>
   )
 }
