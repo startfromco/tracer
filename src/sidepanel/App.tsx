@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
+import { groupHistory, visibleRows } from '../domain/history'
 import {
   type BackgroundMessage,
   monitorPortName,
@@ -23,11 +24,15 @@ import { HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
 import { RequestDetails } from './RequestDetails'
+import { SidebarHeader } from './SidebarHeader'
+import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
 type View = 'details' | 'match-patterns'
+
+const PINNED_KEY = 'tracer:sidebar-pinned'
 
 /** `saved` with `request` put in Sent Time order, replacing any earlier copy. */
 const withSaved = (saved: CapturedRequest[], request: CapturedRequest) =>
@@ -43,6 +48,12 @@ export function App({ tabId }: { tabId: number }) {
   const [follow, setFollow] = useState(true)
   const wide = useWide()
   const [sidebarOpen, setSidebarOpen] = useState(wide)
+  const [pinned, setPinned] = useState(() => localStorage.getItem(PINNED_KEY) === 'true')
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
+  const pinTo = (value: boolean) => {
+    localStorage.setItem(PINNED_KEY, String(value))
+    setPinned(value)
+  }
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
@@ -51,29 +62,35 @@ export function App({ tabId }: { tabId: number }) {
   const pasteReply = useRef<(message: BackgroundMessage) => void>(undefined)
   const portRef = useRef<chrome.runtime.Port>(undefined)
   const savedIds = new Set(saved.map((request) => request.id))
-  const requests: Row[] = [
+  const all: Row[] = [
     ...saved,
     ...inFlight
       .filter((request) => !savedIds.has(request.id))
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const days = groupHistory(all, Date.now())
+  // Stepping walks the grouped order and skips collapsed sections.
+  const requests = visibleRows(days, collapsed)
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
-  const newestOwn = requests.find((request) => request.tabId === tabId)?.id
+  const newestOwn = all.find((request) => request.tabId === tabId)?.id
   const [followed, setFollowed] = useState(newestOwn)
   if (newestOwn !== followed) {
     setFollowed(newestOwn)
     if (follow) setSelectedId(newestOwn)
   }
   // A selection that left the list (a dropped In-flight Request) falls back to this tab's newest.
-  const found = requests.findIndex((request) => request.id === selectedId)
-  const selected = found < 0 ? requests.findIndex((request) => request.id === newestOwn) : found
-  const select = (index: number) => {
-    setSelectedId(requests[index].id)
-    setFollow(index === 0)
+  const current =
+    all.find((request) => request.id === selectedId) ??
+    all.find((request) => request.id === newestOwn)
+  const selected = current ? requests.indexOf(current) : -1
+  const select = (row: Row) => {
+    setSelectedId(row.id)
+    setFollow(row === all[0])
   }
-  const onPrevious = selected > 0 ? () => select(selected - 1) : undefined
-  const onNext = selected < last ? () => select(selected + 1) : undefined
+  const onPrevious = selected > 0 ? () => select(requests[selected - 1]) : undefined
+  const onNext = selected >= 0 && selected < last ? () => select(requests[selected + 1]) : undefined
 
   useEffect(() => {
     if (view !== 'details') return
@@ -136,7 +153,7 @@ export function App({ tabId }: { tabId: number }) {
   }, [])
 
   const toggleMatchPatterns = () => {
-    if (!wide) setSidebarOpen(false)
+    if (!wide || !pinned) setSidebarOpen(false)
     setView(view === 'match-patterns' ? 'details' : 'match-patterns')
   }
   const savePaste = (text: string) =>
@@ -168,7 +185,10 @@ export function App({ tabId }: { tabId: number }) {
               variant="icon"
               aria-label={sidebarLabel}
               aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(!sidebarOpen)}
+              onClick={() => {
+                if (sidebarOpen && pinned) pinTo(false)
+                setSidebarOpen(!sidebarOpen)
+              }}
               className="mb-auto"
             >
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
@@ -199,32 +219,49 @@ export function App({ tabId }: { tabId: number }) {
           <aside
             className={
               wide
-                ? 'sticky top-0 h-screen w-64 shrink-0 overflow-y-auto border-r'
+                ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r'
                 : 'fixed inset-y-0 right-0 left-8 z-40 overflow-y-auto bg-background'
             }
+            style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
               if (wide || event.key !== 'Escape') return
               setSidebarOpen(false)
               sidebarToggle.current?.focus()
             }}
           >
+            <SidebarHeader
+              capturing={patterns.length > 0}
+              last={requests.find((request) => request.id === newestOwn)}
+              onOpenMatchPatterns={toggleMatchPatterns}
+              pinned={pinned}
+              onPin={wide ? () => pinTo(!pinned) : undefined}
+            />
             <div className="flex justify-end border-b px-1 py-0.5">
               <PasteButton onClick={() => setPasting(true)} />
             </div>
             <HistorySidebar
-              rows={requests}
-              selected={selected}
+              days={days}
+              collapsed={collapsed}
+              onToggle={(key) =>
+                setCollapsed((keys) => {
+                  const next = new Set(keys)
+                  if (!next.delete(key)) next.add(key)
+                  return next
+                })
+              }
+              selectedId={current?.id}
               onSelect={select}
               onPick={() => wide || setSidebarOpen(false)}
             />
           </aside>
         )}
+        {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : (
             <Details
-              request={requests[selected]}
+              request={current}
               onPrevious={onPrevious}
               onNext={onNext}
               stepping={!docked}

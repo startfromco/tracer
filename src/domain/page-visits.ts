@@ -18,12 +18,16 @@ export interface PageVisitRef {
 
 export const LANDINGS_PER_TAB = 200
 
-/** Origin plus Page Path: the Route without its query; a `#/` or `#!/` fragment is a hash route. */
+/** The Route without its query; a `#/` or `#!/` fragment is a hash route. */
+export function pagePath(url: string): string {
+  const { pathname, hash } = new URL(url)
+  return pathname + (/^#!?\//.test(hash) ? hash.split('?')[0] : '')
+}
+
+/** Origin plus Page Path. */
 export function pageKey(url: string): string {
   try {
-    const { origin, pathname, hash } = new URL(url)
-    const route = /^#!?\//.test(hash) ? hash.split('?')[0] : ''
-    return origin + pathname + route
+    return new URL(url).origin + pagePath(url)
   } catch {
     return url
   }
