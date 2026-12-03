@@ -31,6 +31,12 @@ export function nextVersion(version, type) {
   return version
 }
 
+export function higherVersion(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number))
+  const i = x.findIndex((n, k) => n !== y[k])
+  return i !== -1 && y[i] > x[i] ? b : a
+}
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const versionOf = (json) => JSON.parse(json).version
 const setVersion = (json, v) => json.replace(VERSION, `$1${v}$5`)
@@ -58,8 +64,12 @@ function bump() {
   } catch {
     return // root commit or package.json new in this commit: keep the version as written
   }
+  let base = versionOf(parentJson)
+  // Merge commit: start from the higher parent so merging a branch never lowers the version.
+  if (git('rev-list', '--parents', '-n1', 'HEAD').split(' ').length > 2)
+    base = higherVersion(base, versionOf(git('show', 'HEAD^2:package.json')))
   const message = git('log', '-1', '--format=%B')
-  const target = nextVersion(versionOf(parentJson), bumpType(message))
+  const target = nextVersion(base, bumpType(message))
   // Idempotent: amending re-runs this hook and must land on the same version, not bump twice
   // (and an amend to a non-bumping type restores the parent's version).
   if (versionOf(git('show', 'HEAD:package.json')) === target) return

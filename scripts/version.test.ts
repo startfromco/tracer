@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { bumpType, isValid, nextVersion } from './version.mjs'
+import { bumpType, higherVersion, isValid, nextVersion } from './version.mjs'
 
 test('validates conventional headers', () => {
   for (const ok of ['feat: x', 'fix(ui): x', 'feat(api)!: x', 'chore: x', 'Merge branch "a"'])
@@ -27,4 +27,10 @@ test('bumps semver and resets lower parts', () => {
   expect(nextVersion('1.2.3', 'minor')).toBe('1.3.0')
   expect(nextVersion('1.2.3', 'major')).toBe('2.0.0')
   expect(nextVersion('1.2.3', null)).toBe('1.2.3')
+})
+
+test('picks the higher of two versions numerically', () => {
+  expect(higherVersion('0.6.0', '0.7.0')).toBe('0.7.0')
+  expect(higherVersion('0.10.0', '0.9.0')).toBe('0.10.0')
+  expect(higherVersion('1.0.0', '0.99.99')).toBe('1.0.0')
 })
