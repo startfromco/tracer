@@ -273,3 +273,14 @@ test('with no response at all, a beacon is told apart from a request cut off by 
   openTab('Response')
   expect(screen.getByText(/No response was recorded\. The page navigated away/)).toBeDefined()
 })
+
+test('a request aborted by navigation explains it was cut off instead of showing Failed', () => {
+  const { unmount } = show(captured({ resourceType: 'xmlhttprequest', error: 'net::ERR_ABORTED' }))
+  openTab('Response')
+  expect(screen.getByText(/No response was recorded\. The page navigated away/)).toBeDefined()
+  expect(screen.queryByText('Failed')).toBeNull()
+  unmount()
+  show(captured({ resourceType: 'ping', error: 'net::ERR_ABORTED' }))
+  openTab('Response')
+  expect(screen.getByText(/No response was recorded\. Beacons/)).toBeDefined()
+})

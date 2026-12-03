@@ -13,14 +13,8 @@ export function ResponseView({
 }) {
   if (inFlight) return <WaitingForResponse />
   const { statusCode, statusLine, error } = request
-  if (error !== undefined)
-    return (
-      <div className="flex items-center gap-2">
-        <Badge variant="destructive">Failed</Badge>
-        <span className="font-mono text-xs break-all">{error}</span>
-      </div>
-    )
-  if (statusCode === undefined)
+  // Chrome reports a request cut off by navigation (or an unloading beacon) as ERR_ABORTED.
+  if (statusCode === undefined && (error === undefined || error === 'net::ERR_ABORTED'))
     return (
       <p className="text-muted-foreground">
         No response was recorded.{' '}
@@ -28,6 +22,13 @@ export function ResponseView({
           ? "Beacons don't wait for a response, and the browser reported none."
           : 'The page navigated away before the request finished.'}
       </p>
+    )
+  if (error !== undefined || statusCode === undefined)
+    return (
+      <div className="flex items-center gap-2">
+        <Badge variant="destructive">Failed</Badge>
+        <span className="font-mono text-xs break-all">{error}</span>
+      </div>
     )
   return (
     <div className="flex h-full flex-col gap-2">
