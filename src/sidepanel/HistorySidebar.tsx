@@ -32,7 +32,7 @@ export function HistorySidebar({
   selectedId,
   onSelect,
   onPick,
-  pinned,
+  pinnedRows,
   order,
   onTogglePin,
 }: {
@@ -42,8 +42,8 @@ export function HistorySidebar({
   selectedId?: string
   onSelect: (row: Row) => void
   onPick: () => void
-  /** Pinned entries, kept out of `days`. */
-  pinned: Row[]
+  /** Pinned requests, kept out of `days`. */
+  pinnedRows: Row[]
   /** The rows in the order the arrow keys walk. */
   order: Row[]
   onTogglePin: (id: string) => void
@@ -61,7 +61,7 @@ export function HistorySidebar({
       key={request.id}
       row={request}
       selected={request.id === selectedId}
-      pinned={pinned.includes(request)}
+      pinned={pinnedRows.includes(request)}
       onTogglePin={() => onTogglePin(request.id)}
       onPick={() => {
         onSelect(request)
@@ -72,13 +72,13 @@ export function HistorySidebar({
   )
   return (
     <div ref={list} aria-label="Captured requests" role="listbox">
-      {pinned.length > 0 && (
+      {pinnedRows.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
         <div role="group" aria-label="Pinned" className="divide-y border-b">
           <p aria-hidden className="bg-muted px-2 py-1 font-semibold">
             Pinned
           </p>
-          {pinned.map(row)}
+          {pinnedRows.map(row)}
         </div>
       )}
       {days.map((day) => (

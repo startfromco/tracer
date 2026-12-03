@@ -583,7 +583,7 @@ test('Clear history asks first; Cancel leaves everything as it was', async () =>
   expect(panelPort().sent).not.toContainEqual({ type: 'DELETE_CAPTURED_REQUESTS' })
 })
 
-test('confirming asks the background to delete, and REQUESTS_DELETED removes those entries and their pins', async () => {
+test('confirming asks the background to delete, and REQUESTS_DELETED removes those requests and their pins', async () => {
   setWide(true)
   render(<App tabId={3} />)
   await capture('one')
@@ -610,7 +610,7 @@ test('clearing the history clears every request pin, kept requests included', as
   expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
 })
 
-test('another panel clearing the history removes the deleted entries here too', async () => {
+test('another panel clearing the history removes the deleted requests here too', async () => {
   setWide(true)
   render(<App tabId={3} />)
   await capture('one', 'two')
@@ -677,7 +677,7 @@ describe('Manual Paste', () => {
     expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
   })
 
-  test('Decode sends SAVE_MANUAL_PASTE, then selects the new entry and closes the dialog', async () => {
+  test('Decode sends SAVE_MANUAL_PASTE, then selects the new request and closes the dialog', async () => {
     render(<App tabId={3} />)
     openDialog()
     type('en=page_view&dl=x&cid=1')

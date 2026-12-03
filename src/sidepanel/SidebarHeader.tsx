@@ -15,8 +15,8 @@ export function SidebarHeader({
   capturing,
   last,
   onOpenMatchPatterns,
-  pinned = false,
-  onPin,
+  sidebarPinned = false,
+  onPinSidebar,
   clearCount = 0,
   onClear,
   onPaste,
@@ -25,9 +25,9 @@ export function SidebarHeader({
   /** The newest request from this tab, if any. */
   last?: CapturedRequest
   onOpenMatchPatterns: () => void
-  pinned?: boolean
+  sidebarPinned?: boolean
   /** Toggles the pin; the Pin button shows only when given (a wide panel). */
-  onPin?: () => void
+  onPinSidebar?: () => void
   /** Requests Clear history would remove; the button shows only when `onClear` is given. */
   clearCount?: number
   onClear?: () => void
@@ -83,10 +83,15 @@ export function SidebarHeader({
             </Button>
           </Tooltip>
         )}
-        {onPin && (
-          <Tooltip label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}>
-            <Button variant="icon" aria-label="Pin sidebar" aria-pressed={pinned} onClick={onPin}>
-              {pinned ? <PinOff /> : <Pin />}
+        {onPinSidebar && (
+          <Tooltip label={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}>
+            <Button
+              variant="icon"
+              aria-label="Pin sidebar"
+              aria-pressed={sidebarPinned}
+              onClick={onPinSidebar}
+            >
+              {sidebarPinned ? <PinOff /> : <Pin />}
             </Button>
           </Tooltip>
         )}

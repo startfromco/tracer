@@ -33,7 +33,7 @@ import { Tooltip, TooltipProvider } from './ui/tooltip'
 
 type View = 'details' | 'match-patterns'
 
-const PINNED_KEY = 'tracer:sidebar-pinned'
+const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
 /** `saved` with `request` put in Sent Time order, replacing any earlier copy. */
 const withSaved = (saved: CapturedRequest[], request: CapturedRequest) =>
@@ -45,15 +45,17 @@ export function App({ tabId }: { tabId: number }) {
   const [patterns, setPatterns] = useState<string[]>([])
   const [view, setView] = useState<View>('details')
   const [selectedId, setSelectedId] = useState<string>()
-  // False once the user selects an older entry; new requests from this tab then leave the selection alone.
+  // False once the user selects an older request; new requests from this tab then leave the selection alone.
   const [follow, setFollow] = useState(true)
   const wide = useWide()
   const [sidebarOpen, setSidebarOpen] = useState(wide)
-  const [pinned, setPinned] = useState(() => localStorage.getItem(PINNED_KEY) === 'true')
+  const [sidebarPinned, setSidebarPinned] = useState(
+    () => localStorage.getItem(SIDEBAR_PINNED_KEY) === 'true',
+  )
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
-  const pinTo = (value: boolean) => {
-    localStorage.setItem(PINNED_KEY, String(value))
-    setPinned(value)
+  const pinSidebar = (value: boolean) => {
+    localStorage.setItem(SIDEBAR_PINNED_KEY, String(value))
+    setSidebarPinned(value)
   }
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
@@ -78,7 +80,7 @@ export function App({ tabId }: { tabId: number }) {
   // A kind whose chips are gone no longer filters.
   const kind = kinds.length > 1 ? chosenKind : undefined
   const filtered = filterHistory(all, search, kind)
-  // Pinned entries sit in their own section above the days.
+  // Pinned requests sit in their own section above the days.
   const pinnedRows = filtered.filter((request) => pinnedIds.includes(request.id))
   const shown = new Set(filtered)
   // Page Visit start times and counts come from the whole history, not just the shown rows.
@@ -182,7 +184,7 @@ export function App({ tabId }: { tabId: number }) {
   }, [])
 
   const toggleMatchPatterns = () => {
-    if (!wide || !pinned) setSidebarOpen(false)
+    if (!wide || !sidebarPinned) setSidebarOpen(false)
     setView(view === 'match-patterns' ? 'details' : 'match-patterns')
   }
   const savePaste = (text: string) =>
@@ -215,7 +217,7 @@ export function App({ tabId }: { tabId: number }) {
               aria-label={sidebarLabel}
               aria-expanded={sidebarOpen}
               onClick={() => {
-                if (sidebarOpen && pinned) pinTo(false)
+                if (sidebarOpen && sidebarPinned) pinSidebar(false)
                 setSidebarOpen(!sidebarOpen)
               }}
               className="mb-auto"
@@ -263,8 +265,8 @@ export function App({ tabId }: { tabId: number }) {
               capturing={patterns.length > 0}
               last={all.find((request) => request.tabId === tabId && request.source !== 'manual')}
               onOpenMatchPatterns={toggleMatchPatterns}
-              pinned={pinned}
-              onPin={wide ? () => pinTo(!pinned) : undefined}
+              sidebarPinned={sidebarPinned}
+              onPinSidebar={wide ? () => pinSidebar(!sidebarPinned) : undefined}
               clearCount={saved.length}
               onClear={() => {
                 const clear: PanelMessage = { type: 'DELETE_CAPTURED_REQUESTS' }
@@ -294,7 +296,7 @@ export function App({ tabId }: { tabId: number }) {
               selectedId={current?.id}
               onSelect={select}
               onPick={() => wide || setSidebarOpen(false)}
-              pinned={pinnedRows}
+              pinnedRows={pinnedRows}
               order={requests}
               onTogglePin={(id) =>
                 setPinnedIds(
@@ -381,7 +383,7 @@ function Details({
 
 const PINNED_IDS_KEY = 'tracer:pinned-entries'
 
-/** Saved entry pins; anything but an array of ids reads as none. */
+/** Saved request pins; anything but an array of ids reads as none. */
 function readPinnedIds(): string[] {
   try {
     const ids: unknown = JSON.parse(localStorage.getItem(PINNED_IDS_KEY) ?? '[]')
