@@ -1,0 +1,314 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { PAGE_HOOK_INIT, type PageRequestObserved } from '../domain/page-messages'
+import { installPageHook } from './install-page-hook'
+
+const PAGE_URL = 'https://site.com/page'
+const ports: MessagePort[] = []
+afterEach(() => {
+  for (const port of ports.splice(0)) port.close()
+})
+
+/** A stand-in XHR the test answers by hand with `respond`. */
+class FakeXhr extends EventTarget {
+  status = 0
+  statusText = ''
+  responseType: XMLHttpRequestResponseType = ''
+  response: unknown = ''
+  private responseHeaders: Record<string, string> = {}
+  open(_method: string, _url: string) {}
+  setRequestHeader(_name: string, _value: string) {}
+  send(_body?: unknown) {}
+  get responseText() {
+    return this.response as string
+  }
+  getResponseHeader(name: string) {
+    return this.responseHeaders[name.toLowerCase()] ?? null
+  }
+  getAllResponseHeaders() {
+    return Object.entries(this.responseHeaders)
+      .map(([name, value]) => `${name}: ${value}\r\n`)
+      .join('')
+  }
+  respond(status: number, response: unknown, headers: Record<string, string> = {}) {
+    Object.assign(this, { status, statusText: status ? 'OK' : '', response })
+    this.responseHeaders = headers
+    this.dispatchEvent(new Event('loadend'))
+  }
+}
+
+/** Just the parts of a window the page-hook patches. */
+function fakePage() {
+  const page = Object.assign(new EventTarget(), {
+    location: { href: PAGE_URL },
+    navigator: { sendBeacon: vi.fn((_url: string, _data?: BodyInit | null) => true) },
+    XMLHttpRequest: class extends FakeXhr {},
+    fetch: vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response()),
+  })
+  // The browser's own functions, kept before the hook replaces them.
+  const network = { fetch: page.fetch, sendBeacon: page.navigator.sendBeacon }
+  const hooked = Object.assign(page, { network })
+  installPageHook(hooked as unknown as Window & typeof globalThis)
+  return hooked
+}
+
+// Lets body reads and MessagePort deliveries finish.
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+/** Plays the bridge: hands the page-hook its private port and collects what it posts. */
+function connect(page: EventTarget, patterns: string[]) {
+  const channel = new MessageChannel()
+  ports.push(channel.port1, channel.port2)
+  const received: PageRequestObserved[] = []
+  channel.port1.onmessage = (event) => received.push(event.data)
+  const init = Object.assign(new Event('message'), {
+    data: { type: PAGE_HOOK_INIT, patterns },
+    ports: [channel.port2],
+  })
+  page.dispatchEvent(init)
+  return { received, port: channel.port1 }
+}
+
+test('a matching Blob sendBeacon is reported with its body; others are not', async () => {
+  const page = fakePage()
+  page.navigator.sendBeacon('/g/collect?before', 'x')
+  const { received } = connect(page, ['g/collect'])
+  expect(page.navigator.sendBeacon('/g/collect?v=2', new Blob(['en=page_view']))).toBe(true)
+  page.navigator.sendBeacon('/other', 'y')
+  await settled()
+  expect(received).toHaveLength(1)
+  expect(received[0]).toEqual({
+    type: 'PAGE_REQUEST_OBSERVED',
+    hookId: expect.any(String),
+    via: 'sendBeacon',
+    method: 'POST',
+    url: 'https://site.com/g/collect?v=2',
+    requestHeaders: {},
+    requestBody: 'en=page_view',
+    sentAt: expect.any(Number),
+    sourceUrl: PAGE_URL,
+  })
+})
+
+test.each([
+  ['a string', 'a=1', 'a=1'],
+  ['URLSearchParams', new URLSearchParams({ a: '1', b: 'x y' }), 'a=1&b=x+y'],
+  ['an ArrayBuffer', new TextEncoder().encode('a=1').buffer, 'a=1'],
+  ['a typed array', new TextEncoder().encode('xa=1').subarray(1), 'a=1'],
+  ['a Document', new DOMParser().parseFromString('<a>1</a>', 'text/xml'), '<a>1</a>'],
+  ['a plain object, as JSON', { a: 1 }, '{"a":1}'],
+  ['a ReadableStream, unread', new ReadableStream(), undefined],
+])('a request body given as %s is turned to text', async (_, body, text) => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  page.navigator.sendBeacon('/collect', body as BodyInit)
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].requestBody).toBe(text)
+})
+
+test('FormData is turned to text with files as [file]', async () => {
+  const form = new FormData()
+  form.append('a', '1')
+  form.append('upload', new File(['secret'], 'f.txt'))
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  page.navigator.sendBeacon('/collect', form)
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(new URLSearchParams(received[0].requestBody).getAll('upload')).toEqual(['[file]'])
+  expect(new URLSearchParams(received[0].requestBody).get('a')).toBe('1')
+})
+
+const textResponse = (body: string, contentType?: string) =>
+  new Response(body, {
+    status: 201,
+    statusText: 'Created',
+    headers: contentType ? { 'content-type': contentType } : {},
+  })
+
+test('a matching fetch is reported with its request and text response; the page gets the same response', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const response = textResponse('{"ok":true}', 'application/json')
+  page.network.fetch.mockResolvedValueOnce(response)
+  const returned = await page.fetch('/collect?v=2', {
+    method: 'post',
+    headers: { 'X-Test': '1' },
+    body: 'en=page_view',
+  })
+  expect(returned).toBe(response)
+  expect(await returned.text()).toBe('{"ok":true}')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0]).toMatchObject({
+    via: 'fetch',
+    method: 'POST',
+    url: 'https://site.com/collect?v=2',
+    requestHeaders: { 'x-test': '1' },
+    requestBody: 'en=page_view',
+    response: {
+      status: 201,
+      statusText: 'Created',
+      headers: { 'content-type': 'application/json' },
+      body: '{"ok":true}',
+      bodyTruncated: false,
+    },
+  })
+})
+
+test('a fetch given a Request reports its body and still sends it', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  await page.fetch(new Request('https://x.com/collect', { method: 'PUT', body: 'a=1' }))
+  const [sent] = page.network.fetch.mock.calls[0]
+  expect(await (sent as Request).text()).toBe('a=1')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0]).toMatchObject({ method: 'PUT', requestBody: 'a=1' })
+})
+
+test.each([
+  ['no content type', undefined, 'x'],
+  ['text/html', 'text/html', 'x'],
+  ['javascript', 'application/javascript', 'x'],
+  ['an image', 'image/png', undefined],
+])('a fetch response body with %s is read only if text-like', async (_, type, body) => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  page.network.fetch.mockResolvedValueOnce(textResponse('x', type))
+  await page.fetch('/collect')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response?.body).toBe(body)
+})
+
+test('an opaque fetch response is not read', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const opaque = textResponse('x', 'text/plain')
+  Object.defineProperty(opaque, 'type', { value: 'opaque' })
+  page.network.fetch.mockResolvedValueOnce(opaque)
+  await page.fetch('/collect')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response).toBeUndefined()
+})
+
+test('a response body over 100 KB is cut to 100 KB and flagged', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  page.network.fetch.mockResolvedValueOnce(textResponse('x'.repeat(200_000), 'text/plain'))
+  await page.fetch('/collect')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response?.body).toHaveLength(100 * 1024)
+  expect(received[0].response?.bodyTruncated).toBe(true)
+})
+
+test('a failed fetch rejects for the page as before and is reported without a response', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const failure = new TypeError('Failed to fetch')
+  page.network.fetch.mockRejectedValueOnce(failure)
+  await expect(page.fetch('/collect')).rejects.toBe(failure)
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response).toBeUndefined()
+})
+
+test('a matching XHR is reported with its method, headers, body and response on loadend', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('post', '/collect?v=2')
+  xhr.setRequestHeader('X-Test', '1')
+  xhr.send('en=page_view')
+  await settled()
+  expect(received).toHaveLength(0)
+  xhr.respond(200, '{"ok":1}', { 'content-type': 'application/json' })
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0]).toMatchObject({
+    via: 'xhr',
+    method: 'POST',
+    url: 'https://site.com/collect?v=2',
+    requestHeaders: { 'x-test': '1' },
+    requestBody: 'en=page_view',
+    response: {
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'application/json' },
+      body: '{"ok":1}',
+      bodyTruncated: false,
+    },
+  })
+})
+
+test('an XHR with a json responseType reports the parsed response as text', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', '/collect')
+  xhr.responseType = 'json'
+  xhr.send()
+  xhr.respond(200, { ok: 1 })
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response?.body).toBe('{"ok":1}')
+})
+
+test('an XHR that ends with status 0 is reported without a response', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', '/collect')
+  xhr.send()
+  xhr.respond(0, '')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].response).toBeUndefined()
+})
+
+test('an XHR to an unmatched URL is never reported', async () => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', '/other')
+  xhr.send()
+  xhr.respond(200, 'x')
+  await settled()
+  expect(received).toHaveLength(0)
+})
+
+test('installing twice patches once, guarded by the tracer.page-hook symbol', async () => {
+  const page = fakePage()
+  const patched = page.fetch
+  installPageHook(page as unknown as Window & typeof globalThis)
+  expect(page.fetch).toBe(patched)
+  expect(Symbol.for('tracer.page-hook') in page).toBe(true)
+  const { received } = connect(page, ['collect'])
+  await page.fetch('/collect')
+  await settled()
+  expect(received).toHaveLength(1)
+})
+
+test('requests Tracer cannot read still go out unchanged, with nothing thrown or logged', async () => {
+  const log = vi.spyOn(console, 'log')
+  const error = vi.spyOn(console, 'error')
+  const warn = vi.spyOn(console, 'warn')
+  const page = fakePage()
+  connect(page, ['collect'])
+  const circular: Record<string, unknown> = {}
+  circular.self = circular
+  const response = new Response()
+  page.network.fetch.mockResolvedValueOnce(response)
+  await expect(page.fetch('http://[bad', { body: 'x' })).resolves.toBe(response)
+  expect(page.network.fetch).toHaveBeenCalledWith('http://[bad', { body: 'x' })
+  expect(page.navigator.sendBeacon('/collect', circular as unknown as BodyInit)).toBe(true)
+  expect(page.network.sendBeacon).toHaveBeenCalledWith('/collect', circular)
+  const xhr = new page.XMLHttpRequest()
+  xhr.open('GET', 'http://[bad')
+  expect(() => xhr.send()).not.toThrow()
+  await settled()
+  expect([...log.mock.calls, ...error.mock.calls, ...warn.mock.calls]).toEqual([])
+})
+
+test('a pattern change from the bridge applies to the next request', async () => {
+  const page = fakePage()
+  const { received, port } = connect(page, ['old'])
+  port.postMessage({ type: 'PATTERNS_CHANGED', patterns: ['new'] })
+  await settled()
+  page.navigator.sendBeacon('/old', 'x')
+  page.navigator.sendBeacon('/new', 'x')
+  await settled()
+  expect(received.map((message) => message.url)).toEqual(['https://site.com/new'])
+})

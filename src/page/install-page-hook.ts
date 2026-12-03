@@ -1,0 +1,231 @@
+// Runs in the page's MAIN world (SOURCE §5.2 channel 2). Stays dormant until the bridge
+// hands it a private port, and must never throw, log or change a page request (ADR-0002).
+import {
+  PAGE_HOOK_INIT,
+  type PageChannel,
+  type PageHookInit,
+  type PageRequestObserved,
+  type PageResponse,
+  type PatternsChanged,
+  RESPONSE_BODY_LIMIT,
+} from '../domain/page-messages'
+
+type Page = Window & typeof globalThis
+type Observation = Omit<PageRequestObserved, 'type' | 'hookId' | 'via' | 'sourceUrl'>
+
+const GUARD = Symbol.for('tracer.page-hook')
+
+export function installPageHook(page: Page): void {
+  if (GUARD in page) return
+  Object.defineProperty(page, GUARD, { value: true })
+  let port: MessagePort | undefined
+  let patterns: string[] = []
+  let nextId = 0
+
+  page.addEventListener('message', function onInit(event: MessageEvent) {
+    const data = event.data as PageHookInit | undefined
+    if (data?.type !== PAGE_HOOK_INIT || event.ports?.length !== 1) return
+    event.stopImmediatePropagation()
+    page.removeEventListener('message', onInit)
+    patterns = data.patterns
+    port = event.ports[0]
+    port.onmessage = (message: MessageEvent<PatternsChanged>) => {
+      patterns = message.data.patterns
+    }
+  })
+
+  /** The absolute URL if the hook is connected and it matches a pattern; else undefined. */
+  function watched(url: string | URL): string | undefined {
+    if (!port) return
+    const absolute = new URL(String(url), page.location.href).href
+    return patterns.some((pattern) => absolute.includes(pattern)) ? absolute : undefined
+  }
+
+  function post(via: PageChannel, observation: Observation) {
+    port?.postMessage({
+      type: 'PAGE_REQUEST_OBSERVED',
+      hookId: `${via}-${observation.sentAt}-${nextId++}`,
+      via,
+      ...observation,
+      sourceUrl: page.location.href,
+    } satisfies PageRequestObserved)
+  }
+
+  const { navigator } = page
+  const sendBeacon = navigator.sendBeacon
+  navigator.sendBeacon = function (url, data) {
+    const sentAt = Date.now()
+    const result = sendBeacon.call(this, url, data)
+    attempt(async () => {
+      const absolute = watched(url)
+      if (!absolute) return
+      const requestBody = await bodyToText(data)
+      post('sendBeacon', { method: 'POST', url: absolute, requestHeaders: {}, requestBody, sentAt })
+    })
+    return result
+  }
+
+  const fetch = page.fetch
+  page.fetch = function (input, init) {
+    let report: ((response?: Response) => void) | undefined
+    try {
+      report = observeFetch(input, init)
+    } catch {}
+    const result = fetch.call(this, input, init)
+    if (report) result.then(report, () => report()).catch(() => {})
+    return result
+  }
+
+  const xhrs = new WeakMap<XMLHttpRequest, { method: string; url: string; headers: Headers }>()
+  const xhr = page.XMLHttpRequest.prototype
+  const { open, setRequestHeader, send } = xhr
+  xhr.open = function (this: XMLHttpRequest, ...args: Parameters<typeof open>) {
+    try {
+      xhrs.set(this, {
+        method: args[0].toUpperCase(),
+        url: String(args[1]),
+        headers: new Headers(),
+      })
+    } catch {}
+    return open.apply(this, args)
+  } as typeof open
+  xhr.setRequestHeader = function (name, value) {
+    try {
+      xhrs.get(this)?.headers.append(name, value)
+    } catch {}
+    return setRequestHeader.call(this, name, value)
+  }
+  xhr.send = function (body) {
+    try {
+      observeXhr(this, body)
+    } catch {}
+    return send.call(this, body)
+  }
+
+  function observeXhr(request: XMLHttpRequest, body: unknown) {
+    const sentAt = Date.now()
+    const state = xhrs.get(request)
+    const url = state && watched(state.url)
+    if (!state || !url) return
+    const requestHeaders = Object.fromEntries(state.headers)
+    const requestBody = bodyToText(body)
+    requestBody.catch(() => {})
+    request.addEventListener('loadend', () => {
+      attempt(async () => {
+        const response = request.status === 0 ? undefined : readXhrResponse(request)
+        post('xhr', {
+          method: state.method,
+          url,
+          requestHeaders,
+          requestBody: await requestBody,
+          sentAt,
+          response,
+        })
+      })
+    })
+  }
+
+  /** Captures the request before fetch consumes it; returns how to report once it settles. */
+  function observeFetch(input: RequestInfo | URL, init: RequestInit | undefined) {
+    const sentAt = Date.now()
+    const request = input instanceof Request ? input : undefined
+    const url = watched(request ? request.url : input.toString())
+    if (!url) return
+    const method = (init?.method ?? request?.method ?? 'GET').toUpperCase()
+    const requestHeaders = Object.fromEntries(new Headers(init?.headers ?? request?.headers))
+    const requestBody =
+      init?.body != null
+        ? bodyToText(init.body)
+        : request?.body
+          ? request.clone().text()
+          : Promise.resolve(undefined)
+    requestBody.catch(() => {})
+    return (response?: Response) => {
+      // Clone now, before the page's own handlers can read the body.
+      const reading = response && readResponse(response)
+      attempt(async () => {
+        post('fetch', {
+          method,
+          url,
+          requestHeaders,
+          requestBody: await requestBody,
+          sentAt,
+          response: await reading,
+        })
+      })
+    }
+  }
+}
+
+/** Status and headers; the body only when it is text-like. Opaque responses are not read. */
+function readResponse(response: Response): Promise<PageResponse> | undefined {
+  if (response.type === 'opaque' || response.type === 'opaqueredirect') return
+  const head = {
+    status: response.status,
+    statusText: response.statusText,
+    headers: Object.fromEntries(response.headers),
+  }
+  if (!isTextLike(response.headers.get('content-type'))) {
+    return Promise.resolve({ ...head, bodyTruncated: false })
+  }
+  return response
+    .clone()
+    .text()
+    .then((text) => ({ ...head, ...capped(text) }))
+}
+
+function readXhrResponse(request: XMLHttpRequest): PageResponse {
+  const headers: Record<string, string> = {}
+  for (const line of request
+    .getAllResponseHeaders()
+    .trim()
+    .split(/[\r\n]+/)) {
+    const colon = line.indexOf(':')
+    if (colon > 0) headers[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim()
+  }
+  const head = { status: request.status, statusText: request.statusText, headers }
+  if (!isTextLike(request.getResponseHeader('content-type')))
+    return { ...head, bodyTruncated: false }
+  const { responseType } = request
+  if (responseType === '' || responseType === 'text')
+    return { ...head, ...capped(request.responseText) }
+  if (responseType === 'json') return { ...head, ...capped(JSON.stringify(request.response)) }
+  return { ...head, bodyTruncated: false }
+}
+
+const isTextLike = (contentType: string | null) =>
+  !contentType || /json|javascript|^text\//i.test(contentType)
+
+const capped = (body: string) => ({
+  body: body.slice(0, RESPONSE_BODY_LIMIT),
+  bodyTruncated: body.length > RESPONSE_BODY_LIMIT,
+})
+
+/** Runs `work`, swallowing every error so the page never sees one from Tracer. */
+function attempt(work: () => Promise<void>) {
+  try {
+    work().catch(() => {})
+  } catch {}
+}
+
+async function bodyToText(body: unknown): Promise<string | undefined> {
+  if (body == null || body instanceof ReadableStream) return
+  if (typeof body === 'string') return body
+  if (body instanceof URLSearchParams) return body.toString()
+  if (body instanceof FormData) {
+    const fields = [...body].map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : '[file]',
+    ])
+    return new URLSearchParams(fields).toString()
+  }
+  if (body instanceof Blob) return body.text()
+  // Tag check, not instanceof: the buffer may come from another frame's realm.
+  if (Object.prototype.toString.call(body) === '[object ArrayBuffer]')
+    return new TextDecoder().decode(body as ArrayBuffer)
+  if (ArrayBuffer.isView(body)) {
+    return new TextDecoder().decode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength))
+  }
+  if (body instanceof Document) return new XMLSerializer().serializeToString(body)
+  return JSON.stringify(body)
+}

@@ -7,7 +7,7 @@ test('declares the permissions capture needs', async () => {
       ? await manifest({ command: 'build', mode: 'production' })
       : manifest
   expect(resolved.permissions).toEqual(
-    expect.arrayContaining(['webRequest', 'tabs', 'storage', 'sidePanel']),
+    expect.arrayContaining(['webRequest', 'tabs', 'storage', 'sidePanel', 'scripting']),
   )
   expect(resolved.host_permissions).toEqual(['<all_urls>'])
 })
