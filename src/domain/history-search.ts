@@ -1,12 +1,11 @@
 // History search and kind filter (SOURCE.md §10.3).
 
 import { type CapturedRequest, requestPayload } from './captured-request'
+import { requestVendor } from './manual-paste'
 import { pagePath } from './page-visits'
-import { detectVendor } from './vendors'
 
 /** A filter chip's kind: a Vendor's short name, or API for an API Call. */
-export const requestKind = (request: CapturedRequest) =>
-  detectVendor(request.url, requestPayload(request))?.shortName ?? 'API'
+export const requestKind = (request: CapturedRequest) => requestVendor(request)?.shortName ?? 'API'
 
 const KINDS = ['GA4', 'Adobe', 'API']
 
@@ -18,13 +17,12 @@ export const historyKinds = (requests: CapturedRequest[]) => {
 
 /** The text a search matches against, lower-cased. */
 function searchText(request: CapturedRequest): string {
-  const payload = requestPayload(request)
-  const vendor = detectVendor(request.url, payload)
-  const events = vendor?.decode(payload) ?? []
+  const vendor = requestVendor(request)
+  const events = vendor?.decode(requestPayload(request)) ?? []
   const page = request.page && new URL(request.page.url)
   return [
-    // The row title is the first event name, else the URL pathname.
-    new URL(request.url).pathname,
+    // The row title is the first event name, else the URL pathname, else this (a Manual Paste with no URL).
+    URL.parse(request.url)?.pathname ?? 'Pasted payload',
     request.url,
     request.method,
     request.matchedPattern,

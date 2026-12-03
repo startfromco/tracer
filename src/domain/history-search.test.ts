@@ -62,3 +62,17 @@ test('the kinds present come in chip order GA4, Adobe, API', () => {
   expect(historyKinds([api, ga4])).toEqual(['GA4', 'API'])
   expect(historyKinds([api])).toEqual(['API'])
 })
+
+test('a Manual Paste with no URL is searchable by its title, events and key-detected Vendor', () => {
+  const pasted: CapturedRequest = {
+    ...base,
+    id: 'pasted',
+    url: '',
+    method: 'POST',
+    requestBody: 'v=2&tid=G-1&en=sign_up',
+    source: 'manual',
+  }
+  expect(ids(filterHistory([pasted, api], 'sign_up'))).toEqual(['pasted'])
+  expect(ids(filterHistory([pasted, api], 'pasted payload'))).toEqual(['pasted'])
+  expect(ids(filterHistory([pasted, api], '', 'GA4'))).toEqual(['pasted'])
+})
