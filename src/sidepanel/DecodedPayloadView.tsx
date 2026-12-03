@@ -1,9 +1,41 @@
-import type { Vendor } from '../domain/vendor'
+import { useState } from 'react'
+import type { DecodedParam, Vendor } from '../domain/vendor'
+import { cn } from './ui/cn'
 
 /** A recognised analytics Hit, decoded into labelled parameters (SOURCE.md §8.5). */
 export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payload: string }) {
   const events = vendor.decode(payload)
-  const params = events[0]?.params ?? []
+  // The selection belongs to one Payload; a new request starts back at its first Hit.
+  const [selected, setSelected] = useState({ payload, index: 0 })
+  const index = selected.payload === payload ? selected.index : 0
+  const params = events[index]?.params ?? []
+  return (
+    <section className="flex flex-col gap-2">
+      {events.length > 1 && (
+        <div className="flex flex-wrap gap-1">
+          {events.map((event, i) => (
+            <button
+              // biome-ignore lint/suspicious/noArrayIndexKey: Hits never reorder
+              key={i}
+              type="button"
+              aria-pressed={i === index}
+              onClick={() => setSelected({ payload, index: i })}
+              className={cn(
+                'px-1.5 py-0.5 font-mono text-xs',
+                i === index ? 'bg-accent text-accent-foreground' : 'text-foreground',
+              )}
+            >
+              {i + 1}. {event.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <ParamsTable params={params} />
+    </section>
+  )
+}
+
+function ParamsTable({ params }: { params: DecodedParam[] }) {
   return (
     <table className="w-full table-fixed border">
       <thead>
@@ -13,9 +45,9 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
         </tr>
       </thead>
       <tbody>
-        {params.map((param, index) => (
+        {params.map((param, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-          <tr key={index} className="border-t">
+          <tr key={i} className="border-t">
             <td className="px-2 py-1 align-top">
               <code className="block font-mono text-xs break-all">{param.displayKey}</code>
               {param.label && (
