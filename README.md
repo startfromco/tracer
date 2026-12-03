@@ -18,3 +18,13 @@ Load it: `chrome://extensions` → enable Developer mode → **Load unpacked** �
 - `manifest.config.ts` — manifest source (version comes from `package.json`)
 - `src/background/` — service worker
 - `src/sidepanel/` — React side panel UI
+
+## Commits
+
+Git hooks (installed by `pnpm install` via lefthook):
+
+- **pre-commit** — `biome check --write` on staged files, re-staging the fixes.
+- **commit-msg** — message must follow [Conventional Commits](https://www.conventionalcommits.org): `<type>[(scope)][!]: <description>`.
+- **post-commit** — bumps `package.json` (and so the manifest) version and amends it into the commit:
+  `feat` → minor; `fix`, `perf`, `refactor`, `revert` → patch; `!` or a `BREAKING CHANGE:` footer → major.
+  `chore`, `docs`, `style`, `test`, `build`, `ci` don't bump. Amending recomputes from the parent, so it never double-bumps. Skipped during rebase and cherry-pick.
