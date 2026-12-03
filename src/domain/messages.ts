@@ -13,10 +13,20 @@ export function tabIdFromPortName(name: string): number | undefined {
 
 export const PING_INTERVAL_MS = 20_000
 
-/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port. */
-export type PanelMessage = { type: 'PING' } | { type: 'LIST_IN_FLIGHT' }
+/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `SAVE_MANUAL_PASTE` for a `MANUAL_PASTE_*` reply. */
+export type PanelMessage = { type: 'PING' } | { type: 'LIST_IN_FLIGHT' } | SaveManualPaste
+
+export type SaveManualPaste = { type: 'SAVE_MANUAL_PASTE'; text: string }
+
+/** Manual Paste input is checked at runtime, unlike the rest of the protocol (#32). */
+export function isSaveManualPaste(message: unknown): message is SaveManualPaste {
+  const { type, text } = (message ?? {}) as Record<string, unknown>
+  return type === 'SAVE_MANUAL_PASTE' && typeof text === 'string' && text.trim() !== ''
+}
 
 /** Background → panel. `REQUEST_CAPTURED` goes to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab. */
 export type BackgroundMessage =
   | { type: 'REQUEST_CAPTURED'; id: string }
   | { type: 'IN_FLIGHT_CHANGED'; requests: CapturedRequest[] }
+  | { type: 'MANUAL_PASTE_SAVED'; id: string }
+  | { type: 'MANUAL_PASTE_FAILED' }

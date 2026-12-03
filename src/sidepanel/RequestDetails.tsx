@@ -3,7 +3,7 @@ import { Tabs } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { type CapturedRequest, isJsonDocument, requestPayload } from '../domain/captured-request'
 import { hitPairs, splitHits } from '../domain/hit'
-import { detectVendor } from '../domain/vendors'
+import { requestVendor } from '../domain/manual-paste'
 import { DecodedPayloadView } from './DecodedPayloadView'
 import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
@@ -30,8 +30,8 @@ export function RequestDetails({
   /** False hides Previous and Next, as when the sidebar is docked beside the details. */
   stepping?: boolean
 }) {
-  const [moreInfo, setMoreInfo] = useState(false)
-  const { payload, vendor, events, title } = describeRequest(request)
+  const { payload, vendor, events, title, untitled } = describeRequest(request)
+  const pasted = request.source === 'manual'
   const parameters = vendor
     ? events.reduce((sum, event) => sum + event.params.length, 0)
     : apiCallParameterCount(payload)
@@ -39,15 +39,20 @@ export function RequestDetails({
     vendor?.shortName ?? 'API call',
     events.length > 1 && `${events.length} hits`,
     `${parameters} parameters`,
-    new Date(request.sentAt).toLocaleTimeString(),
+    pasted ? 'Pasted' : new Date(request.sentAt).toLocaleTimeString(),
     request.initiator && URL.parse(request.initiator)?.hostname,
   ]
+  const payloadView = vendor ? (
+    <DecodedPayloadView vendor={vendor} payload={payload} />
+  ) : (
+    <RawPayloadView payload={payload} />
+  )
   return (
     <article className="border p-3">
       <header className="flex items-start gap-2">
         {inFlight && <InFlightIndicator />}
         <div className="min-w-0 flex-1">
-          <h1 className="font-mono text-lg font-bold">
+          <h1 className={cn('text-lg font-bold', !untitled && 'font-mono')}>
             {events.length > 1 ? (
               <Tooltip label={events.map((event) => event.name).join(', ')}>
                 {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
@@ -72,6 +77,33 @@ export function RequestDetails({
           </>
         )}
       </header>
+      {pasted ? (
+        // SOURCE.md §8.4: a Manual Paste shows its Payload only.
+        <div className="mt-3">{payloadView}</div>
+      ) : (
+        <CapturedSections request={request} inFlight={inFlight} vendor={!!vendor}>
+          {payloadView}
+        </CapturedSections>
+      )}
+    </article>
+  )
+}
+
+/** The metadata bar and the Payload / Headers / Response tabs of a captured request. */
+function CapturedSections({
+  request,
+  inFlight,
+  vendor,
+  children,
+}: {
+  request: CapturedRequest
+  inFlight?: boolean
+  vendor: boolean
+  children: ReactNode
+}) {
+  const [moreInfo, setMoreInfo] = useState(false)
+  return (
+    <>
       <section aria-label="Request metadata" className="mt-2 flex items-center gap-2">
         <span className={CHIP}>{request.method}</span>
         <Tooltip label={request.url}>
@@ -123,11 +155,7 @@ export function RequestDetails({
           ))}
         </Tabs.List>
         <Tabs.Content value="payload" className="mt-3">
-          {vendor ? (
-            <DecodedPayloadView vendor={vendor} payload={payload} />
-          ) : (
-            <RawPayloadView payload={payload} />
-          )}
+          {children}
         </Tabs.Content>
         <Tabs.Content value="headers" className="mt-3">
           <HeadersView request={request} inFlight={inFlight} />
@@ -136,18 +164,18 @@ export function RequestDetails({
           <ResponseView request={request} inFlight={inFlight} />
         </Tabs.Content>
       </Tabs.Root>
-    </article>
+    </>
   )
 }
 
 /** The request's Payload, Vendor and decoded events, shared by the details card and the sidebar. */
 export function describeRequest(request: CapturedRequest) {
   const payload = requestPayload(request)
-  const vendor = detectVendor(request.url, payload)
+  const vendor = requestVendor(request)
   const events = vendor?.decode(payload) ?? []
-  // SOURCE.md §8.2: the first event name, else the URL pathname.
-  const title = events[0]?.name ?? new URL(request.url).pathname
-  return { payload, vendor, events, title }
+  // SOURCE.md §8.2: the first event name, else the URL pathname; a Manual Paste may have neither.
+  const named = events[0]?.name ?? URL.parse(request.url)?.pathname
+  return { payload, vendor, events, title: named ?? 'Pasted payload', untitled: !named }
 }
 
 const TABS = [

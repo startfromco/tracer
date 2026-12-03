@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
+import { manualPaste } from '../domain/manual-paste'
 import { RequestDetails } from './RequestDetails'
 import { TooltipProvider } from './ui/tooltip'
 
@@ -283,4 +284,31 @@ test('a request aborted by navigation explains it was cut off instead of showing
   show(captured({ resourceType: 'ping', error: 'net::ERR_ABORTED' }))
   openTab('Response')
   expect(screen.getByText(/No response was recorded\. Beacons/)).toBeDefined()
+})
+
+const pasted = (text: string) => manualPaste(text, { id: 'p1', tabId: 3, sentAt: SENT_AT })
+
+test('a Manual Paste shows the Payload only, with no tabs and no metadata bar', () => {
+  show(pasted('en=page_view&dl=x&cid=1'))
+  expect(screen.queryByRole('tablist')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Request metadata' })).toBeNull()
+  expect(screen.getByText('dl')).toBeDefined()
+})
+
+test('a Manual Paste is titled by its first event, and its summary says Pasted for the time', () => {
+  show(pasted('en=page_view&dl=x&cid=1'))
+  expect(heading().textContent).toBe('page_view')
+  expect(screen.getByText('GA4 · 3 parameters · Pasted')).toBeDefined()
+})
+
+test('a Manual Paste with no URL or event is titled Pasted payload in sans-serif', () => {
+  show(pasted('{"a": 1}'))
+  expect(heading().textContent).toBe('Pasted payload')
+  expect(heading().classList).not.toContain('font-mono')
+  expect(screen.getByText('API call · 1 parameters · Pasted')).toBeDefined()
+})
+
+test('a pasted URL no Vendor recognises is still decoded from its keys', () => {
+  show(pasted('https://proxy.test/track?en=page_view&dl=x&cid=1'))
+  expect(heading().textContent).toBe('page_view')
 })
