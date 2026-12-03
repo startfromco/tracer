@@ -9,6 +9,6 @@ export default defineManifest({
   action: { default_title: 'Open Tracer' },
   background: { service_worker: 'src/background/index.ts', type: 'module' },
   side_panel: { default_path: 'src/sidepanel/index.html' },
-  permissions: ['sidePanel', 'storage', 'tabs', 'webRequest'],
+  permissions: ['scripting', 'sidePanel', 'storage', 'tabs', 'webRequest'],
   host_permissions: ['<all_urls>'],
 })

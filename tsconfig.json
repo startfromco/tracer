@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["chrome", "vite/client"]
+    "types": ["chrome", "vite/client", "@crxjs/vite-plugin/client"]
   },
   "include": ["src", "manifest.config.ts", "vite.config.ts"]
 }
