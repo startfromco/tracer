@@ -1,7 +1,12 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
-import { type CapturedRequest, isJsonDocument, requestPayload } from '../domain/captured-request'
+import {
+  type CapturedRequest,
+  isJsonDocument,
+  requestPayload,
+  requestTitle,
+} from '../domain/captured-request'
 import { hitPairs, splitHits } from '../domain/hit'
 import { requestVendor } from '../domain/vendors'
 import { DecodedPayloadView } from './DecodedPayloadView'
@@ -173,8 +178,7 @@ export function describeRequest(request: CapturedRequest) {
   const payload = requestPayload(request)
   const vendor = requestVendor(request)
   const events = vendor?.decode(payload) ?? []
-  // SOURCE.md §8.2: the first event name, else the URL pathname; a Manual Paste may have neither.
-  const named = events[0]?.name ?? URL.parse(request.url)?.pathname
+  const named = requestTitle(request, events)
   return { payload, vendor, events, title: named ?? 'Pasted payload', untitled: !named }
 }
 

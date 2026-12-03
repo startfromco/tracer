@@ -111,3 +111,10 @@ const isOptionalHeaders = (value: unknown) =>
         typeof header.name === 'string' &&
         (header.value === undefined || typeof header.value === 'string'),
     ))
+
+/**
+ * A request's title (SOURCE.md §8.2), given its decoded events: the first event name, else the
+ * URL pathname; undefined for a Manual Paste with neither.
+ */
+export const requestTitle = (request: CapturedRequest, events: { name: string }[]) =>
+  events[0]?.name ?? URL.parse(request.url)?.pathname

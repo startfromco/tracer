@@ -1,6 +1,6 @@
 // History search and kind filter (SOURCE.md §10.3).
 
-import { type CapturedRequest, requestPayload } from './captured-request'
+import { type CapturedRequest, requestPayload, requestTitle } from './captured-request'
 import { pagePath } from './page-visits'
 import { requestVendor } from './vendors'
 
@@ -21,8 +21,9 @@ function searchText(request: CapturedRequest): string {
   const events = vendor?.decode(requestPayload(request)) ?? []
   const page = request.page && new URL(request.page.url)
   return [
-    // The row title is the first event name, else the URL pathname, else this (a Manual Paste with no URL).
-    URL.parse(request.url)?.pathname ?? 'Pasted payload',
+    requestTitle(request, events),
+    // A Manual Paste with no URL also answers to the name its details heading falls back to.
+    request.url ? '' : 'Pasted payload',
     request.url,
     request.method,
     request.matchedPattern,
