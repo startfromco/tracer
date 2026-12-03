@@ -1,8 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import { RequestDetails } from './RequestDetails'
 import { TooltipProvider } from './ui/tooltip'
+
+const writeText = vi.fn(() => Promise.resolve())
+
+beforeEach(() => {
+  writeText.mockClear()
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+})
 
 const SENT_AT = Date.UTC(2026, 10, 19, 11, 43, 37)
 const time = new Date(SENT_AT).toLocaleTimeString()
@@ -74,4 +81,42 @@ test('Previous and Next sit in the card header and are disabled without a reques
   expect(next.disabled).toBe(false)
   fireEvent.click(next)
   expect(onNext).toHaveBeenCalledOnce()
+})
+
+test('the metadata bar shows the method, the truncated URL with a tooltip, and Copy URL', async () => {
+  const request = captured({})
+  show(request)
+  const bar = screen.getByRole('region', { name: 'Request metadata' })
+  expect(within(bar).getByText('GET').classList).toContain('font-mono')
+  const url = within(bar).getByText(request.url)
+  expect(url.classList).toContain('truncate')
+  expect(url.tabIndex).toBe(0)
+  fireEvent.focus(url)
+  expect((await screen.findByRole('tooltip')).textContent).toBe(request.url)
+  fireEvent.click(within(bar).getByRole('button', { name: 'Copy URL' }))
+  expect(writeText).toHaveBeenCalledWith(request.url)
+})
+
+test('the resource type and matched pattern show from 35rem; narrower they fold behind a toggle with the full URL', () => {
+  const request = captured({})
+  show(request)
+  const type = screen.getByText('ping')
+  const matched = screen.getByText('matched "g/collect"')
+  const badges = type.parentElement as HTMLElement
+  expect(matched.parentElement).toBe(badges)
+  // jsdom has no layout, so check the Tailwind classes: hidden when narrow, shown from 35rem.
+  expect(badges.classList).toContain('hidden')
+  expect(badges.classList).toContain('min-[35rem]:flex')
+  const toggle = screen.getByRole('button', { name: 'More request info' })
+  expect(toggle.classList).toContain('min-[35rem]:hidden')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByTestId('full-url')).toBeNull()
+
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(badges.classList).not.toContain('hidden')
+  const fullUrl = screen.getByTestId('full-url')
+  expect(fullUrl.textContent).toBe(request.url)
+  expect(fullUrl.classList).toContain('overflow-x-auto')
+  expect(fullUrl.classList).toContain('min-[35rem]:hidden')
 })
