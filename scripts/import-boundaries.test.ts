@@ -24,6 +24,8 @@ test.each([
   ['src/storage/x.ts', "import '../page/bridge'"],
   ['src/domain/x.ts', "import '../storage/db'"],
   ['src/domain/x.ts', "import '../background/background'"],
+  ['src/page/x.ts', "import '../background/background'"],
+  ['src/page/x.ts', "import '../sidepanel/App'"],
 ])('%s may not %s', (path, source) => {
   expect(lintFails(path, `${source}\n`)).toBe(true)
 })
@@ -32,6 +34,7 @@ test.each([
   ['src/background/x.ts', "import '../domain/match'\nimport '../storage/db'"],
   ['src/sidepanel/x.ts', "import '../domain/match'\nimport '../storage/db'"],
   ['src/storage/x.ts', "import '../domain/match'"],
+  ['src/page/x.ts', "import '../domain/match'\nimport '../storage/match-patterns'"],
 ])('%s may %s', (path, source) => {
   expect(lintFails(path, `${source}\n`)).toBe(false)
 })

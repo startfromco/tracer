@@ -79,6 +79,26 @@
       }
     },
     {
+      "includes": ["src/page/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/background/**", "**/sidepanel/**"],
+                    "message": "Breaks the one-way folder imports decided in #7."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/background/**"],
       "linter": {
         "rules": {
