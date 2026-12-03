@@ -198,3 +198,35 @@ test('a pattern saved after startup applies to the next request', async () => {
     url: 'https://a.com/b/ss?after',
   })
 })
+
+async function savedBody(requestBody: chrome.webRequest.OnBeforeRequestDetails['requestBody']) {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  observe({ ...request(5, 'https://a.com/g/collect', 'POST'), requestBody })
+  const [message] = await announced(port, 1)
+  return (await getCapturedRequest((message as { id: string }).id))?.requestBody
+}
+
+test('a form body is saved URL-encoded', async () => {
+  expect(await savedBody({ formData: { en: ['page view'], ep: ['a', 'b&c'] } })).toBe(
+    'en=page+view&ep=a&ep=b%26c',
+  )
+})
+
+test('a raw body is saved as UTF-8 text joined across parts', async () => {
+  const bytes = (text: string) => ({ bytes: new TextEncoder().encode(text).buffer })
+  expect(await savedBody({ raw: [bytes('{"name":"é'), { file: '/tmp/x' }, bytes('"}')] })).toBe(
+    '{"name":"é"}',
+  )
+})
+
+test('a raw body is cut to its first 256 KB', async () => {
+  const body = 'a'.repeat(256 * 1024 + 10)
+  expect(await savedBody({ raw: [{ bytes: new TextEncoder().encode(body).buffer }] })).toBe(
+    'a'.repeat(256 * 1024),
+  )
+})
+
+test('a request without a body saves none', async () => {
+  expect(await savedBody(undefined)).toBeUndefined()
+})

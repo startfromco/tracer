@@ -56,6 +56,7 @@ export function startBackground(): void {
       sentAt: details.timeStamp,
       matchedPattern,
       resourceType: details.type,
+      requestBody: bodyText(details.requestBody),
     })
   }
   const onSendHeaders = (details: chrome.webRequest.OnSendHeadersDetails) => {
@@ -118,4 +119,30 @@ export function startBackground(): void {
 // A content script of this extension shares its id but reports the page's URL.
 function isExtensionPage(sender: chrome.runtime.MessageSender | undefined): boolean {
   return sender?.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''))
+}
+
+const MAX_RAW_BODY_BYTES = 256 * 1024
+
+function bodyText(body: chrome.webRequest.OnBeforeRequestDetails['requestBody']) {
+  if (body?.formData) {
+    const fields = Object.entries(body.formData).flatMap(([key, values]) =>
+      values.map((value) => [
+        key,
+        typeof value === 'string' ? value : new TextDecoder().decode(value),
+      ]),
+    )
+    return new URLSearchParams(fields).toString()
+  }
+  // Parts given as a `file` path have no bytes to read.
+  const parts = (body?.raw ?? []).flatMap((part) =>
+    part.bytes ? [new Uint8Array(part.bytes)] : [],
+  )
+  if (parts.length === 0) return undefined
+  const bytes = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
+  let offset = 0
+  for (const part of parts) {
+    bytes.set(part, offset)
+    offset += part.length
+  }
+  return new TextDecoder().decode(bytes.subarray(0, MAX_RAW_BODY_BYTES))
 }
