@@ -58,3 +58,43 @@ export function requestPayload({
     .map((line) => `${query}&${line}`)
     .join('\n')
 }
+
+const REQUIRED_STRINGS = ['id', 'method', 'url', 'query', 'matchedPattern', 'resourceType'] as const
+const OPTIONAL_STRINGS = [
+  'initiator',
+  'requestBody',
+  'statusLine',
+  'responseBody',
+  'error',
+  'recordingId',
+] as const
+
+/** Guard on records read back from IndexedDB (#14 trust boundaries). */
+export function isCapturedRequest(value: unknown): value is CapturedRequest {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return (
+    REQUIRED_STRINGS.every((key) => typeof record[key] === 'string') &&
+    OPTIONAL_STRINGS.every((key) => record[key] === undefined || typeof record[key] === 'string') &&
+    typeof record.tabId === 'number' &&
+    typeof record.sentAt === 'number' &&
+    (record.statusCode === undefined || typeof record.statusCode === 'number') &&
+    isOptionalHeaders(record.requestHeaders) &&
+    isOptionalHeaders(record.responseHeaders) &&
+    [record.requestHeadersSource, record.responseHeadersSource].every(
+      (source) => source === undefined || source === 'pageHook',
+    ) &&
+    (record.responseBodyTruncated === undefined || record.responseBodyTruncated === true)
+  )
+}
+
+const isOptionalHeaders = (value: unknown) =>
+  value === undefined ||
+  (Array.isArray(value) &&
+    value.every(
+      (header) =>
+        typeof header === 'object' &&
+        header !== null &&
+        typeof header.name === 'string' &&
+        (header.value === undefined || typeof header.value === 'string'),
+    ))

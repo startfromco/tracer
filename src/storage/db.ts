@@ -1,5 +1,5 @@
 import { type DBSchema, openDB } from 'idb'
-import type { CapturedRequest } from '../domain/captured-request'
+import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
 
 // Layout decided in #7. Recordings and snapshots stay `unknown` until their milestone.
 interface TracerDb extends DBSchema {
@@ -34,9 +34,10 @@ export async function putCapturedRequest(request: CapturedRequest): Promise<void
   db.close()
 }
 
+/** A malformed record reads as missing, so the panel skips it instead of crashing. */
 export async function getCapturedRequest(id: string): Promise<CapturedRequest | undefined> {
   const db = await openTracerDb()
-  const request = await db.get('captured-requests', id)
+  const request: unknown = await db.get('captured-requests', id)
   db.close()
-  return request
+  return isCapturedRequest(request) ? request : undefined
 }

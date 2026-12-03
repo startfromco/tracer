@@ -33,3 +33,11 @@ test('database tracer v1 has the stores and indexes decided in #7', async () => 
   expect([...tx.objectStore('snapshots').indexNames]).toEqual(['by-recordingId'])
   db.close()
 })
+
+test('a malformed record read back from IndexedDB is skipped, not handed to the panel', async () => {
+  await putCapturedRequest(request)
+  const db = await openDB('tracer')
+  await db.put('captured-requests', { id: 'bad', tabId: 'seven', url: 42 })
+  db.close()
+  expect(await getCapturedRequest('bad')).toBeUndefined()
+})

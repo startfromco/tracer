@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest'
-import { type AppConfig, activePatterns } from './match-patterns'
+import { installFakeChrome } from '../testing/fake-chrome'
+import {
+  type AppConfig,
+  activePatterns,
+  MATCH_PATTERN_CONFIG_KEY,
+  onMatchPatternConfigChanged,
+  readMatchPatternConfig,
+} from './match-patterns'
 
 const app = (appName: string, enabled: boolean, ...patterns: string[]): AppConfig => ({
   appName,
@@ -27,4 +34,24 @@ test("a disabled App's patterns are inactive unless Custom or an enabled App als
 
 test('a config saved before Apps existed has only Custom patterns', () => {
   expect(activePatterns({ custom: ['a'] })).toEqual(['a'])
+})
+
+test('a malformed stored config keeps only its well-formed Custom patterns and Apps', async () => {
+  const { chrome } = installFakeChrome()
+  await chrome.storage.local.set({
+    [MATCH_PATTERN_CONFIG_KEY]: {
+      custom: ['a', 7, null],
+      apps: [app('Shop', true, 'b'), { appName: 'Broken', enabled: 'yes', matchers: 'x' }, null],
+    },
+  })
+  expect(await readMatchPatternConfig()).toEqual({ custom: ['a'], apps: [app('Shop', true, 'b')] })
+})
+
+test('a stored config that is not an object reads as an empty config, also on change', async () => {
+  const { chrome } = installFakeChrome()
+  const changed: unknown[] = []
+  onMatchPatternConfigChanged((config) => changed.push(config))
+  await chrome.storage.local.set({ [MATCH_PATTERN_CONFIG_KEY]: 'garbage' })
+  expect(await readMatchPatternConfig()).toEqual({ custom: [] })
+  expect(changed).toEqual([{ custom: [] }])
 })

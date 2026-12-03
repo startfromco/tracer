@@ -27,10 +27,41 @@ export const activePatterns = (config: MatchPatternConfig) => [
   ]),
 ]
 
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+const isAppConfig = (value: unknown): value is AppConfig => {
+  if (typeof value !== 'object' || value === null) return false
+  const { appName, enabled, matchers } = value as Record<string, unknown>
+  return (
+    typeof appName === 'string' &&
+    typeof enabled === 'boolean' &&
+    Array.isArray(matchers) &&
+    matchers.every(
+      (group) =>
+        typeof group === 'object' &&
+        group !== null &&
+        typeof group.name === 'string' &&
+        isStringArray(group.matchers),
+    )
+  )
+}
+
+/** Guard on the stored config (#14 trust boundaries): malformed patterns and Apps are dropped. */
+function toMatchPatternConfig(value: unknown): MatchPatternConfig {
+  if (typeof value !== 'object' || value === null) return EMPTY_CONFIG
+  const { custom, apps } = value as Record<string, unknown>
+  const config: MatchPatternConfig = {
+    custom: Array.isArray(custom) ? custom.filter((item) => typeof item === 'string') : [],
+  }
+  if (Array.isArray(apps)) config.apps = apps.filter(isAppConfig)
+  return config
+}
+
 /** A fresh install has no patterns (SOURCE §6.1). */
 export async function readMatchPatternConfig(): Promise<MatchPatternConfig> {
   const items = await chrome.storage.local.get(MATCH_PATTERN_CONFIG_KEY)
-  return (items[MATCH_PATTERN_CONFIG_KEY] as MatchPatternConfig | undefined) ?? EMPTY_CONFIG
+  return toMatchPatternConfig(items[MATCH_PATTERN_CONFIG_KEY])
 }
 
 /** Returns a function that stops listening. */
@@ -39,8 +70,7 @@ export function onMatchPatternConfigChanged(
 ): () => void {
   const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     const change = changes[MATCH_PATTERN_CONFIG_KEY]
-    if (area === 'local' && change)
-      listener((change.newValue as MatchPatternConfig | undefined) ?? EMPTY_CONFIG)
+    if (area === 'local' && change) listener(toMatchPatternConfig(change.newValue))
   }
   chrome.storage.onChanged.addListener(onChanged)
   return () => chrome.storage.onChanged.removeListener(onChanged)
