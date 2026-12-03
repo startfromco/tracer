@@ -1,0 +1,95 @@
+// Hand-written fakes for the slice of the chrome.* API Tracer uses. Install with
+// `installFakeChrome()` in a test; each call returns a fresh, isolated fake.
+import { vi } from 'vitest'
+
+// biome-ignore lint/suspicious/noExplicitAny: listeners take whatever their event passes
+type Listener = (...args: any[]) => unknown
+
+export class FakeEvent<L extends Listener = Listener> {
+  readonly listeners = new Set<L>()
+  addListener = (listener: L) => void this.listeners.add(listener)
+  removeListener = (listener: L) => void this.listeners.delete(listener)
+  hasListener = (listener: L) => this.listeners.has(listener)
+  hasListeners = () => this.listeners.size > 0
+  /** Calls every listener; returns their results so a test can await async ones. */
+  dispatch = (...args: Parameters<L>) => [...this.listeners].map((l) => l(...args))
+}
+
+export const EXTENSION_ID = 'tracer-test-id'
+export const EXTENSION_ORIGIN = `chrome-extension://${EXTENSION_ID}/`
+
+/** One end of a `chrome.runtime.Port`; `peer` is the other end. */
+export class FakePort {
+  readonly onMessage = new FakeEvent()
+  readonly onDisconnect = new FakeEvent()
+  readonly sent: unknown[] = []
+  peer!: FakePort
+  connected = true
+  constructor(
+    readonly name: string,
+    readonly sender?: chrome.runtime.MessageSender,
+  ) {}
+  postMessage = (message: unknown) => {
+    this.sent.push(message)
+    this.peer.onMessage.dispatch(message, this.peer)
+  }
+  disconnect = () => {
+    if (!this.connected) return
+    this.connected = this.peer.connected = false
+    this.peer.onDisconnect.dispatch(this.peer)
+  }
+}
+
+export function installFakeChrome() {
+  const store: Record<string, unknown> = {}
+  const onChanged = new FakeEvent()
+  const onConnect = new FakeEvent()
+
+  /** Connects to the background as `sender` would; returns the caller's end. */
+  function connect(name: string, sender: chrome.runtime.MessageSender = panelSender()) {
+    const caller = new FakePort(name)
+    const background = new FakePort(name, sender)
+    caller.peer = background
+    background.peer = caller
+    onConnect.dispatch(background)
+    return caller
+  }
+
+  const fake = {
+    action: { onClicked: new FakeEvent() },
+    sidePanel: {
+      setPanelBehavior: vi.fn(async (_: chrome.sidePanel.PanelBehavior) => {}),
+      setOptions: vi.fn(async (_: chrome.sidePanel.PanelOptions) => {}),
+      open: vi.fn(async (_: chrome.sidePanel.OpenOptions) => {}),
+    },
+    runtime: {
+      id: EXTENSION_ID,
+      getURL: (path: string) => EXTENSION_ORIGIN + path.replace(/^\//, ''),
+      onInstalled: new FakeEvent(),
+      onStartup: new FakeEvent(),
+      onConnect,
+      connect: vi.fn(({ name }: { name: string }) => connect(name)),
+    },
+    storage: {
+      onChanged,
+      local: {
+        get: vi.fn(async (key: string) => (key in store ? { [key]: store[key] } : {})),
+        set: vi.fn(async (items: Record<string, unknown>) => {
+          const changes: Record<string, chrome.storage.StorageChange> = {}
+          for (const [key, newValue] of Object.entries(items)) {
+            changes[key] = { oldValue: store[key], newValue }
+            store[key] = newValue
+          }
+          onChanged.dispatch(changes, 'local')
+        }),
+      },
+    },
+    webRequest: { onBeforeRequest: new FakeEvent() },
+  }
+  vi.stubGlobal('chrome', fake)
+  return { chrome: fake, connect }
+}
+
+export function panelSender(): chrome.runtime.MessageSender {
+  return { id: EXTENSION_ID, url: `${EXTENSION_ORIGIN}src/sidepanel/index.html?tabId=1` }
+}
