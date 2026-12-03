@@ -210,6 +210,22 @@ test('exactly one record is saved per request', () => {
   expect(new Set(saved.map((request) => request.id)).size).toBe(1)
 })
 
+test('a page-hook report arriving after the 2,000 ms grace adds nothing to the saved record', () => {
+  webRequest(started())
+  vi.advanceTimersByTime(2_500)
+  correlator.pageObserved(5, page(), 'g/collect')
+  vi.advanceTimersByTime(20_000)
+  expect(saved).toHaveLength(1)
+})
+
+test('a later request with the same key is still captured once the late-report window has passed', () => {
+  webRequest(started())
+  vi.advanceTimersByTime(12_000)
+  correlator.pageObserved(5, page(), 'g/collect')
+  vi.advanceTimersByTime(20_000)
+  expect(saved).toHaveLength(2)
+})
+
 test('clearing drops held exchanges unsaved', () => {
   correlator.webRequestStarted(started())
   correlator.clear()

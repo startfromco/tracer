@@ -60,6 +60,27 @@ export function createCorrelator(
   // Insertion order is age order, so iteration finds the oldest exchange first.
   const held = new Map<string, Exchange>()
   const byRequestId = new Map<string, Exchange>()
+  // Keys released without their page-hook report, so a report arriving after the grace is dropped
+  // instead of opening a second, page-only record for the same request.
+  const missedReports = new Map<string, number>()
+  const missedReportTimers = new Set<ReturnType<typeof setTimeout>>()
+
+  function rememberMissedReport(key: string) {
+    missedReports.set(key, (missedReports.get(key) ?? 0) + 1)
+    const handle = timers.setTimeout(() => {
+      missedReportTimers.delete(handle)
+      forgetMissedReport(key)
+    }, CAPTURE_TIMEOUT_MS)
+    missedReportTimers.add(handle)
+  }
+
+  function forgetMissedReport(key: string): boolean {
+    const count = missedReports.get(key)
+    if (!count) return false
+    if (count === 1) missedReports.delete(key)
+    else missedReports.set(key, count - 1)
+    return true
+  }
 
   function open(key: string, tabId: number, matchedPattern: string): Exchange {
     if (held.size >= MAX_HELD_EXCHANGES) release(held.values().next().value as Exchange)
@@ -76,6 +97,8 @@ export function createCorrelator(
     if (!held.delete(exchange.id)) return
     for (const handle of exchange.timers) timers.clearTimeout(handle)
     if (exchange.web) byRequestId.delete(exchange.web.requestId)
+    if (exchange.web && !exchange.page && PAGE_VISIBLE_TYPES.has(exchange.web.resourceType))
+      rememberMissedReport(exchange.key)
     save(toCapturedRequest(exchange, timedOut))
   }
 
@@ -108,7 +131,9 @@ export function createCorrelator(
     },
     pageObserved(tabId: number, observation: PageRequestObserved, matchedPattern: string) {
       const key = keyOf(tabId, observation.method, observation.url)
-      const exchange = oldestUnmatched(key, 'page') ?? open(key, tabId, matchedPattern)
+      const unmatched = oldestUnmatched(key, 'page')
+      if (!unmatched && forgetMissedReport(key)) return
+      const exchange = unmatched ?? open(key, tabId, matchedPattern)
       exchange.page = observation
       releaseIfComplete(exchange)
     },
@@ -118,6 +143,9 @@ export function createCorrelator(
         for (const handle of exchange.timers) timers.clearTimeout(handle)
       held.clear()
       byRequestId.clear()
+      for (const handle of missedReportTimers) timers.clearTimeout(handle)
+      missedReportTimers.clear()
+      missedReports.clear()
     },
   }
 }
