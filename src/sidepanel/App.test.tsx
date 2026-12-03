@@ -170,7 +170,7 @@ test('a typed Custom pattern is saved on Enter', async () => {
   )
 })
 
-test('an announced Captured Request shows its method, URL and query', async () => {
+test('an announced analytics Hit shows its method, URL and decoded parameters', async () => {
   await putCapturedRequest({
     id: 'r1',
     tabId: 3,
@@ -185,7 +185,8 @@ test('an announced Captured Request shows its method, URL and query', async () =
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' }))
   expect(await screen.findByText('POST')).toBeDefined()
   expect(screen.getByText('https://a.com/g/collect?v=2&en=page_view')).toBeDefined()
-  expect(screen.getByText('v=2&en=page_view')).toBeDefined()
+  const row = screen.getByRole('row', { name: /^en/ })
+  expect(within(row).getByText('page_view')).toBeDefined()
 })
 
 test('a Captured Request that is not a Hit shows its payload raw, even when empty', async () => {

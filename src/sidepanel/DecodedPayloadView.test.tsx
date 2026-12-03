@@ -1,0 +1,143 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { ga4Vendor } from '../domain/ga4'
+import { DecodedPayloadView } from './DecodedPayloadView'
+import { TooltipProvider } from './ui/tooltip'
+
+const writeText = vi.fn((_: string) => Promise.resolve())
+
+beforeEach(() => {
+  writeText.mockClear()
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+})
+
+const view = (payload: string) => (
+  <TooltipProvider>
+    <DecodedPayloadView vendor={ga4Vendor} payload={payload} />
+  </TooltipProvider>
+)
+const show = (payload: string) => render(view(payload))
+
+/** Display keys of the table rows, top to bottom. */
+const keys = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0].querySelector('code')?.textContent)
+
+test('a Hit is a table of parameters: display key, its label, and the value', () => {
+  show('en=page_view&ep.page_type=home&dl=https%3A%2F%2Fa.com%2F')
+  expect(screen.getByRole('columnheader', { name: /Key/ })).toBeDefined()
+  expect(screen.getByRole('columnheader', { name: 'Value' })).toBeDefined()
+  const row = screen.getByRole('row', { name: /page_type/ })
+  expect(within(row).getByText('home')).toBeDefined()
+  expect(keys()).toEqual(['en', 'page_type', 'dl'])
+  expect(screen.getByText('https://a.com/')).toBeDefined()
+  expect(
+    within(screen.getByRole('row', { name: /dl/ })).getByText('Document location'),
+  ).toBeDefined()
+})
+
+test('a batched request has numbered chips that switch Hits, back to the first when the request changes', () => {
+  const batch = 'en=page_view&ep.a=1\nen=scroll&ep.b=2'
+  const { rerender } = show(batch)
+  expect(keys()).toEqual(['en', 'a'])
+  const scroll = screen.getByRole('button', { name: '2. scroll' })
+  expect(screen.getByRole('button', { name: '1. page_view' }).getAttribute('aria-pressed')).toBe(
+    'true',
+  )
+  fireEvent.click(scroll)
+  expect(scroll.getAttribute('aria-pressed')).toBe('true')
+  expect(keys()).toEqual(['en', 'b'])
+  rerender(view('en=click&ep.c=3\nen=scroll&ep.d=4'))
+  expect(keys()).toEqual(['en', 'c'])
+})
+
+test('a single Hit has no chips', () => {
+  show('en=page_view')
+  expect(screen.queryByRole('button', { name: /^1\./ })).toBeNull()
+})
+
+test('the filter narrows parameters by raw key, display key, value, pretty value or label, ignoring case', () => {
+  show('en=page_view&ep.page_type=Home&dl=x&ep.items=%7B%22a%22%3A1%7D')
+  const filter = screen.getByRole('searchbox', { name: 'Filter parameters' })
+  const by = (text: string) => {
+    fireEvent.change(filter, { target: { value: text } })
+    return keys()
+  }
+  expect(by('EP.PAGE')).toEqual(['page_type'])
+  expect(by('PAGE_T')).toEqual(['page_type'])
+  expect(by('home')).toEqual(['page_type'])
+  expect(by('"a": 1')).toEqual(['items'])
+  expect(by('document LOC')).toEqual(['dl'])
+  expect(by('')).toEqual(['en', 'page_type', 'items', 'dl'])
+})
+
+test('Copy All copies a 2-space JSON object keyed by display key, with JSON values embedded', () => {
+  show('en=page_view&ep.n=5&ep.items=%5B%7B%22id%22%3A1%7D%5D\nen=scroll')
+  fireEvent.click(screen.getByRole('button', { name: 'Copy all as JSON' }))
+  expect(writeText).toHaveBeenCalledWith(
+    '{\n  "en": "page_view",\n  "n": "5",\n  "items": [\n    {\n      "id": 1\n    }\n  ]\n}',
+  )
+})
+
+test('clicking the Key header cycles reading order, ascending, descending and back', () => {
+  show('en=page_view&ep.b=1&ep.c=2&dl=x')
+  const header = screen.getByRole('columnheader', { name: /Key/ })
+  const sortBy = () => fireEvent.click(within(header).getByRole('button'))
+  expect(header.getAttribute('aria-sort')).toBe('none')
+  sortBy()
+  expect(header.getAttribute('aria-sort')).toBe('ascending')
+  expect(keys()).toEqual(['b', 'c', 'dl', 'en'])
+  sortBy()
+  expect(header.getAttribute('aria-sort')).toBe('descending')
+  expect(keys()).toEqual(['en', 'dl', 'c', 'b'])
+  sortBy()
+  expect(header.getAttribute('aria-sort')).toBe('none')
+  expect(keys()).toEqual(['en', 'b', 'c', 'dl'])
+})
+
+test('plumbing (Common) rows are muted', () => {
+  show('en=page_view&ep.a=1&dl=x')
+  expect(screen.getByRole('row', { name: /dl/ }).className).toContain('text-muted-foreground')
+  expect(screen.getByRole('row', { name: /^a/ }).className).not.toContain('text-muted-foreground')
+})
+
+test('the table is two fixed 40/60 columns at 35rem of container width and stacks below that', () => {
+  const { container } = show('en=page_view')
+  expect(
+    container.querySelector('.\\@container\\/params')?.contains(screen.getByRole('table')),
+  ).toBe(true)
+  const [key, value] = within(screen.getByRole('row', { name: /^en/ })).getAllByRole('cell')
+  for (const cell of [key, value]) expect(cell.className).toMatch(/(^| )block( |$)/)
+  for (const cell of [key, value]) expect(cell.className).toContain('@[35rem]/params:table-cell')
+  expect(screen.getByRole('columnheader', { name: /Key/ }).className).toContain(
+    '@[35rem]/params:w-2/5',
+  )
+  expect(screen.getByRole('columnheader', { name: 'Value' }).className).toContain(
+    '@[35rem]/params:w-3/5',
+  )
+  expect(screen.getByRole('table').className).toContain('table-fixed')
+})
+
+test('values clamp to 3 lines; focus shows the full value in a tooltip that Escape dismisses', async () => {
+  show('en=page_view&ep.items=%7B%22a%22%3A1%7D')
+  const value = within(screen.getByRole('row', { name: /items/ })).getByText('{"a":1}')
+  expect(value.className).toContain('line-clamp-3')
+  fireEvent.focus(value)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('{\n  "a": 1\n}')
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  await vi.waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+})
+
+test('each row has a Copy value button that shows on hover or focus', () => {
+  show('en=page_view&ep.items=%7B%22a%22%3A1%7D')
+  const row = screen.getByRole('row', { name: /items/ })
+  const copy = within(row).getByRole('button', { name: 'Copy value' })
+  expect(copy.parentElement?.className).toMatch(
+    /opacity-0.*group-hover:opacity-100.*group-focus-within:opacity-100/,
+  )
+  expect(row.className).toContain('group')
+  fireEvent.click(copy)
+  expect(writeText).toHaveBeenCalledWith('{"a":1}')
+})

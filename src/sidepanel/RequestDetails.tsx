@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { type CapturedRequest, isJsonDocument, requestPayload } from '../domain/captured-request'
 import { hitPairs, splitHits } from '../domain/hit'
 import { detectVendor } from '../domain/vendors'
+import { DecodedPayloadView } from './DecodedPayloadView'
 import { RawPayloadView } from './RawPayloadView'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
@@ -92,7 +93,13 @@ export function RequestDetails({
         <span className={CHIP}>matched "{request.matchedPattern}"</span>
       </div>
       {/* The payload view: decoded Hits or the raw API Call payload. */}
-      {vendor ? <code>{payload}</code> : <RawPayloadView payload={payload} />}
+      <div className="mt-3">
+        {vendor ? (
+          <DecodedPayloadView vendor={vendor} payload={payload} />
+        ) : (
+          <RawPayloadView payload={payload} />
+        )}
+      </div>
     </article>
   )
 }

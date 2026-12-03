@@ -1,13 +1,30 @@
 import type { CapturedRequest } from '../domain/captured-request'
 import { firstMatch } from '../domain/match'
 import { type BackgroundMessage, tabIdFromPortName } from '../domain/messages'
+import {
+  isPageRequestObserved,
+  type PageRequestObserved,
+  type TabMonitoringMessage,
+} from '../domain/page-messages'
+import bridgePath from '../page/bridge.ts?script'
+import pageHookPath from '../page/page-hook.ts?script'
 import { putCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
 
+const PAGE_SCRIPTS = [
+  { id: 'tracer-page-hook', js: [pageHookPath], world: 'MAIN' },
+  { id: 'tracer-bridge', js: [bridgePath], world: 'ISOLATED' },
+] as const
+
+export interface BackgroundOptions {
+  /** Receives every checked page-hook observation from a monitored tab (the correlator's input). */
+  onPageRequest?: (tabId: number, observation: PageRequestObserved) => void
+}
+
 /** Registers every listener synchronously, so a restarted service worker still hears its wake-up event. */
-export function startBackground(): void {
+export function startBackground({ onPageRequest }: BackgroundOptions = {}): void {
   const monitored = new Map<number, Set<chrome.runtime.Port>>()
   let patterns: string[] = []
   let patternsChanged = false
@@ -102,19 +119,76 @@ export function startBackground(): void {
     pending.clear()
   }
 
+  // Serialised so an unregister never races a register of the same ids.
+  let pageScripts = Promise.resolve()
+  const queuePageScripts = (change: () => Promise<void>) => {
+    pageScripts = pageScripts.then(change).catch((err) => console.error('page scripts', err))
+  }
+
   chrome.runtime.onConnect.addListener((port) => {
     const tabId = tabIdFromPortName(port.name)
     if (tabId === undefined) return
     if (!isExtensionPage(port.sender)) return port.disconnect()
-    if (monitored.size === 0) observeWebRequests()
+    if (monitored.size === 0) {
+      observeWebRequests()
+      queuePageScripts(() =>
+        chrome.scripting.registerContentScripts(
+          PAGE_SCRIPTS.map((script) => ({
+            ...script,
+            js: [...script.js],
+            matches: ['<all_urls>'],
+            allFrames: true,
+            matchOriginAsFallback: true,
+            runAt: 'document_start',
+            persistAcrossSessions: false,
+          })),
+        ),
+      )
+    }
+    if (!monitored.has(tabId)) void startMonitoringTab(tabId)
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)
       ports?.delete(port)
-      if (ports?.size === 0) monitored.delete(tabId)
-      if (monitored.size === 0) stopObservingWebRequests()
+      if (ports?.size === 0) {
+        monitored.delete(tabId)
+        tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
+      }
+      if (monitored.size === 0) {
+        stopObservingWebRequests()
+        queuePageScripts(() =>
+          chrome.scripting.unregisterContentScripts({ ids: PAGE_SCRIPTS.map(({ id }) => id) }),
+        )
+      }
     })
   })
+
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    const tabId = sender.tab?.id
+    if (sender.id !== chrome.runtime.id || tabId === undefined) return
+    if (message?.type === 'IS_TAB_MONITORED') sendResponse(monitored.has(tabId))
+    else if (monitored.has(tabId) && isPageRequestObserved(message)) onPageRequest?.(tabId, message)
+  })
+}
+
+/** Hooks documents already open in the tab (registration covers only new ones), then wakes their bridges. */
+async function startMonitoringTab(tabId: number) {
+  // Restricted pages (chrome://, the Web Store) reject injection; that is expected.
+  for (const { js, world } of PAGE_SCRIPTS) {
+    await chrome.scripting
+      .executeScript({
+        target: { tabId, allFrames: true },
+        files: [...js],
+        world,
+        injectImmediately: true,
+      })
+      .catch(() => {})
+  }
+  tellTab(tabId, { type: 'TAB_MONITORING_STARTED' })
+}
+
+function tellTab(tabId: number, message: TabMonitoringMessage) {
+  chrome.tabs.sendMessage(tabId, message).catch(() => {})
 }
 
 // A content script of this extension shares its id but reports the page's URL.
