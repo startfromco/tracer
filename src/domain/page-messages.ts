@@ -35,6 +35,22 @@ export type PageHookInit = { type: typeof PAGE_HOOK_INIT; patterns: string[] }
 /** Bridge → page-hook, over the private port. */
 export type PatternsChanged = { type: 'PATTERNS_CHANGED'; patterns: string[] }
 
+/** Page-hook → bridge, over the private port: the page called `history.pushState` at `at`. */
+export type HistoryPushed = { type: 'HISTORY_PUSHED'; at: number }
+
+/** Bridge → background: the frame's Route changed. `url` is read in the ISOLATED world. */
+export type RouteChanged = { type: 'ROUTE_CHANGED'; url: string; at: number }
+
+/** Background guard on Route changes; unknown keys are an error (#5). */
+export const isRouteChanged = (value: unknown): value is RouteChanged =>
+  isRecord(value) &&
+  onlyKeys(value, ROUTE_KEYS) &&
+  value.type === 'ROUTE_CHANGED' &&
+  maxLength(value.url, 8 * KB) &&
+  Number.isFinite(value.at)
+
+const ROUTE_KEYS = new Set(['type', 'url', 'at'])
+
 /** Bridge → background; answered with whether the sender's tab is monitored. */
 export type IsTabMonitored = { type: 'IS_TAB_MONITORED' }
 

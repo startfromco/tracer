@@ -2,11 +2,13 @@
 // channel only once the background confirms the tab is monitored, and size-checks what
 // the page-hook reports before relaying it.
 import {
+  type HistoryPushed,
   type IsTabMonitored,
   PAGE_HOOK_INIT,
   type PageHookInit,
   type PageRequestObserved,
   type PatternsChanged,
+  type RouteChanged,
   type TabMonitoringMessage,
   withinBridgeLimits,
 } from '../domain/page-messages'
@@ -34,6 +36,7 @@ export function startBridge(page: Window): void {
     active = true
     const current = await patterns
     if (!active) return // stopped while reading patterns
+    reportRoute(Date.now())
     if (port) return tellHook(current)
     const channel = new MessageChannel()
     port = channel.port1
@@ -47,8 +50,21 @@ export function startBridge(page: Window): void {
     tellHook([])
   }
 
+  // The URL always comes from location here, never from the page (SOURCE §4.2).
+  function reportRoute(at: number) {
+    if (!active) return
+    const route: RouteChanged = { type: 'ROUTE_CHANGED', url: page.location.href, at }
+    chrome.runtime.sendMessage(route).catch(() => {})
+  }
+  for (const event of ['popstate', 'hashchange'])
+    page.addEventListener(event, () => reportRoute(Date.now()))
+
   function relay(message: unknown) {
     try {
+      const { type, at } = message as HistoryPushed
+      // The page-hook's time is kept: the port delivers later than requests the page sends next.
+      if (type === 'HISTORY_PUSHED')
+        return reportRoute(Number.isFinite(at) ? Math.min(at, Date.now()) : Date.now())
       if (active && withinBridgeLimits(message as PageRequestObserved)) {
         chrome.runtime.sendMessage(message).catch(() => {})
       }

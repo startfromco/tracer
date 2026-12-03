@@ -31,7 +31,10 @@ async function bridge(monitored: boolean, patterns = ['g/collect']) {
   fake.chrome.runtime.sendMessage.mockImplementation(async (message) =>
     (message as { type: string }).type === 'IS_TAB_MONITORED' ? monitored : undefined,
   )
-  const page = { postMessage: vi.fn() }
+  const page = Object.assign(new EventTarget(), {
+    postMessage: vi.fn(),
+    location: { href: 'https://a.com/start' },
+  })
   startBridge(page as unknown as Window)
   await settled()
   return page
@@ -114,4 +117,49 @@ test('a second bridge in the same frame does nothing', async () => {
   startBridge(page as unknown as Window)
   await settled()
   expect(page.postMessage).toHaveBeenCalledTimes(1)
+})
+
+const routes = () =>
+  fake.chrome.runtime.sendMessage.mock.calls
+    .map(([message]) => message as { type: string; url: string; at: number })
+    .filter((message) => message.type === 'ROUTE_CHANGED')
+
+test('on a monitored tab the bridge reports the page it loaded on', async () => {
+  await bridge(true)
+  expect(routes()).toEqual([
+    { type: 'ROUTE_CHANGED', url: 'https://a.com/start', at: expect.any(Number) },
+  ])
+})
+
+test.each(['popstate', 'hashchange'])(
+  'a %s is reported with the URL from location',
+  async (event) => {
+    const page = await bridge(true)
+    page.location.href = 'https://a.com/next'
+    page.dispatchEvent(new Event(event))
+    expect(routes().at(-1)?.url).toBe('https://a.com/next')
+  },
+)
+
+test('a pushState signalled by the page-hook is reported with location, not the page’s URL', async () => {
+  const page = await bridge(true)
+  const { port } = hook(page)
+  page.location.href = 'https://a.com/pushed'
+  port.postMessage({ type: 'HISTORY_PUSHED', at: 5, url: 'https://evil.com/' })
+  await settled()
+  expect(routes().at(-1)).toEqual({ type: 'ROUTE_CHANGED', url: 'https://a.com/pushed', at: 5 })
+})
+
+test('a pushState time from the future is clamped to now', async () => {
+  const page = await bridge(true)
+  const { port } = hook(page)
+  port.postMessage({ type: 'HISTORY_PUSHED', at: Date.now() + 60_000 })
+  await settled()
+  expect(routes().at(-1)?.at).toBeLessThanOrEqual(Date.now())
+})
+
+test('no Route changes are reported while the tab is not monitored', async () => {
+  const page = await bridge(false)
+  page.dispatchEvent(new Event('popstate'))
+  expect(routes()).toEqual([])
 })
