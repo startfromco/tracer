@@ -124,11 +124,11 @@ test('connects to the background for its tab and pings every 20 s', () => {
   expect(fake.chrome.runtime.connect).toHaveBeenCalledWith({ name: 'tracer:monitor:3' })
   const port = panelPort()
   vi.advanceTimersByTime(19_999)
-  expect(port.sent).toEqual([])
+  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
   vi.advanceTimersByTime(1)
-  expect(port.sent).toEqual([{ type: 'PING' }])
+  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'PING' }])
   vi.advanceTimersByTime(20_000)
-  expect(port.sent).toHaveLength(2)
+  expect(port.sent).toHaveLength(3)
 })
 
 test('closing the panel disconnects and stops pinging', () => {
@@ -138,7 +138,7 @@ test('closing the panel disconnects and stops pinging', () => {
   unmount()
   expect(port.connected).toBe(false)
   vi.advanceTimersByTime(40_000)
-  expect(port.sent).toEqual([])
+  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
 })
 
 test('when the service worker restarts, the panel reconnects and pings on the new port', () => {
@@ -150,8 +150,8 @@ test('when the service worker restarts, the panel reconnects and pings on the ne
   expect(fake.chrome.runtime.connect).toHaveBeenLastCalledWith({ name: 'tracer:monitor:3' })
   const second = fake.chrome.runtime.connect.mock.results[1].value as FakePort
   vi.advanceTimersByTime(20_000)
-  expect(first.sent).toEqual([])
-  expect(second.sent).toEqual([{ type: 'PING' }])
+  expect(first.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+  expect(second.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'PING' }])
   unmount()
   expect(second.connected).toBe(false)
   expect(fake.chrome.runtime.connect).toHaveBeenCalledTimes(2)
@@ -205,4 +205,61 @@ test('a Captured Request that is not a Hit shows its payload raw, even when empt
   expect(await screen.findByText('No payload was sent with this request.')).toBeDefined()
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r2' }))
   expect(await screen.findByText('"a"')).toBeDefined()
+})
+
+const hit = (id: string, en: string) => ({
+  id,
+  tabId: 3,
+  method: 'POST',
+  url: `https://a.com/g/collect?v=2&en=${en}`,
+  query: `v=2&en=${en}`,
+  sentAt: 1000,
+  matchedPattern: 'g/collect',
+  resourceType: 'xmlhttprequest',
+})
+
+test('the panel asks for in-flight requests when it connects', () => {
+  render(<App tabId={3} />)
+  expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+})
+
+test('an in-flight request shows a spinner and is swapped in place for its saved record', async () => {
+  await putCapturedRequest(hit('r0', 'first'))
+  render(<App tabId={3} />)
+  const port = panelPort().peer
+  act(() => port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r0' }))
+  await screen.findByText(/en=first/)
+  act(() =>
+    port.postMessage({
+      type: 'IN_FLIGHT_CHANGED',
+      requests: [hit('r1', 'second'), hit('r2', 'third')],
+    }),
+  )
+  expect(await screen.findAllByRole('status', { name: 'In flight' })).toHaveLength(2)
+
+  await putCapturedRequest({ ...hit('r1', 'second'), statusCode: 204 })
+  act(() => {
+    port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' })
+    port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'third')] })
+  })
+  await vi.waitFor(() =>
+    expect(screen.getAllByRole('status', { name: 'In flight' })).toHaveLength(1),
+  )
+  const urls = screen.getAllByText(/^https:/).map((url) => url.textContent)
+  expect(urls).toEqual([
+    'https://a.com/g/collect?v=2&en=first',
+    'https://a.com/g/collect?v=2&en=second',
+    'https://a.com/g/collect?v=2&en=third',
+  ])
+  const third = screen.getByText(/en=third/).closest('li') as HTMLElement
+  expect(within(third).getByRole('status', { name: 'In flight' })).toBeDefined()
+})
+
+test('a dropped in-flight request leaves the list', async () => {
+  render(<App tabId={3} />)
+  const port = panelPort().peer
+  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r1', 'gone')] }))
+  await screen.findByText(/en=gone/)
+  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [] }))
+  await vi.waitFor(() => expect(screen.queryByText(/en=gone/)).toBeNull())
 })
