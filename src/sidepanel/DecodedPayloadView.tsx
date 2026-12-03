@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, List, Search, Table2 } from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
+import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
@@ -12,6 +13,13 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
   const [selected, setSelected] = useState({ payload, index: 0 })
   const index = selected.payload === payload ? selected.index : 0
   const [filter, setFilter] = useState('')
+  const [mode, setMode] = useState(() =>
+    localStorage.getItem(VIEW_MODE_KEY) === 'card' ? 'card' : 'table',
+  )
+  const chooseMode = (next: 'table' | 'card') => {
+    localStorage.setItem(VIEW_MODE_KEY, next)
+    setMode(next)
+  }
   const hitParams = events[index]?.params ?? []
   const params = hitParams.filter((param) => matches(param, filter))
   return (
@@ -47,12 +55,34 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
             className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
           />
         </label>
+        {(['table', 'card'] as const).map((option) => {
+          const [label, Icon] = option === 'table' ? ['Table view', Table2] : ['List view', List]
+          return (
+            <Tooltip key={option} label={label}>
+              <Button
+                variant="icon"
+                aria-label={label}
+                aria-pressed={mode === option}
+                onClick={() => chooseMode(option)}
+                className="aria-pressed:bg-accent"
+              >
+                <Icon />
+              </Button>
+            </Tooltip>
+          )
+        })}
         <CopyButton text={paramsToJson(hitParams)} label="Copy all as JSON" />
       </div>
-      <ParamsTable params={params} sections={vendor.paramSections} />
+      {mode === 'table' ? (
+        <ParamsTable params={params} sections={vendor.paramSections} />
+      ) : (
+        <ParamsList params={params} sections={vendor.paramSections} />
+      )}
     </section>
   )
 }
+
+const VIEW_MODE_KEY = 'tracer:view-mode'
 
 function paramsToJson(params: DecodedParam[]) {
   const entries = params.map((p) => [
@@ -147,14 +177,64 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
                     {param.decodedValue}
                   </span>
                 </Tooltip>
-                <div className="absolute top-0.5 right-0.5 bg-background opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                  <CopyButton text={param.decodedValue} label="Copy value" />
-                </div>
+                <RowActions param={param} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** Grouped by the Vendor's reading-order sections; JSON values sit in a scrollable block. */
+function ParamsList({ params, sections }: { params: DecodedParam[]; sections: ParamSection[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {sections.map((section) => {
+        const rows = params.filter((p) => p.section === section.id)
+        if (rows.length === 0) return null
+        return (
+          <section key={section.id} aria-label={section.title} className="border">
+            <h3 className="bg-muted px-2 py-1 text-xs font-semibold">
+              {section.title}{' '}
+              <span className="font-normal text-muted-foreground">{rows.length}</span>
+            </h3>
+            <dl className={cn(section.plumbing && 'text-muted-foreground')}>
+              {rows.map((param, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
+                <div key={i} className="group relative border-t px-2 py-1">
+                  <dt>
+                    <code className="font-mono text-xs break-all">{param.displayKey}</code>
+                    {param.label && (
+                      <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
+                    )}
+                  </dt>
+                  <dd className="font-mono text-xs break-all">
+                    {param.prettyValue === undefined ? (
+                      param.decodedValue
+                    ) : (
+                      <pre className="mt-0.5 max-h-40 overflow-auto bg-muted p-1.5">
+                        {param.prettyValue}
+                      </pre>
+                    )}
+                  </dd>
+                  <RowActions param={param} />
+                </div>
+              ))}
+            </dl>
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Floats over the row's top-right corner, shown on hover or focus. */
+function RowActions({ param }: { param: DecodedParam }) {
+  return (
+    <div className="absolute top-0.5 right-0.5 bg-background opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+      <CopyButton text={param.decodedValue} label="Copy value" />
     </div>
   )
 }

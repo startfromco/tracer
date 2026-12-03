@@ -7,6 +7,7 @@ import { TooltipProvider } from './ui/tooltip'
 const writeText = vi.fn((_: string) => Promise.resolve())
 
 beforeEach(() => {
+  localStorage.clear()
   writeText.mockClear()
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 })
@@ -140,4 +141,43 @@ test('each row has a Copy value button that shows on hover or focus', () => {
   expect(row.className).toContain('group')
   fireEvent.click(copy)
   expect(writeText).toHaveBeenCalledWith('{"a":1}')
+})
+
+const listButton = () => screen.getByRole('button', { name: 'List view' })
+
+/** List view sections as `title: display keys`, top to bottom. */
+const sections = () =>
+  screen.getAllByRole('region').map((region) => {
+    const title = region.getAttribute('aria-label')
+    const terms = within(region).queryAllByRole('term')
+    return `${title}: ${terms.map((t) => t.querySelector('code')?.textContent).join(' ')}`
+  })
+
+test('a toggle switches between Table (default) and List, saved in tracer:view-mode', () => {
+  const first = show('en=page_view')
+  const table = screen.getByRole('button', { name: 'Table view' })
+  expect(table.getAttribute('aria-pressed')).toBe('true')
+  expect(listButton().getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(listButton())
+  expect(localStorage.getItem('tracer:view-mode')).toBe('card')
+  expect(screen.queryByRole('table')).toBeNull()
+  first.unmount()
+  show('en=page_view')
+  expect(listButton().getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: 'Table view' }))
+  expect(localStorage.getItem('tracer:view-mode')).toBe('table')
+  expect(screen.getByRole('table')).toBeDefined()
+})
+
+test('List view groups dense rows by the Vendor sections and puts JSON values in a scrollable muted block', () => {
+  localStorage.setItem('tracer:view-mode', 'card')
+  show('en=page_view&ep.items=%7B%22a%22%3A1%7D&up.plan=pro')
+  expect(sections()).toEqual(['Event: en items', 'User properties: plan'])
+  const block = screen.getByText('items').closest('div')?.querySelector('pre')
+  expect(block?.textContent).toBe('{\n  "a": 1\n}')
+  expect(block?.className).toMatch(/overflow-auto/)
+  expect(block?.className).toMatch(/bg-muted/)
+  expect(
+    within(screen.getByText('en').closest('div') as HTMLElement).getByText('Event name'),
+  ).toBeDefined()
 })
