@@ -126,3 +126,15 @@ test('a search keeps the Page Visit counts of the whole visit', async () => {
   expect(rows()).toEqual(['/cart'])
   expect(screen.getByRole('button', { name: /1 analytics · 1 API/ })).toBeDefined()
 })
+
+test('j and k step on from a selected request the search hides', async () => {
+  await open(api('one', 1000), api('skip', 2000), api('done', 3000))
+  fireEvent.click(screen.getAllByRole('option')[1])
+  type('o')
+  expect(title()).toBe('/skip')
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/one')
+  type('skip')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/skip')
+})

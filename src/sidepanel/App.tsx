@@ -101,13 +101,19 @@ export function App({ tabId }: { tabId: number }) {
   const current =
     all.find((request) => request.id === selectedId) ??
     all.find((request) => request.id === newestOwn)
-  const selected = current ? requests.indexOf(current) : -1
+  const shownAt = current ? requests.indexOf(current) : -1
+  // A hidden selection steps from where it would sit: before the first older unpinned row.
+  const older = current
+    ? requests.findIndex((row) => !pinnedIds.includes(row.id) && row.sentAt < current.sentAt)
+    : -1
+  const before = shownAt >= 0 ? shownAt - 1 : (older < 0 ? requests.length : older) - 1
+  const after = shownAt >= 0 ? shownAt + 1 : older
   const select = (row: Row) => {
     setSelectedId(row.id)
     setFollow(row === all[0])
   }
-  const onPrevious = selected > 0 ? () => select(requests[selected - 1]) : undefined
-  const onNext = selected >= 0 && selected < last ? () => select(requests[selected + 1]) : undefined
+  const onPrevious = current && before >= 0 ? () => select(requests[before]) : undefined
+  const onNext = current && after >= 0 && after <= last ? () => select(requests[after]) : undefined
 
   useEffect(() => {
     if (view !== 'details') return
