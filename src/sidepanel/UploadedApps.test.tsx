@@ -18,7 +18,7 @@ const stored = async () =>
 const app = (appName: string, enabled: boolean, groups: Record<string, string[]>): AppConfig => ({
   appName,
   enabled,
-  matchers: Object.entries(groups).map(([name, matchers]) => ({ name, matchers })),
+  groups: Object.entries(groups).map(([name, patterns]) => ({ name, patterns })),
 })
 
 async function renderPage(apps: AppConfig[] = [], custom: string[] = []) {

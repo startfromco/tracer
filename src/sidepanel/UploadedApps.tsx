@@ -13,7 +13,8 @@ import { cn } from './ui/cn'
 const FILTER_THRESHOLD = 8
 const COLLAPSE_GROUPS_THRESHOLD = 12
 
-const SAMPLE: UploadedApp[] = [
+// In the file format, so its keys are `matchers` (SOURCE §6.3).
+const SAMPLE = [
   {
     appName: 'Example shop',
     matchers: [
@@ -35,7 +36,7 @@ const RULES = [
 ]
 
 const patternCount = (app: UploadedApp) =>
-  app.matchers.reduce((total, group) => total + group.matchers.length, 0)
+  app.groups.reduce((total, group) => total + group.patterns.length, 0)
 
 // Each write starts from the stored config, so it never undoes another panel's change.
 async function updateApps(update: (apps: AppConfig[]) => AppConfig[]) {
@@ -145,7 +146,7 @@ function SampleDialog() {
       <Dialog.Portal>
         <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border bg-background p-3 text-xs text-foreground">
           <div className="flex items-center">
-            <Dialog.Title className="text-[13px] font-semibold">Apps file format</Dialog.Title>
+            <Dialog.Title className="text-base font-semibold">Apps file format</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="icon" className="ml-auto" aria-label="Close">
                 <X />
@@ -184,14 +185,14 @@ function AppRow({ app }: { app: AppConfig }) {
   const filtering = query.trim() !== ''
   const needle = query.trim().toLowerCase()
 
-  const groups = app.matchers
+  const groups = app.groups
     .map((group) =>
       !filtering || group.name.toLowerCase().includes(needle)
         ? group
-        : { ...group, matchers: group.matchers.filter((p) => p.toLowerCase().includes(needle)) },
+        : { ...group, patterns: group.patterns.filter((p) => p.toLowerCase().includes(needle)) },
     )
-    .filter((group) => group.matchers.length > 0)
-  const visible = groups.reduce((sum, group) => sum + group.matchers.length, 0)
+    .filter((group) => group.patterns.length > 0)
+  const visible = groups.reduce((sum, group) => sum + group.patterns.length, 0)
 
   const setEnabled = (enabled: boolean) =>
     void updateApps((apps) => apps.map((a) => (a.appName === app.appName ? { ...a, enabled } : a)))
@@ -264,7 +265,7 @@ function AppRow({ app }: { app: AppConfig }) {
               <PatternGroupRow
                 key={group.name}
                 name={group.name}
-                patterns={group.matchers}
+                patterns={group.patterns}
                 defaultOpen={total <= COLLAPSE_GROUPS_THRESHOLD}
                 forceOpen={filtering}
               />

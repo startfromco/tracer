@@ -11,7 +11,7 @@ import {
 const app = (appName: string, enabled: boolean, ...patterns: string[]): AppConfig => ({
   appName,
   enabled,
-  matchers: [{ name: 'Group', matchers: patterns }],
+  groups: [{ name: 'Group', patterns }],
 })
 
 test('enabled Apps add their patterns after Custom patterns, de-duplicated', () => {
@@ -54,4 +54,15 @@ test('a stored config that is not an object reads as an empty config, also on ch
   await chrome.storage.local.set({ [MATCH_PATTERN_CONFIG_KEY]: 'garbage' })
   expect(await readMatchPatternConfig()).toEqual({ custom: [] })
   expect(changed).toEqual([{ custom: [] }])
+})
+
+test('Apps stored before the groups/patterns rename still read back', async () => {
+  const { chrome } = installFakeChrome()
+  await chrome.storage.local.set({
+    [MATCH_PATTERN_CONFIG_KEY]: {
+      custom: [],
+      apps: [{ appName: 'Shop', enabled: true, matchers: [{ name: 'Group', matchers: ['b'] }] }],
+    },
+  })
+  expect(await readMatchPatternConfig()).toEqual({ custom: [], apps: [app('Shop', true, 'b')] })
 })

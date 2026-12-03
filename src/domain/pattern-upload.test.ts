@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { MAX_UPLOAD_BYTES, parsePatternUpload } from './pattern-upload'
 
 const app = { appName: 'Shop', matchers: [{ name: 'GA4', matchers: ['g/collect'] }] }
+const parsed = { appName: 'Shop', groups: [{ name: 'GA4', patterns: ['g/collect'] }] }
 const parse = (value: unknown) => parsePatternUpload(JSON.stringify(value))
 const errors = (value: unknown) => {
   const result = parse(value)
@@ -9,19 +10,21 @@ const errors = (value: unknown) => {
 }
 
 test('a single App object is accepted', () => {
-  expect(parse(app)).toEqual({ ok: true, apps: [app] })
+  expect(parse(app)).toEqual({ ok: true, apps: [parsed] })
 })
 
 test('an array of Apps is accepted', () => {
-  const other = { ...app, appName: 'Blog' }
-  expect(parse([app, other])).toEqual({ ok: true, apps: [app, other] })
+  expect(parse([app, { ...app, appName: 'Blog' }])).toEqual({
+    ok: true,
+    apps: [parsed, { ...parsed, appName: 'Blog' }],
+  })
 })
 
 test('patterns are trimmed and de-duplicated within a group', () => {
   const upload = { appName: ' Shop ', matchers: [{ name: ' GA4 ', matchers: ['a', ' a ', 'b'] }] }
   expect(parse(upload)).toEqual({
     ok: true,
-    apps: [{ appName: 'Shop', matchers: [{ name: 'GA4', matchers: ['a', 'b'] }] }],
+    apps: [{ appName: 'Shop', groups: [{ name: 'GA4', patterns: ['a', 'b'] }] }],
   })
 })
 

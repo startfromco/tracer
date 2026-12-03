@@ -1,6 +1,6 @@
 // Match Patterns live in chrome.storage.local (#7). The panel writes them; the
 // background reacts through onChanged.
-import type { UploadedApp } from '../domain/pattern-upload'
+import type { PatternGroup, UploadedApp } from '../domain/pattern-upload'
 
 export const MATCH_PATTERN_CONFIG_KEY = 'matchPatternConfig'
 
@@ -23,28 +23,29 @@ export const activePatterns = (config: MatchPatternConfig) => [
     ...config.custom,
     ...(config.apps ?? [])
       .filter((app) => app.enabled)
-      .flatMap((app) => app.matchers.flatMap((group) => group.matchers)),
+      .flatMap((app) => app.groups.flatMap((group) => group.patterns)),
   ]),
 ]
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
-const isAppConfig = (value: unknown): value is AppConfig => {
-  if (typeof value !== 'object' || value === null) return false
-  const { appName, enabled, matchers } = value as Record<string, unknown>
-  return (
-    typeof appName === 'string' &&
-    typeof enabled === 'boolean' &&
-    Array.isArray(matchers) &&
-    matchers.every(
-      (group) =>
-        typeof group === 'object' &&
-        group !== null &&
-        typeof group.name === 'string' &&
-        isStringArray(group.matchers),
-    )
-  )
+// shortcut: also reads the pre-rename `matchers` keys so M1 testers keep their Apps; drop after MVP.
+type Untrusted = Record<string, unknown>
+
+const toAppConfig = (value: unknown): AppConfig[] => {
+  if (typeof value !== 'object' || value === null) return []
+  const { appName, enabled, groups = (value as Untrusted).matchers } = value as Untrusted
+  if (typeof appName !== 'string' || typeof enabled !== 'boolean' || !Array.isArray(groups))
+    return []
+  const patternGroups: PatternGroup[] = []
+  for (const group of groups) {
+    if (typeof group !== 'object' || group === null) return []
+    const { name, patterns = (group as Untrusted).matchers } = group as Untrusted
+    if (typeof name !== 'string' || !isStringArray(patterns)) return []
+    patternGroups.push({ name, patterns })
+  }
+  return [{ appName, enabled, groups: patternGroups }]
 }
 
 /** Guard on the stored config (#14 trust boundaries): malformed patterns and Apps are dropped. */
@@ -54,7 +55,7 @@ function toMatchPatternConfig(value: unknown): MatchPatternConfig {
   const config: MatchPatternConfig = {
     custom: Array.isArray(custom) ? custom.filter((item) => typeof item === 'string') : [],
   }
-  if (Array.isArray(apps)) config.apps = apps.filter(isAppConfig)
+  if (Array.isArray(apps)) config.apps = apps.flatMap(toAppConfig)
   return config
 }
 

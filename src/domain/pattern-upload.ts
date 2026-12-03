@@ -1,14 +1,15 @@
 // The hand-written guard on an uploaded Apps file (SOURCE §6.3). All-or-nothing:
 // any error rejects the whole file, and every error carries its JSON path.
+// The file names both levels `matchers` (SOURCE §6.3); inside Tracer they are `groups` and `patterns`.
 
 export interface PatternGroup {
   name: string
-  matchers: string[]
+  patterns: string[]
 }
 
 export interface UploadedApp {
   appName: string
-  matchers: PatternGroup[]
+  groups: PatternGroup[]
 }
 
 export type PatternUploadResult =
@@ -85,9 +86,9 @@ export function parsePatternUpload(text: string): PatternUploadResult {
         if (nonBlank(pattern)) patterns.add(pattern.trim())
         else errors.push(`${groupPath}.matchers[${k}]: must be a non-blank string`)
       }
-      if (name !== undefined) groups.push({ name, matchers: [...patterns] })
+      if (name !== undefined) groups.push({ name, patterns: [...patterns] })
     }
-    if (appName !== undefined) apps.push({ appName, matchers: groups })
+    if (appName !== undefined) apps.push({ appName, groups })
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, apps }
 }
