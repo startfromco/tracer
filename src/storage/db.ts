@@ -1,0 +1,42 @@
+import { type DBSchema, openDB } from 'idb'
+import type { CapturedRequest } from '../domain/captured-request'
+
+// Layout decided in #7. Recordings and snapshots stay `unknown` until their milestone.
+interface TracerDb extends DBSchema {
+  'captured-requests': {
+    key: string
+    value: CapturedRequest
+    indexes: { 'by-sentAt': number; 'by-recordingId': string }
+  }
+  recordings: { key: string; value: unknown }
+  snapshots: { key: string; value: unknown; indexes: { 'by-recordingId': string } }
+}
+
+function openTracerDb() {
+  return openDB<TracerDb>('tracer', 1, {
+    upgrade(db) {
+      const requests = db.createObjectStore('captured-requests', { keyPath: 'id' })
+      requests.createIndex('by-sentAt', 'sentAt')
+      requests.createIndex('by-recordingId', 'recordingId')
+      db.createObjectStore('recordings', { keyPath: 'id' })
+      db.createObjectStore('snapshots', { keyPath: 'id' }).createIndex(
+        'by-recordingId',
+        'recordingId',
+      )
+    },
+  })
+}
+
+/** Only the background calls this (ADR-0007). */
+export async function putCapturedRequest(request: CapturedRequest): Promise<void> {
+  const db = await openTracerDb()
+  await db.put('captured-requests', request)
+  db.close()
+}
+
+export async function getCapturedRequest(id: string): Promise<CapturedRequest | undefined> {
+  const db = await openTracerDb()
+  const request = await db.get('captured-requests', id)
+  db.close()
+  return request
+}

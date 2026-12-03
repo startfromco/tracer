@@ -1,0 +1,130 @@
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { monitorPortName } from '../domain/messages'
+import { getCapturedRequest } from '../storage/db'
+import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { startBackground } from './background'
+
+let fake: ReturnType<typeof installFakeChrome>
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  fake = installFakeChrome()
+  startBackground()
+})
+
+const request = (tabId: number, url: string, method = 'GET') =>
+  ({
+    requestId: '1',
+    tabId,
+    url,
+    method,
+    timeStamp: 1000,
+  }) as chrome.webRequest.OnBeforeRequestDetails
+
+function observe(details: chrome.webRequest.OnBeforeRequestDetails) {
+  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+}
+
+/** Waits until the panel end of `port` has received `count` messages in all. */
+const announced = (panel: FakePort, count: number) =>
+  vi.waitFor(() => {
+    expect(panel.peer.sent).toHaveLength(count)
+    return panel.peer.sent
+  })
+
+async function savePattern(pattern: string) {
+  await chrome.storage.local.set({ matchPatternConfig: { custom: [pattern] } })
+}
+
+test.each(['onInstalled', 'onStartup'] as const)('%s disables the panel globally', (event) => {
+  fake.chrome.runtime[event].dispatch()
+  expect(fake.chrome.sidePanel.setPanelBehavior).toHaveBeenCalledWith({
+    openPanelOnActionClick: false,
+  })
+  expect(fake.chrome.sidePanel.setOptions).toHaveBeenCalledWith({ enabled: false })
+})
+
+test('the toolbar icon enables the panel for that tab, then opens it without awaiting', () => {
+  fake.chrome.sidePanel.setOptions.mockReturnValue(new Promise(() => {}))
+  fake.chrome.action.onClicked.dispatch({ id: 5 })
+  expect(fake.chrome.sidePanel.setOptions).toHaveBeenCalledWith({
+    tabId: 5,
+    path: 'src/sidepanel/index.html?tabId=5',
+    enabled: true,
+  })
+  expect(fake.chrome.sidePanel.open).toHaveBeenCalledWith({ tabId: 5 })
+  expect(fake.chrome.sidePanel.setOptions.mock.invocationCallOrder[0]).toBeLessThan(
+    fake.chrome.sidePanel.open.mock.invocationCallOrder[0],
+  )
+})
+
+test('webRequest is observed only while a panel is connected', () => {
+  const { onBeforeRequest } = fake.chrome.webRequest
+  expect(onBeforeRequest.hasListeners()).toBe(false)
+  const first = fake.connect(monitorPortName(1))
+  const second = fake.connect(monitorPortName(2))
+  expect(onBeforeRequest.hasListeners()).toBe(true)
+  first.disconnect()
+  expect(onBeforeRequest.hasListeners()).toBe(true)
+  second.disconnect()
+  expect(onBeforeRequest.hasListeners()).toBe(false)
+})
+
+test('a port from a content script is refused', () => {
+  const port = fake.connect(monitorPortName(1), {
+    id: EXTENSION_ID,
+    url: 'https://a.com/',
+    tab: { id: 1 } as chrome.tabs.Tab,
+  })
+  expect(port.connected).toBe(false)
+  expect(fake.chrome.webRequest.onBeforeRequest.hasListeners()).toBe(false)
+})
+
+test('a port from another extension is refused', () => {
+  const port = fake.connect(monitorPortName(1), {
+    id: 'other',
+    url: 'chrome-extension://other/x.html',
+  })
+  expect(port.connected).toBe(false)
+})
+
+test('a matching request on the monitored tab is saved and announced by id', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  observe(request(5, 'https://a.com/g/collect?v=2&en=page_view', 'POST'))
+  const [message] = await announced(port, 1)
+  expect(message).toEqual({ type: 'REQUEST_CAPTURED', id: expect.any(String) })
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    tabId: 5,
+    method: 'POST',
+    url: 'https://a.com/g/collect?v=2&en=page_view',
+    query: 'v=2&en=page_view',
+    sentAt: 1000,
+    matchedPattern: 'g/collect',
+  })
+})
+
+test('requests on other tabs or matching no pattern are not saved', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  observe(request(6, 'https://a.com/g/collect'))
+  observe(request(5, 'https://a.com/other'))
+  observe(request(5, 'https://a.com/g/collect?barrier'))
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/g/collect?barrier',
+  })
+})
+
+test('a pattern saved after startup applies to the next request', async () => {
+  const port = fake.connect(monitorPortName(5))
+  observe(request(5, 'https://a.com/b/ss?before'))
+  await savePattern('b/ss')
+  observe(request(5, 'https://a.com/b/ss?after'))
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/b/ss?after',
+  })
+})
