@@ -1,10 +1,13 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Tabs } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { type CapturedRequest, isJsonDocument, requestPayload } from '../domain/captured-request'
 import { hitPairs, splitHits } from '../domain/hit'
 import { detectVendor } from '../domain/vendors'
 import { DecodedPayloadView } from './DecodedPayloadView'
+import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
+import { ResponseView } from './ResponseView'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
@@ -13,10 +16,13 @@ import { Tooltip } from './ui/tooltip'
 /** The Request Details card for one Captured Request (SOURCE.md §8.2–§8.3). A missing step handler disables its button. */
 export function RequestDetails({
   request,
+  inFlight,
   onPrevious,
   onNext,
 }: {
   request: CapturedRequest
+  /** An In-flight Request: sent, not yet completed. */
+  inFlight?: boolean
   onPrevious?: () => void
   onNext?: () => void
 }) {
@@ -92,17 +98,46 @@ export function RequestDetails({
         <span className="border px-1.5 py-0.5 font-mono text-xs">{request.resourceType}</span>
         <span className={CHIP}>matched "{request.matchedPattern}"</span>
       </div>
-      {/* The payload view: decoded Hits or the raw API Call payload. */}
-      <div className="mt-3">
-        {vendor ? (
-          <DecodedPayloadView vendor={vendor} payload={payload} />
-        ) : (
-          <RawPayloadView payload={payload} />
-        )}
-      </div>
+      {/* SOURCE.md §8.4: keyed so a new selection opens on its own default tab. */}
+      <Tabs.Root
+        key={request.id}
+        defaultValue={!vendor && request.method.toUpperCase() === 'GET' ? 'response' : 'payload'}
+        className="mt-3"
+      >
+        <Tabs.List className="flex border-b">
+          {TABS.map(([value, label]) => (
+            <Tabs.Trigger
+              key={value}
+              value={value}
+              className="h-8 flex-1 text-xs text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-accent data-[state=active]:text-primary"
+            >
+              {label}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+        <Tabs.Content value="payload" className="mt-3">
+          {vendor ? (
+            <DecodedPayloadView vendor={vendor} payload={payload} />
+          ) : (
+            <RawPayloadView payload={payload} />
+          )}
+        </Tabs.Content>
+        <Tabs.Content value="headers" className="mt-3">
+          <HeadersView request={request} inFlight={inFlight} />
+        </Tabs.Content>
+        <Tabs.Content value="response" className="mt-3">
+          <ResponseView request={request} inFlight={inFlight} />
+        </Tabs.Content>
+      </Tabs.Root>
     </article>
   )
 }
+
+const TABS = [
+  ['payload', 'Payload'],
+  ['headers', 'Headers'],
+  ['response', 'Response'],
+] as const
 
 /** DESIGN.md mono chip: Toolbar Grey fill, mono text. */
 const CHIP = 'bg-muted px-1.5 py-0.5 font-mono text-xs'

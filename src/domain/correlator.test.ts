@@ -216,3 +216,10 @@ test('clearing drops held exchanges unsaved', () => {
   vi.advanceTimersByTime(20_000)
   expect(saved).toEqual([])
 })
+
+test('a response body the page-hook cut to 100 KB is flagged as truncated', () => {
+  webRequest(started())
+  const response = { status: 200, statusText: 'OK', headers: {}, body: 'x', bodyTruncated: true }
+  correlator.pageObserved(5, page({ response }), 'g/collect')
+  expect(saved[0]).toMatchObject({ responseBody: 'x', responseBodyTruncated: true })
+})

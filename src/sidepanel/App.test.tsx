@@ -191,7 +191,13 @@ test('an announced analytics Hit shows its method, URL and decoded parameters', 
 
 test('a Captured Request that is not a Hit shows its payload raw, even when empty', async () => {
   const api = { tabId: 3, sentAt: 1000, matchedPattern: 'api', resourceType: 'xmlhttprequest' }
-  await putCapturedRequest({ ...api, id: 'r1', method: 'GET', url: 'https://a.com/api', query: '' })
+  await putCapturedRequest({
+    ...api,
+    id: 'r1',
+    method: 'POST',
+    url: 'https://a.com/api',
+    query: '',
+  })
   await putCapturedRequest({
     ...api,
     id: 'r2',
