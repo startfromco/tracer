@@ -135,7 +135,8 @@ export function App({ tabId }: { tabId: number }) {
       else if (message.type === 'REQUESTS_DELETED') {
         const gone = new Set(message.ids)
         setSaved((current) => current.filter((request) => !gone.has(request.id)))
-        setPinnedIds((current) => current.filter((id) => !gone.has(id)))
+        // Clear history clears every request pin (#38), not just the deleted ones.
+        setPinnedIds([])
       } else if (message.type !== 'REQUEST_CAPTURED') pasteReply.current?.(message)
       else {
         const request = await getCapturedRequest(message.id)

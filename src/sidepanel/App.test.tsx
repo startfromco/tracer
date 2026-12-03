@@ -599,6 +599,17 @@ test('confirming asks the background to delete, and REQUESTS_DELETED removes tho
   expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
 })
 
+test('clearing the history clears every request pin, kept requests included', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  fireEvent.click(pinButton(option('/one')))
+  fireEvent.click(pinButton(option('/two')))
+  act(() => panelPort().peer.postMessage({ type: 'REQUESTS_DELETED', ids: ['two'] }))
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['/one']))
+  expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
+})
+
 test('another panel clearing the history removes the deleted entries here too', async () => {
   setWide(true)
   render(<App tabId={3} />)
