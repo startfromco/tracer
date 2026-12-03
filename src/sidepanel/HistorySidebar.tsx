@@ -1,104 +1,130 @@
-import { Pin, Radio, Trash2 } from 'lucide-react'
-import { type KeyboardEvent, useState } from 'react'
+import { ChevronDown, ChevronRight, Pin, Radio } from 'lucide-react'
+import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
+import { type HistoryDay, type HistorySection, visibleRows } from '../domain/history'
 import { describeRequest } from './RequestDetails'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { Spinner } from './ui/spinner'
+import { Tooltip } from './ui/tooltip'
 
 /** A Captured Request in the list; `inFlight` until its saved record replaces it. */
 export type Row = CapturedRequest & { inFlight?: true }
 
-/** The history list (SOURCE.md §10.3): one row per request, in the order given; the first `pinnedCount` form the Pinned section. `onPick` follows a click or Enter. */
+const timeWithSeconds = (time: number) =>
+  new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+/**
+ * The history list (SOURCE.md §10.3): a Pinned section, then days, then collapsible Page Visit
+ * sections. `onPick` follows a click or Enter.
+ */
 export function HistorySidebar({
-  rows,
-  selected,
+  days,
+  collapsed,
+  onToggle,
+  selectedId,
   onSelect,
   onPick,
-  pinnedCount,
+  pinned,
   onTogglePin,
 }: {
-  rows: Row[]
-  selected: number
-  onSelect: (index: number) => void
+  days: HistoryDay<Row>[]
+  collapsed: ReadonlySet<string>
+  onToggle: (sectionKey: string) => void
+  selectedId?: string
+  onSelect: (row: Row) => void
   onPick: () => void
-  pinnedCount: number
+  /** Pinned entries, kept out of `days`. */
+  pinned: Row[]
   onTogglePin: (id: string) => void
 }) {
-  const row = (request: Row, index: number) => (
+  const list = useRef<HTMLDivElement>(null)
+  const step = (row: Row, by: 1 | -1) => {
+    const rows = [...pinned, ...visibleRows(days, collapsed)]
+    const next = rows[rows.indexOf(row) + by]
+    if (!next) return
+    onSelect(next)
+    // Focus moves with the selection.
+    list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(next.id)}"]`)?.focus()
+  }
+  const row = (request: Row) => (
     <HistoryRow
       key={request.id}
       row={request}
-      selected={index === selected}
-      pinned={index < pinnedCount}
+      selected={request.id === selectedId}
+      pinned={pinned.includes(request)}
       onTogglePin={() => onTogglePin(request.id)}
       onPick={() => {
-        onSelect(index)
+        onSelect(request)
         onPick()
       }}
-      onStep={(by, event) => {
-        if (!rows[index + by]) return
-        onSelect(index + by)
-        // Focus moves with the selection, across sections.
-        const options = event.currentTarget
-          .closest('[role="listbox"]')
-          ?.querySelectorAll<HTMLElement>('[role="option"]')
-        options?.[index + by]?.focus()
-      }}
+      onStep={(by) => step(request, by)}
     />
   )
-  const rest = rows.slice(pinnedCount).map((request, i) => row(request, i + pinnedCount))
   return (
-    <div aria-label="Captured requests" role="listbox" className="divide-y">
-      {pinnedCount > 0 && (
-        // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group"
-        <div role="group" aria-label="Pinned" className="divide-y">
-          <p aria-hidden className="px-2 py-1 font-semibold">
+    <div ref={list} aria-label="Captured requests" role="listbox">
+      {pinned.length > 0 && (
+        // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
+        <div role="group" aria-label="Pinned" className="divide-y border-b">
+          <p aria-hidden className="bg-muted px-2 py-1 text-xs font-semibold">
             Pinned
           </p>
-          {rows.slice(0, pinnedCount).map(row)}
+          {pinned.map(row)}
         </div>
       )}
-      {rest}
+      {days.map((day) => (
+        <div key={day.label} role="presentation">
+          <p className="border-b bg-muted px-2 py-1 text-xs font-semibold">{day.label}</p>
+          {day.sections.map((section) => (
+            <Section
+              key={section.key}
+              section={section}
+              open={!collapsed.has(section.key)}
+              onToggle={() => onToggle(section.key)}
+            >
+              {section.requests.map(row)}
+            </Section>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
 
-/** Clear history (SOURCE.md §10.3): disabled while empty, then an inline confirm before `onClear`. */
-export function ClearHistory({ count, onClear }: { count: number; onClear: () => void }) {
-  const [confirming, setConfirming] = useState(false)
-  if (!confirming)
-    return (
-      <div className="flex justify-end border-b px-1 py-0.5">
-        <Button
-          variant="icon"
-          aria-label="Clear history"
-          disabled={count === 0}
-          onClick={() => setConfirming(true)}
-          className="disabled:opacity-50"
-        >
-          <Trash2 />
-        </Button>
-      </div>
-    )
+/** A Page Visit section, open by default; requests without a Page Visit get no header. */
+function Section({
+  section: { visit },
+  open,
+  onToggle,
+  children,
+}: {
+  section: HistorySection<Row>
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  if (!visit) return <div className="divide-y border-b">{children}</div>
+  const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <div role="alert" className="flex flex-col gap-2 border-b p-2">
-      <p>
-        Remove {count} {count === 1 ? 'request' : 'requests'} from history? This can't be undone.
-      </p>
-      <div className="flex justify-end gap-1">
-        <Button onClick={() => setConfirming(false)}>Cancel</Button>
-        <Button
-          variant="destructive"
-          onClick={() => {
-            setConfirming(false)
-            onClear()
-          }}
-        >
-          Clear
-        </Button>
-      </div>
+    // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
+    <div role="group" aria-label={visit.path} className="border-b">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-start gap-1 px-2 py-1 text-left"
+      >
+        <Chevron aria-hidden className="mt-0.5 size-3 shrink-0" />
+        <span className="min-w-0">
+          <span className="block truncate font-mono font-semibold">{visit.path}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {timeWithSeconds(visit.startedAt)} · {visit.hostname} · {visit.analytics} analytics ·{' '}
+            {visit.api} API
+          </span>
+        </span>
+      </button>
+      {open && <div className="divide-y">{children}</div>}
     </div>
   )
 }
@@ -116,64 +142,73 @@ function HistoryRow({
   pinned: boolean
   onTogglePin: () => void
   onPick: () => void
-  onStep: (by: 1 | -1, event: KeyboardEvent<HTMLElement>) => void
+  onStep: (by: 1 | -1) => void
 }) {
   const { vendor, title } = describeRequest(row)
   return (
-    <div
-      role="option"
-      aria-selected={selected}
-      tabIndex={selected ? 0 : -1}
-      onClick={onPick}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        if (event.key === 'Enter' || event.key === ' ') onPick()
-        else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
-          onStep(event.key === 'ArrowDown' ? 1 : -1, event)
-        else return
-        event.preventDefault()
-      }}
-      className={cn(
-        'group flex cursor-default items-center gap-2 px-2 py-1',
-        (selected || pinned) && 'bg-accent',
-      )}
+    <Tooltip
+      delayDuration={400}
+      disableHoverableContent
+      label={
+        <span className="block max-w-80">
+          <span className="block">{title}</span>
+          <span className="block font-mono">{row.method}</span>
+          <span className="block font-mono break-all">{row.url}</span>
+        </span>
+      }
     >
-      <div className="min-w-0 flex-1">
-        <p data-title className="truncate">
-          {title}
-        </p>
-        <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-          {row.inFlight ? (
-            <span role="img" aria-label="In flight" className="inline-flex">
-              <Spinner />
-            </span>
-          ) : (
-            <span role="img" aria-label="Captured" className="inline-flex">
-              <Radio aria-hidden className="size-3" />
-            </span>
-          )}
-          {new Date(row.sentAt).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          })}
-        </p>
-      </div>
-      <Badge>{vendor?.shortName ?? 'API'}</Badge>
-      <Button
-        variant="icon"
-        aria-label={pinned ? 'Unpin' : 'Pin'}
-        aria-pressed={pinned}
-        onClick={(event) => {
-          event.stopPropagation()
-          onTogglePin()
+      <div
+        role="option"
+        data-id={row.id}
+        aria-selected={selected}
+        tabIndex={selected ? 0 : -1}
+        onClick={onPick}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.key === 'Enter' || event.key === ' ') onPick()
+          else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+            onStep(event.key === 'ArrowDown' ? 1 : -1)
+          else return
+          event.preventDefault()
         }}
         className={cn(
-          !pinned && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+          'group flex cursor-default items-center gap-2 py-1 pr-2 pl-6',
+          (selected || pinned) && 'bg-accent',
         )}
       >
-        <Pin />
-      </Button>
-    </div>
+        <div className="min-w-0 flex-1">
+          <p data-title className="truncate">
+            {title}
+          </p>
+          <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+            {row.inFlight ? (
+              <span role="img" aria-label="In flight" className="inline-flex">
+                <Spinner />
+              </span>
+            ) : (
+              <span role="img" aria-label="Captured" className="inline-flex">
+                <Radio aria-hidden className="size-3" />
+              </span>
+            )}
+            {timeWithSeconds(row.sentAt)}
+          </p>
+        </div>
+        <Badge>{vendor?.shortName ?? 'API'}</Badge>
+        <Button
+          variant="icon"
+          aria-label={pinned ? 'Unpin' : 'Pin'}
+          aria-pressed={pinned}
+          onClick={(event) => {
+            event.stopPropagation()
+            onTogglePin()
+          }}
+          className={cn(
+            !pinned && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+          )}
+        >
+          <Pin />
+        </Button>
+      </div>
+    </Tooltip>
   )
 }

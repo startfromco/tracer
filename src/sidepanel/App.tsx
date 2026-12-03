@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
+import { groupHistory, visibleRows } from '../domain/history'
 import {
   type BackgroundMessage,
   monitorPortName,
@@ -18,14 +19,18 @@ import {
 } from '../domain/messages'
 import { getCapturedRequest, listCapturedRequests } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
-import { ClearHistory, HistorySidebar, type Row } from './HistorySidebar'
+import { HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RequestDetails } from './RequestDetails'
+import { SidebarHeader } from './SidebarHeader'
+import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
 type View = 'details' | 'match-patterns'
+
+const PINNED_KEY = 'tracer:sidebar-pinned'
 
 /** `saved` with `request` put in Sent Time order, replacing any earlier copy. */
 const withSaved = (saved: CapturedRequest[], request: CapturedRequest) =>
@@ -41,40 +46,53 @@ export function App({ tabId }: { tabId: number }) {
   const [follow, setFollow] = useState(true)
   const wide = useWide()
   const [sidebarOpen, setSidebarOpen] = useState(wide)
+  const [pinned, setPinned] = useState(() => localStorage.getItem(PINNED_KEY) === 'true')
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
+  const pinTo = (value: boolean) => {
+    localStorage.setItem(PINNED_KEY, String(value))
+    setPinned(value)
+  }
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const port = useRef<chrome.runtime.Port>(undefined)
   const theme = useTheme()
   const savedIds = new Set(saved.map((request) => request.id))
-  const [pinned, setPinned] = useState(readPinned)
-  useEffect(() => localStorage.setItem(PINNED_KEY, JSON.stringify(pinned)), [pinned])
-  const isPinned = (request: Row) => pinned.includes(request.id)
-  const byTime: Row[] = [
+  const [pinnedIds, setPinnedIds] = useState(readPinnedIds)
+  useEffect(() => localStorage.setItem(PINNED_IDS_KEY, JSON.stringify(pinnedIds)), [pinnedIds])
+  const all: Row[] = [
     ...saved,
     ...inFlight
       .filter((request) => !savedIds.has(request.id))
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
-  // Pinned entries float to the top; the list order is also the stepping order.
-  const pinnedRows = byTime.filter(isPinned)
-  const requests = [...pinnedRows, ...byTime.filter((request) => !isPinned(request))]
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  // Pinned entries sit in their own section above the days.
+  const pinnedRows = all.filter((request) => pinnedIds.includes(request.id))
+  const days = groupHistory(
+    all.filter((request) => !pinnedIds.includes(request.id)),
+    Date.now(),
+  )
+  // Stepping walks the shown order and skips collapsed sections.
+  const requests = [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
-  const newestOwn = byTime.find((request) => request.tabId === tabId)?.id
+  const newestOwn = all.find((request) => request.tabId === tabId)?.id
   const [followed, setFollowed] = useState(newestOwn)
   if (newestOwn !== followed) {
     setFollowed(newestOwn)
     if (follow) setSelectedId(newestOwn)
   }
   // A selection that left the list (a dropped In-flight Request) falls back to this tab's newest.
-  const found = requests.findIndex((request) => request.id === selectedId)
-  const selected = found < 0 ? requests.findIndex((request) => request.id === newestOwn) : found
-  const select = (index: number) => {
-    setSelectedId(requests[index].id)
-    setFollow(requests[index].id === byTime[0]?.id)
+  const current =
+    all.find((request) => request.id === selectedId) ??
+    all.find((request) => request.id === newestOwn)
+  const selected = current ? requests.indexOf(current) : -1
+  const select = (row: Row) => {
+    setSelectedId(row.id)
+    setFollow(row === all[0])
   }
-  const onPrevious = selected > 0 ? () => select(selected - 1) : undefined
-  const onNext = selected < last ? () => select(selected + 1) : undefined
+  const onPrevious = selected > 0 ? () => select(requests[selected - 1]) : undefined
+  const onNext = selected >= 0 && selected < last ? () => select(requests[selected + 1]) : undefined
 
   useEffect(() => {
     if (view !== 'details') return
@@ -96,7 +114,7 @@ export function App({ tabId }: { tabId: number }) {
       else if (message.type === 'REQUESTS_DELETED') {
         const gone = new Set(message.ids)
         setSaved((current) => current.filter((request) => !gone.has(request.id)))
-        setPinned((current) => current.filter((id) => !gone.has(id)))
+        setPinnedIds((current) => current.filter((id) => !gone.has(id)))
       } else {
         const request = await getCapturedRequest(message.id)
         if (request && request.recordingId === undefined)
@@ -138,7 +156,7 @@ export function App({ tabId }: { tabId: number }) {
   }, [])
 
   const toggleMatchPatterns = () => {
-    if (!wide) setSidebarOpen(false)
+    if (!wide || !pinned) setSidebarOpen(false)
     setView(view === 'match-patterns' ? 'details' : 'match-patterns')
   }
   const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
@@ -156,7 +174,10 @@ export function App({ tabId }: { tabId: number }) {
               variant="icon"
               aria-label={sidebarLabel}
               aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(!sidebarOpen)}
+              onClick={() => {
+                if (sidebarOpen && pinned) pinTo(false)
+                setSidebarOpen(!sidebarOpen)
+              }}
               className="mb-auto"
             >
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
@@ -187,40 +208,57 @@ export function App({ tabId }: { tabId: number }) {
           <aside
             className={
               wide
-                ? 'sticky top-0 h-screen w-64 shrink-0 overflow-y-auto border-r'
+                ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r'
                 : 'fixed inset-y-0 right-0 left-8 z-40 overflow-y-auto bg-background'
             }
+            style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
               if (wide || event.key !== 'Escape') return
               setSidebarOpen(false)
               sidebarToggle.current?.focus()
             }}
           >
-            <ClearHistory
-              count={saved.length}
+            <SidebarHeader
+              capturing={patterns.length > 0}
+              last={requests.find((request) => request.id === newestOwn)}
+              onOpenMatchPatterns={toggleMatchPatterns}
+              pinned={pinned}
+              onPin={wide ? () => pinTo(!pinned) : undefined}
+              clearCount={saved.length}
               onClear={() => {
                 const clear: PanelMessage = { type: 'DELETE_CAPTURED_REQUESTS' }
                 port.current?.postMessage(clear)
               }}
             />
             <HistorySidebar
-              rows={requests}
-              selected={selected}
+              days={days}
+              collapsed={collapsed}
+              onToggle={(key) =>
+                setCollapsed((keys) => {
+                  const next = new Set(keys)
+                  if (!next.delete(key)) next.add(key)
+                  return next
+                })
+              }
+              selectedId={current?.id}
               onSelect={select}
               onPick={() => wide || setSidebarOpen(false)}
-              pinnedCount={pinnedRows.length}
+              pinned={pinnedRows}
               onTogglePin={(id) =>
-                setPinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id])
+                setPinnedIds(
+                  pinnedIds.includes(id) ? pinnedIds.filter((p) => p !== id) : [...pinnedIds, id],
+                )
               }
             />
           </aside>
         )}
+        {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : (
             <Details
-              request={requests[selected]}
+              request={current}
               onPrevious={onPrevious}
               onNext={onNext}
               stepping={!docked}
@@ -277,12 +315,12 @@ function Details({
   )
 }
 
-const PINNED_KEY = 'tracer:pinned-entries'
+const PINNED_IDS_KEY = 'tracer:pinned-entries'
 
-/** Saved pins; anything but an array of ids reads as none. */
-function readPinned(): string[] {
+/** Saved entry pins; anything but an array of ids reads as none. */
+function readPinnedIds(): string[] {
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(PINNED_KEY) ?? '[]')
+    const ids: unknown = JSON.parse(localStorage.getItem(PINNED_IDS_KEY) ?? '[]')
     return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
   } catch {
     return []
