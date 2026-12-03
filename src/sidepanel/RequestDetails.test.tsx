@@ -227,3 +227,49 @@ test('a failed request shows a destructive Failed badge and the error in mono', 
   expect(screen.getByText('Failed').classList).toContain('bg-destructive')
   expect(screen.getByText('net::ERR_BLOCKED_BY_CLIENT').classList).toContain('font-mono')
 })
+
+test('a response body shows in a code block that fills the tab, with Copy', () => {
+  show(captured({ statusCode: 200, responseBody: '{"ok":true}' }))
+  openTab('Response')
+  const code = screen.getByText('"ok"').closest('pre') as HTMLElement
+  expect(code.textContent).toBe('{\n  "ok": true\n}')
+  expect(code.parentElement?.classList).toContain('flex-1')
+  fireEvent.click(screen.getByRole('button', { name: 'Copy response body' }))
+  expect(writeText).toHaveBeenCalledWith('{\n  "ok": true\n}')
+  expect(screen.queryByText('Truncated to the first 100 KB.')).toBeNull()
+})
+
+test('a truncated body says so, and an empty body says "Empty body."', () => {
+  const { unmount } = show(
+    captured({ statusCode: 200, responseBody: 'abc', responseBodyTruncated: true }),
+  )
+  openTab('Response')
+  expect(screen.getByText('abc')).toBeDefined()
+  expect(screen.getByText('Truncated to the first 100 KB.')).toBeDefined()
+  unmount()
+  show(captured({ statusCode: 200, responseBody: '' }))
+  openTab('Response')
+  expect(screen.getByText('Empty body.')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Copy response body' })).toBeNull()
+})
+
+test.each([
+  ['ping', /beacon/i],
+  ['image', /image pixel/i],
+  ['xmlhttprequest', /not text, or the request was no-cors/],
+  ['script', /only for fetch and XHR/],
+])('a %s response without a body explains why', (resourceType, why) => {
+  show(captured({ resourceType, statusCode: 200 }))
+  openTab('Response')
+  expect(screen.getByText(why)).toBeDefined()
+})
+
+test('with no response at all, a beacon is told apart from a request cut off by navigation', () => {
+  const { unmount } = show(captured({ resourceType: 'ping' }))
+  openTab('Response')
+  expect(screen.getByText(/No response was recorded\. Beacons/)).toBeDefined()
+  unmount()
+  show(captured({ resourceType: 'xmlhttprequest' }))
+  openTab('Response')
+  expect(screen.getByText(/No response was recorded\. The page navigated away/)).toBeDefined()
+})
