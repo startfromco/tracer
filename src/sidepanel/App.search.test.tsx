@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
+import { manualPaste } from '../domain/manual-paste'
 import { putCapturedRequest } from '../storage/db'
 import { installFakeChrome } from '../testing/fake-chrome'
 import { App } from './App'
@@ -51,7 +52,7 @@ async function open(...requests: CapturedRequest[]) {
 
 const rows = () =>
   screen.getAllByRole('option').map((option) => option.querySelector('[data-title]')?.textContent)
-const searchBox = () => screen.getByRole('searchbox')
+const searchBox = () => screen.getByRole('searchbox', { name: 'Search requests' })
 const type = (text: string) => fireEvent.change(searchBox(), { target: { value: text } })
 const title = () => screen.getByRole('heading', { level: 1 }).textContent
 
@@ -137,4 +138,13 @@ test('j and k step on from a selected request the search hides', async () => {
   type('skip')
   fireEvent.keyDown(document.body, { key: 'k' })
   expect(title()).toBe('/skip')
+})
+
+test("the capture lamp names this tab's newest captured request, whatever the search", async () => {
+  await chrome.storage.local.set({ matchPatternConfig: { custom: ['a.com'] } })
+  const paste = manualPaste('v=2&en=pasted', { id: 'p', tabId: 3, sentAt: 3000 })
+  await open(api('mine', 1000), { ...api('theirs', 2000), tabId: 9 }, paste)
+  type('theirs')
+  fireEvent.focus(screen.getByRole('status'))
+  expect((await screen.findByRole('tooltip')).textContent).toMatch(/^Capturing · last \/mine at /)
 })

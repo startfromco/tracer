@@ -259,7 +259,7 @@ export function App({ tabId }: { tabId: number }) {
           >
             <SidebarHeader
               capturing={patterns.length > 0}
-              last={requests.find((request) => request.id === newestOwn)}
+              last={all.find((request) => request.tabId === tabId && request.source !== 'manual')}
               onOpenMatchPatterns={toggleMatchPatterns}
               pinned={pinned}
               onPin={wide ? () => pinTo(!pinned) : undefined}
