@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
@@ -147,4 +147,17 @@ test("the capture lamp names this tab's newest captured request, whatever the se
   type('theirs')
   fireEvent.focus(screen.getByRole('status'))
   expect((await screen.findByRole('tooltip')).textContent).toMatch(/^Capturing · last \/mine at /)
+})
+
+test('a pasted row reads Pasted, and a paste with no URL has no URL line in its tooltip', async () => {
+  await open(manualPaste('{"a":1}', { id: 'p', tabId: 3, sentAt: 3000 }))
+  const row = screen.getByRole('option')
+  expect(within(row).queryByRole('img', { name: 'Captured' })).toBeNull()
+  expect(within(row).getByText('Pasted')).toBeDefined()
+  fireEvent.focus(row)
+  const tooltip = await screen.findByRole('tooltip')
+  expect([...tooltip.querySelectorAll('span span')].map((line) => line.textContent)).toEqual([
+    'Pasted payload',
+    'MANUAL',
+  ])
 })

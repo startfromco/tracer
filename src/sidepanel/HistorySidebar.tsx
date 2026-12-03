@@ -153,7 +153,7 @@ function HistoryRow({
         <span className="block max-w-80">
           <span className="block">{title}</span>
           <span className="block font-mono">{row.method}</span>
-          <span className="block font-mono break-all">{row.url}</span>
+          {row.url && <span className="block font-mono break-all">{row.url}</span>}
         </span>
       }
     >
@@ -181,16 +181,22 @@ function HistoryRow({
             {title}
           </p>
           <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-            {row.inFlight ? (
-              <span role="img" aria-label="In flight" className="inline-flex">
-                <Spinner />
-              </span>
+            {row.source === 'manual' ? (
+              'Pasted'
             ) : (
-              <span role="img" aria-label="Captured" className="inline-flex">
-                <Radio aria-hidden className="size-3" />
-              </span>
+              <>
+                {row.inFlight ? (
+                  <span role="img" aria-label="In flight" className="inline-flex">
+                    <Spinner />
+                  </span>
+                ) : (
+                  <span role="img" aria-label="Captured" className="inline-flex">
+                    <Radio aria-hidden className="size-3" />
+                  </span>
+                )}
+                {timeWithSeconds(row.sentAt)}
+              </>
             )}
-            {timeWithSeconds(row.sentAt)}
           </p>
         </div>
         <Badge>{vendor?.shortName ?? 'API'}</Badge>
