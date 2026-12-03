@@ -118,3 +118,11 @@ test('in the narrow overlay Escape clears a search first, then closes the overla
   fireEvent.keyDown(searchBox(), { key: 'Escape' })
   expect(screen.queryByRole('listbox')).toBeNull()
 })
+
+test('a search keeps the Page Visit counts of the whole visit', async () => {
+  const page = { visitId: 'v', url: 'https://a.com/shop' }
+  await open({ ...ga4('a', 'page_view', 1000), page }, { ...api('cart', 2000), page })
+  type('cart')
+  expect(rows()).toEqual(['/cart'])
+  expect(screen.getByRole('button', { name: /1 analytics · 1 API/ })).toBeDefined()
+})

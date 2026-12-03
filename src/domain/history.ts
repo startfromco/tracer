@@ -24,10 +24,14 @@ export interface HistorySection<T> {
   requests: T[]
 }
 
-/** Groups requests by local day, then Page Visit; everything newest first. */
+/**
+ * Groups requests by local day, then Page Visit; everything newest first. Only `shown` requests
+ * are listed, but a Page Visit's start and counts come from all of them.
+ */
 export function groupHistory<T extends CapturedRequest>(
   requests: T[],
   now: number,
+  shown: (request: T) => boolean = () => true,
 ): HistoryDay<T>[] {
   const newest = [...requests].sort((a, b) => b.sentAt - a.sentAt)
   const started = new Map<string, number>()
@@ -49,13 +53,15 @@ export function groupHistory<T extends CapturedRequest>(
       }
       day.sections.push(section)
     }
-    section.requests.push(request)
+    if (shown(request)) section.requests.push(request)
     if (section.visit) {
       if (detectVendor(request.url, requestPayload(request))) section.visit.analytics++
       else section.visit.api++
     }
   }
   return [...days.values()]
+    .map((day) => ({ ...day, sections: day.sections.filter((s) => s.requests.length > 0) }))
+    .filter((day) => day.sections.length > 0)
 }
 
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)

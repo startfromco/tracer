@@ -80,9 +80,12 @@ export function App({ tabId }: { tabId: number }) {
   const filtered = filterHistory(all, search, kind)
   // Pinned entries sit in their own section above the days.
   const pinnedRows = filtered.filter((request) => pinnedIds.includes(request.id))
+  const shown = new Set(filtered)
+  // Page Visit start times and counts come from the whole history, not just the shown rows.
   const days = groupHistory(
-    filtered.filter((request) => !pinnedIds.includes(request.id)),
+    all,
     Date.now(),
+    (request) => shown.has(request) && !pinnedIds.includes(request.id),
   )
   // Stepping walks the shown, filtered order and skips collapsed sections.
   const requests = [...pinnedRows, ...visibleRows(days, collapsed)]

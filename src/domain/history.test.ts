@@ -102,3 +102,14 @@ test('a Page Visit that crosses midnight starts at its earliest request', () => 
   expect(yesterday.sections[0].visit?.startedAt).toBe(at('2026-11-20T23:59:00'))
   expect(today.sections[0].key).not.toBe(yesterday.sections[0].key)
 })
+
+test('a Page Visit keeps its start and counts when only some of its requests are shown', () => {
+  const visit: [string, string] = ['v', 'https://shop.com/cart']
+  const first = request('2026-11-21T10:00:00', visit, 'page_view')
+  const second = request('2026-11-21T10:00:05', visit)
+  const hidden = request('2026-11-20T10:00:00', ['w', 'https://shop.com/'])
+  const days = groupHistory([first, second, hidden], NOW, (r) => r !== first && r !== hidden)
+  expect(days).toHaveLength(1)
+  expect(days[0].sections[0].requests).toEqual([second])
+  expect(days[0].sections[0].visit).toMatchObject({ startedAt: first.sentAt, analytics: 1, api: 1 })
+})
