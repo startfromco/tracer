@@ -57,9 +57,9 @@ const announced = (panel: FakePort, count: number) =>
 /** The requests the latest IN_FLIGHT_CHANGED told the panel end of `port` about. */
 const inFlight = (panel: FakePort) =>
   (
-    panel.peer.sent.findLast(
-      (message) => (message as { type: string }).type === 'IN_FLIGHT_CHANGED',
-    ) as { requests: CapturedRequest[] } | undefined
+    panel.peer.sent
+      .filter((message) => (message as { type: string }).type === 'IN_FLIGHT_CHANGED')
+      .at(-1) as { requests: CapturedRequest[] } | undefined
   )?.requests
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -455,4 +455,48 @@ test('a matching request is broadcast in flight to its tab, never saved, then co
   expect(message).toEqual({ type: 'REQUEST_CAPTURED', id: pending.id })
   // The saved record is announced before the in-flight one goes, so the panel can swap it in place.
   expect(port.peer.sent.slice(-2)).toEqual([message, { type: 'IN_FLIGHT_CHANGED', requests: [] }])
+})
+
+test('an in-flight request is dropped, and not saved, once its pattern stops matching', async () => {
+  await chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect', 'b/ss'] } })
+  const port = fake.connect(monitorPortName(5))
+  const details = xhr(5, 'https://a.com/g/collect')
+  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/b/ss'))
+  expect(inFlight(port)).toHaveLength(2)
+  await savePattern('b/ss')
+  expect(inFlight(port)).toEqual([expect.objectContaining({ url: 'https://a.com/b/ss' })])
+  fake.chrome.webRequest.onErrorOccurred.dispatch({ ...details, error: 'net::ERR_ABORTED' })
+  await settled()
+  expect(captured(port)).toEqual([])
+})
+
+test('an in-flight request is dropped when saving it fails', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+    throw new DOMException('Quota exceeded', 'QuotaExceededError')
+  })
+  const details = request(5, 'https://a.com/g/collect')
+  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  expect(inFlight(port)).toHaveLength(1)
+  fake.chrome.webRequest.onErrorOccurred.dispatch({ ...details, error: 'net::ERR_FAILED' })
+  await vi.waitFor(() => expect(inFlight(port)).toEqual([]))
+  expect(captured(port)).toEqual([])
+  expect(error).toHaveBeenCalled()
+})
+
+test('an in-flight request not completed within 15 s is dropped', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  // A save that never finishes keeps the request in flight past the capture timeout.
+  vi.spyOn(indexedDB, 'open').mockImplementation(() => ({}) as IDBOpenDBRequest)
+  fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect'))
+  vi.advanceTimersByTime(14_999)
+  expect(inFlight(port)).toHaveLength(1)
+  vi.advanceTimersByTime(1)
+  expect(inFlight(port)).toEqual([])
+  vi.useRealTimers()
 })

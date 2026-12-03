@@ -10,6 +10,9 @@ import { onActivePatternsChanged, readActivePatterns } from '../storage/match-pa
 
 const PANEL_PATH = 'src/sidepanel/index.html'
 
+/** An In-flight Request not completed by then is dropped (SOURCE.md §5.4). */
+export const IN_FLIGHT_EXPIRY_MS = 15_000
+
 const PAGE_SCRIPTS = [
   { id: 'tracer-page-hook', js: [pageHookPath], world: 'MAIN' },
   { id: 'tracer-bridge', js: [bridgePath], world: 'ISOLATED' },
@@ -23,6 +26,8 @@ export function startBackground(): void {
   onActivePatternsChanged((next) => {
     patterns = next
     patternsChanged = true
+    for (const { request } of inFlight.values())
+      if (!firstMatch(request.url, patterns)) untrack(request)
   })
   readActivePatterns().then((initial) => {
     if (!patternsChanged) patterns = initial
@@ -59,20 +64,31 @@ export function startBackground(): void {
   )
 
   // In-flight Requests live only here, never in IndexedDB (SOURCE.md §5.4).
-  const inFlight = new Map<string, CapturedRequest>()
+  const inFlight = new Map<
+    string,
+    { request: CapturedRequest; expiry: ReturnType<typeof setTimeout> }
+  >()
   const tell = (tabId: number, message: BackgroundMessage) => {
     for (const port of monitored.get(tabId) ?? []) port.postMessage(message)
   }
   const inFlightChanged = (tabId: number): BackgroundMessage => ({
     type: 'IN_FLIGHT_CHANGED',
-    requests: [...inFlight.values()].filter((request) => request.tabId === tabId),
+    requests: [...inFlight.values()]
+      .map(({ request }) => request)
+      .filter((request) => request.tabId === tabId),
   })
   function track(request: CapturedRequest) {
-    inFlight.set(request.id, request)
+    const expiry =
+      inFlight.get(request.id)?.expiry ?? setTimeout(() => untrack(request), IN_FLIGHT_EXPIRY_MS)
+    inFlight.set(request.id, { request, expiry })
     tell(request.tabId, inFlightChanged(request.tabId))
   }
   function untrack(request: CapturedRequest) {
-    if (inFlight.delete(request.id)) tell(request.tabId, inFlightChanged(request.tabId))
+    const entry = inFlight.get(request.id)
+    if (!entry) return
+    clearTimeout(entry.expiry)
+    inFlight.delete(request.id)
+    tell(request.tabId, inFlightChanged(request.tabId))
   }
 
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
@@ -102,7 +118,14 @@ export function startBackground(): void {
     correlator.webRequestSettled(details.requestId, { error: details.error })
 
   async function save(request: CapturedRequest) {
-    await putCapturedRequest(request)
+    // Its pattern was removed while it was in flight.
+    if (!firstMatch(request.url, patterns)) return untrack(request)
+    try {
+      await putCapturedRequest(request)
+    } catch (err) {
+      console.error('saving a Captured Request failed', err)
+      return untrack(request)
+    }
     // Announced before the in-flight copy goes, so a panel swaps it in place.
     tell(request.tabId, { type: 'REQUEST_CAPTURED', id: request.id })
     untrack(request)
@@ -126,6 +149,7 @@ export function startBackground(): void {
     chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred)
     // Their completion events will never arrive.
     correlator.clear()
+    for (const { expiry } of inFlight.values()) clearTimeout(expiry)
     inFlight.clear()
   }
 
