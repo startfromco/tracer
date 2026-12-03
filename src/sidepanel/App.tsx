@@ -45,15 +45,24 @@ export function App({ tabId }: { tabId: number }) {
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
   const savedIds = new Set(saved.map((request) => request.id))
-  const requests: Row[] = [
+  const [pinned, setPinned] = useState(readPinned)
+  const savePinned = (ids: string[]) => {
+    localStorage.setItem(PINNED_KEY, JSON.stringify(ids))
+    setPinned(ids)
+  }
+  const isPinned = (request: Row) => pinned.includes(request.id)
+  const byTime: Row[] = [
     ...saved,
     ...inFlight
       .filter((request) => !savedIds.has(request.id))
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
+  // Pinned entries float to the top; the list order is also the stepping order.
+  const pinnedRows = byTime.filter(isPinned)
+  const requests = [...pinnedRows, ...byTime.filter((request) => !isPinned(request))]
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
-  const newestOwn = requests.find((request) => request.tabId === tabId)?.id
+  const newestOwn = byTime.find((request) => request.tabId === tabId)?.id
   const [followed, setFollowed] = useState(newestOwn)
   if (newestOwn !== followed) {
     setFollowed(newestOwn)
@@ -64,7 +73,7 @@ export function App({ tabId }: { tabId: number }) {
   const selected = found < 0 ? requests.findIndex((request) => request.id === newestOwn) : found
   const select = (index: number) => {
     setSelectedId(requests[index].id)
-    setFollow(index === 0)
+    setFollow(requests[index].id === byTime[0]?.id)
   }
   const onPrevious = selected > 0 ? () => select(selected - 1) : undefined
   const onNext = selected < last ? () => select(selected + 1) : undefined
@@ -189,6 +198,10 @@ export function App({ tabId }: { tabId: number }) {
               selected={selected}
               onSelect={select}
               onPick={() => wide || setSidebarOpen(false)}
+              pinnedCount={pinnedRows.length}
+              onTogglePin={(id) =>
+                savePinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id])
+              }
             />
           </aside>
         )}
@@ -252,6 +265,18 @@ function Details({
       stepping={stepping}
     />
   )
+}
+
+const PINNED_KEY = 'tracer:pinned-entries'
+
+/** Saved pins; anything but an array of ids reads as none. */
+function readPinned(): string[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(PINNED_KEY) ?? '[]')
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 const WIDE = '(min-width: 560px)'

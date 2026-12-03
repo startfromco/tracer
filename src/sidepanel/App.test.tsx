@@ -511,3 +511,36 @@ test('ArrowDown and ArrowUp on a focused row select the next or previous request
   expect(title()).toBe('/three')
   expect(document.activeElement).toBe(three)
 })
+
+const pinButton = (option: HTMLElement) =>
+  within(option).getByRole('button', { name: /^(Pin|Unpin)$/ })
+const option = (name: string) => screen.getByRole('option', { name: new RegExp(`^${name}`) })
+
+test('pinning a row moves it to a Pinned section on top and saves its id', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two', 'three')
+  fireEvent.click(pinButton(option('/one')))
+  expect(optionTitles()).toEqual(['/one', '/three', '/two'])
+  expect(within(screen.getByRole('group', { name: 'Pinned' })).getAllByRole('option')).toHaveLength(
+    1,
+  )
+  expect(JSON.parse(localStorage.getItem('tracer:pinned-entries') ?? '')).toEqual(['one'])
+  // Pinning does not change the selection, and j walks the list in its shown order.
+  expect(title()).toBe('/three')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/one')
+  fireEvent.click(within(option('/one')).getByRole('button', { name: 'Unpin' }))
+  expect(optionTitles()).toEqual(['/three', '/two', '/one'])
+  expect(screen.queryByRole('group', { name: 'Pinned' })).toBeNull()
+  expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
+})
+
+test('saved pins come back when the panel opens', async () => {
+  setWide(true)
+  localStorage.setItem('tracer:pinned-entries', '["one"]')
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  expect(optionTitles()).toEqual(['/one', '/two'])
+  expect(within(option('/one')).getByRole('button', { name: 'Unpin' })).toBeDefined()
+})
