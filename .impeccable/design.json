@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T12:00:00Z",
+  "title": "Design System: Tracer",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Google Blue",
+        "canonical": "#1a73e8",
+        "tonalRamp": [
+          "#174ea6",
+          "#185abc",
+          "#1967d2",
+          "#1a73e8",
+          "#4285f4",
+          "#8ab4f8",
+          "#d2e3fc",
+          "#e8f0fe"
+        ]
+      },
+      "primary-tint": { "role": "primary", "displayName": "Blue Wash", "canonical": "#e8f0fe" },
+      "destructive": {
+        "role": "error",
+        "displayName": "Signal Red",
+        "canonical": "#d93025",
+        "tonalRamp": [
+          "#a50e0e",
+          "#b31412",
+          "#c5221f",
+          "#d93025",
+          "#ea4335",
+          "#f28b82",
+          "#fad2cf",
+          "#fce8e6"
+        ]
+      },
+      "surface": { "role": "neutral", "displayName": "Panel White", "canonical": "#ffffff" },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Chrome Charcoal",
+        "canonical": "#202124"
+      },
+      "surface-sunken": {
+        "role": "neutral",
+        "displayName": "Toolbar Grey",
+        "canonical": "#f1f3f4"
+      },
+      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "#dadce0" },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#202124",
+        "tonalRamp": [
+          "#202124",
+          "#3c4043",
+          "#5f6368",
+          "#80868b",
+          "#9aa0a6",
+          "#bdc1c6",
+          "#dadce0",
+          "#f1f3f4"
+        ]
+      },
+      "text-muted": { "role": "neutral", "displayName": "Secondary Ink", "canonical": "#5f6368" }
+    },
+    "typographyMeta": {
+      "title-mono": {
+        "displayName": "Title Mono",
+        "purpose": "Main-pane title when it is wire data (decoded event or page name)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Titles of app views: Console, Match patterns, Settings."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Card and section headings, history day headers, setting names."
+      },
+      "body": { "displayName": "Body", "purpose": "List titles, help text, empty-state copy." },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metadata lines, tabs, badges, counts, timestamps; tabular numbers."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Every wire value: keys, values, URLs, paths, patterns, hosts, methods, headers."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "fade",
+        "value": "opacity 120ms ease-out",
+        "purpose": "The only transition allowed under prefers-reduced-motion; the default for hover and reveal."
+      }
+    ],
+    "breakpoints": [{ "name": "docked", "value": "560px" }]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single filled action in a view (for example Upload).",
+      "html": "<button class=\"ds-btn-primary\">Upload</button>",
+      "css": ".ds-btn-primary { background: #1a73e8; color: #fff; font: 400 12px system-ui, sans-serif; padding: 4px 10px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-primary:hover { background: #1967d2; } .ds-btn-primary:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary actions such as Sample and Clear.",
+      "html": "<button class=\"ds-btn-ghost\">Sample</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: #5f6368; font: 400 12px system-ui, sans-serif; padding: 4px 8px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-ghost:hover { color: #202124; } .ds-btn-ghost:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Sunken search field whose placeholder states the scope and count.",
+      "html": "<input class=\"ds-input-search\" placeholder=\"Search 32 requests…\">",
+      "css": ".ds-input-search { background: #f1f3f4; color: #202124; font: 400 13px system-ui, sans-serif; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 0; width: 240px; } .ds-input-search::placeholder { color: #5f6368; } .ds-input-search:focus-visible { outline: 2px solid #1a73e8; outline-offset: 0; }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Tabs share the full width equally; the active tab has a blue label, a 2px underline and the Blue Wash fill.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Payload</button><button class=\"ds-tab\">Headers</button><button class=\"ds-tab\">Response</button></div>",
+      "css": ".ds-tabs { display: flex; border-bottom: 1px solid #dadce0; width: 360px; } .ds-tab { flex: 1; height: 32px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #5f6368; font: 400 12px system-ui, sans-serif; cursor: pointer; } .ds-tab:hover { color: #202124; } .ds-tab-active { color: #1a73e8; background: #e8f0fe; border-bottom-color: #1a73e8; } .ds-tab:focus-visible { outline: 2px solid #1a73e8; outline-offset: -2px; }"
+    },
+    {
+      "name": "Badges",
+      "kind": "chip",
+      "refersTo": "badge-vendor",
+      "description": "Vendor badge, API badge and mono wire chip.",
+      "html": "<span class=\"ds-badge-vendor\">Adobe</span> <span class=\"ds-badge-api\">API</span> <span class=\"ds-chip-mono\">POST</span>",
+      "css": ".ds-badge-vendor { background: #e8f0fe; color: #1a73e8; font: 400 12px system-ui, sans-serif; padding: 0 4px; } .ds-badge-api { color: #5f6368; font: 400 12px system-ui, sans-serif; padding: 0 4px; border: 1px solid #dadce0; } .ds-chip-mono { background: #f1f3f4; color: #202124; font: 400 12px ui-monospace, Menlo, monospace; padding: 2px 6px; }"
+    },
+    {
+      "name": "Request Row",
+      "kind": "custom",
+      "refersTo": "list-item-selected",
+      "description": "A history row: title, time metadata, vendor badge on the right; selected rows get the Blue Wash fill.",
+      "html": "<div class=\"ds-row ds-row-selected\"><div><div class=\"ds-row-title\">Retail-Platform-Home</div><div class=\"ds-row-meta\">11:43:37 AM</div></div><span class=\"ds-badge-vendor\">Adobe</span></div>",
+      "css": ".ds-row { display: flex; align-items: center; justify-content: space-between; width: 260px; padding: 6px 8px 6px 20px; border-bottom: 1px solid #dadce0; cursor: pointer; } .ds-row:hover { background: #f1f3f4; } .ds-row-selected, .ds-row-selected:hover { background: #e8f0fe; } .ds-row-title { color: #202124; font: 400 13px system-ui, sans-serif; } .ds-row-meta { color: #5f6368; font: 400 12px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-badge-vendor { background: #e8f0fe; color: #1a73e8; font: 400 12px system-ui, sans-serif; padding: 0 4px; }"
+    },
+    {
+      "name": "Payload Table",
+      "kind": "custom",
+      "refersTo": "table-row-pinned",
+      "description": "Signature component: mono key/value rows, pinned rows float to the top on Blue Wash.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Key ⇅</th><th>Value</th></tr></thead><tbody><tr class=\"ds-pinned\"><td>pageName<span>Page Name</span></td><td>Retail-Platform-Home</td></tr><tr><td>prop4</td><td>12</td></tr></tbody></table>",
+      "css": ".ds-table { border-collapse: collapse; width: 420px; font: 400 12px ui-monospace, Menlo, monospace; color: #202124; } .ds-table th { background: #f1f3f4; text-align: left; font: 600 12px system-ui, sans-serif; height: 28px; padding: 0 8px; } .ds-table td { padding: 6px 8px; border-bottom: 1px solid #dadce0; vertical-align: top; } .ds-table td span { display: block; color: #5f6368; font: 400 12px system-ui, sans-serif; } .ds-table tr:hover td { background: #f1f3f4; } .ds-table tr.ds-pinned td { background: #e8f0fe; }"
+    },
+    {
+      "name": "Switch",
+      "kind": "custom",
+      "description": "Square switch with a square knob; blue when on.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Record Snapshots\"></button>",
+      "css": ".ds-switch { width: 24px; height: 14px; border: 1px solid #1a73e8; background: #1a73e8; border-radius: 0; position: relative; cursor: pointer; padding: 0; } .ds-switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; background: #fff; } .ds-switch[aria-checked=false] { background: #fff; border-color: #80868b; } .ds-switch[aria-checked=false]::after { right: auto; left: 2px; background: #80868b; } .ds-switch:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Chrome, Extended",
+    "overview": "Tracer should look like a part of Chrome, as if DevTools gained a docked side panel, not like a third-party product. Chrome's own UI supplies everything: system fonts, Google Blue, flat opaque surfaces, hairline dividers, and Chrome's solid focus ring. The panel is dense and made for scanning. Sans is for the interface and mono is for wire data. Colour marks state, nothing else.",
+    "keyCharacteristics": [
+      "Every corner is square, every surface is opaque and nothing has a shadow.",
+      "Sans is for the interface and mono is for anything that came off the wire.",
+      "Layout: a 32px rail, a resizable list sidebar, and one main pane that shows one thing at a time.",
+      "Rows are dense, one or two lines each, separated by hairline dividers.",
+      "Light and dark themes follow Chrome's own palette."
+    ],
+    "rules": [
+      {
+        "name": "The Blue Means State Rule",
+        "body": "Blue appears only where something is active, selected, pinned, on, or the single primary action in view. Blue on decoration or a heading is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Filled Button Rule",
+        "body": "A view has at most one filled blue button (Upload under Apps is the example). Every other action is a ghost button, an icon button or a text link.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wire Is Mono Rule",
+        "body": "If the value came from the network or the page (a key, value, URL, path, pattern, host, method or header), set it in mono. If the tool wrote it (a label, metadata, help, a count), set it in sans. A key's human description sits below the key, in sans, muted (\"pageName\" over \"Page Name\").",
+        "section": "typography"
+      },
+      {
+        "name": "The 12px Floor Rule",
+        "body": "No text goes below 12px. Get density from tight line height and row padding, not from smaller type.",
+        "section": "typography"
+      },
+      {
+        "name": "The Dot Separator Rule",
+        "body": "Join metadata into one line with \" · \" (for example \"1m 8s · 118 requests · 22 snapshots\"). Don't stack metadata into extra rows.",
+        "section": "typography"
+      },
+      {
+        "name": "The Opaque Rule",
+        "body": "Every surface is solid. If something needs to stand out, give it a tint or a border, never a shadow or blur.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every corner at 0px and every surface opaque. Use Toolbar Grey and Hairlines for depth.",
+      "Do set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in mono, and interface text in the system sans.",
+      "Do put the scope and count in placeholders and headings (\"Search 9 recordings…\", \"Custom 5\", \"74 active\").",
+      "Do join metadata with \" · \" and use tabular-nums for times and counts.",
+      "Do keep blue for state and the single primary action. Use Blue Wash for selection and pinning.",
+      "Do explain empty or limited data in one plain sentence (\"The body wasn't text, or the page couldn't read it\").",
+      "Do match Chrome in dark mode: charcoal surfaces, light-blue primary, outlined badges."
+    ],
+    "donts": [
+      "Don't use any border radius, shadow, gradient, blur or translucency (SOURCE.md §3.3; binding per PRODUCT.md).",
+      "Don't add a brand palette, illustrations or decorative colour. Tracer should look like part of Chrome.",
+      "Don't set text below 12px, or truncate payload values.",
+      "Don't open new pages, tabs, windows or modals for content that belongs in the main pane (ADR-0005).",
+      "Don't put more than one filled button in a view."
+    ]
+  }
+}
