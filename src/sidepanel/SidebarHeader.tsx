@@ -1,3 +1,4 @@
+import { Pin, PinOff } from 'lucide-react'
 import type { CapturedRequest } from '../domain/captured-request'
 import { describeRequest } from './RequestDetails'
 import { Button } from './ui/button'
@@ -9,11 +10,16 @@ export function SidebarHeader({
   capturing,
   last,
   onOpenMatchPatterns,
+  pinned = false,
+  onPin,
 }: {
   capturing: boolean
   /** The newest request from this tab, if any. */
   last?: CapturedRequest
   onOpenMatchPatterns: () => void
+  pinned?: boolean
+  /** Toggles the pin; the Pin button shows only when given (a wide panel). */
+  onPin?: () => void
 }) {
   const status = !capturing
     ? 'Not capturing'
@@ -43,6 +49,13 @@ export function SidebarHeader({
             devvrat
           </a>
         </p>
+        {onPin && (
+          <Tooltip label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}>
+            <Button variant="icon" aria-label="Pin sidebar" aria-pressed={pinned} onClick={onPin}>
+              {pinned ? <PinOff /> : <Pin />}
+            </Button>
+          </Tooltip>
+        )}
       </div>
       {!capturing && (
         <p className="mt-1 text-xs text-muted-foreground">

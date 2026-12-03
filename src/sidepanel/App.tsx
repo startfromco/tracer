@@ -28,6 +28,8 @@ import { Tooltip, TooltipProvider } from './ui/tooltip'
 
 type View = 'details' | 'match-patterns'
 
+const PINNED_KEY = 'tracer:sidebar-pinned'
+
 /** `saved` with `request` put in Sent Time order, replacing any earlier copy. */
 const withSaved = (saved: CapturedRequest[], request: CapturedRequest) =>
   [...saved.filter((row) => row.id !== request.id), request].sort((a, b) => b.sentAt - a.sentAt)
@@ -42,6 +44,11 @@ export function App({ tabId }: { tabId: number }) {
   const [follow, setFollow] = useState(true)
   const wide = useWide()
   const [sidebarOpen, setSidebarOpen] = useState(wide)
+  const [pinned, setPinned] = useState(() => localStorage.getItem(PINNED_KEY) === 'true')
+  const pinTo = (value: boolean) => {
+    localStorage.setItem(PINNED_KEY, String(value))
+    setPinned(value)
+  }
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
@@ -127,7 +134,7 @@ export function App({ tabId }: { tabId: number }) {
   }, [])
 
   const toggleMatchPatterns = () => {
-    if (!wide) setSidebarOpen(false)
+    if (!wide || !pinned) setSidebarOpen(false)
     setView(view === 'match-patterns' ? 'details' : 'match-patterns')
   }
   const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
@@ -145,7 +152,10 @@ export function App({ tabId }: { tabId: number }) {
               variant="icon"
               aria-label={sidebarLabel}
               aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(!sidebarOpen)}
+              onClick={() => {
+                if (sidebarOpen && pinned) pinTo(false)
+                setSidebarOpen(!sidebarOpen)
+              }}
               className="mb-auto"
             >
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
@@ -189,6 +199,8 @@ export function App({ tabId }: { tabId: number }) {
               capturing={patterns.length > 0}
               last={requests.find((request) => request.id === newestOwn)}
               onOpenMatchPatterns={toggleMatchPatterns}
+              pinned={pinned}
+              onPin={wide ? () => pinTo(!pinned) : undefined}
             />
             <HistorySidebar
               rows={requests}
