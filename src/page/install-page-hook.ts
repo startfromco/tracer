@@ -5,11 +5,13 @@ import {
   type PageChannel,
   type PageHookInit,
   type PageRequestObserved,
+  type PageResponse,
   type PatternsChanged,
+  RESPONSE_BODY_LIMIT,
 } from '../domain/page-messages'
 
 type Page = Window & typeof globalThis
-type Observation = Omit<PageRequestObserved, 'type' | 'hookId' | 'sentAt' | 'sourceUrl'>
+type Observation = Omit<PageRequestObserved, 'type' | 'hookId' | 'via' | 'sourceUrl'>
 
 export function installPageHook(page: Page): void {
   let port: MessagePort | undefined
@@ -35,13 +37,12 @@ export function installPageHook(page: Page): void {
     return patterns.some((pattern) => absolute.includes(pattern)) ? absolute : undefined
   }
 
-  function post(via: PageChannel, observation: Omit<Observation, 'via'>, sentAt: number) {
+  function post(via: PageChannel, observation: Observation) {
     port?.postMessage({
       type: 'PAGE_REQUEST_OBSERVED',
-      hookId: `${via}-${sentAt}-${nextId++}`,
+      hookId: `${via}-${observation.sentAt}-${nextId++}`,
       via,
       ...observation,
-      sentAt,
       sourceUrl: page.location.href,
     } satisfies PageRequestObserved)
   }
@@ -49,17 +50,84 @@ export function installPageHook(page: Page): void {
   const { navigator } = page
   const sendBeacon = navigator.sendBeacon
   navigator.sendBeacon = function (url, data) {
+    const sentAt = Date.now()
     const result = sendBeacon.call(this, url, data)
     attempt(async () => {
-      const sentAt = Date.now()
       const absolute = watched(url)
       if (!absolute) return
       const requestBody = await bodyToText(data)
-      post('sendBeacon', { method: 'POST', url: absolute, requestHeaders: {}, requestBody }, sentAt)
+      post('sendBeacon', { method: 'POST', url: absolute, requestHeaders: {}, requestBody, sentAt })
     })
     return result
   }
+
+  const fetch = page.fetch
+  page.fetch = function (input, init) {
+    let report: ((response?: Response) => void) | undefined
+    try {
+      report = observeFetch(input, init)
+    } catch {}
+    const result = fetch.call(this, input, init)
+    if (report) result.then(report, () => report()).catch(() => {})
+    return result
+  }
+
+  /** Captures the request before fetch consumes it; returns how to report once it settles. */
+  function observeFetch(input: RequestInfo | URL, init: RequestInit | undefined) {
+    const sentAt = Date.now()
+    const request = input instanceof Request ? input : undefined
+    const url = watched(request ? request.url : input.toString())
+    if (!url) return
+    const method = (init?.method ?? request?.method ?? 'GET').toUpperCase()
+    const requestHeaders = Object.fromEntries(new Headers(init?.headers ?? request?.headers))
+    const requestBody =
+      init?.body != null
+        ? bodyToText(init.body)
+        : request?.body
+          ? request.clone().text()
+          : Promise.resolve(undefined)
+    requestBody.catch(() => {})
+    return (response?: Response) => {
+      // Clone now, before the page's own handlers can read the body.
+      const reading = response && readResponse(response)
+      attempt(async () => {
+        post('fetch', {
+          method,
+          url,
+          requestHeaders,
+          requestBody: await requestBody,
+          sentAt,
+          response: await reading,
+        })
+      })
+    }
+  }
 }
+
+/** Status and headers; the body only when it is text-like. Opaque responses are not read. */
+function readResponse(response: Response): Promise<PageResponse> | undefined {
+  if (response.type === 'opaque' || response.type === 'opaqueredirect') return
+  const head = {
+    status: response.status,
+    statusText: response.statusText,
+    headers: Object.fromEntries(response.headers),
+  }
+  if (!isTextLike(response.headers.get('content-type'))) {
+    return Promise.resolve({ ...head, bodyTruncated: false })
+  }
+  return response
+    .clone()
+    .text()
+    .then((text) => ({ ...head, ...capped(text) }))
+}
+
+const isTextLike = (contentType: string | null) =>
+  !contentType || /json|javascript|^text\//i.test(contentType)
+
+const capped = (body: string) => ({
+  body: body.slice(0, RESPONSE_BODY_LIMIT),
+  bodyTruncated: body.length > RESPONSE_BODY_LIMIT,
+})
 
 /** Runs `work`, swallowing every error so the page never sees one from Tracer. */
 function attempt(work: () => Promise<void>) {
