@@ -327,27 +327,31 @@ function ParamsList({
   )
 }
 
-/** Pin and Copy value float over the row's top-right corner, shown on hover or focus. */
+// Hover or focus reveals a row action; touch devices have no hover, so it always shows there.
+const REVEAL =
+  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'
+
+/** Pin and Copy value float over the row's top-right corner; Pin stays visible while pinned. */
 function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
   const pinned = pins.keys.includes(pinKey(param))
+  const surface = pinned ? 'bg-accent' : 'bg-background'
   return (
-    <div
-      className={cn(
-        'absolute top-0.5 right-0.5 flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
-        pinned ? 'bg-accent' : 'bg-background',
-      )}
-    >
-      <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
-        <Button
-          variant="icon"
-          aria-label="Pin parameter"
-          aria-pressed={pinned}
-          onClick={() => pins.toggle(pinKey(param))}
-        >
-          <Pin />
-        </Button>
-      </Tooltip>
-      <CopyButton text={param.decodedValue} label="Copy value" />
+    <div className="absolute top-0.5 right-0.5 flex">
+      <span className={cn(surface, !pinned && REVEAL)}>
+        <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
+          <Button
+            variant="icon"
+            aria-label="Pin parameter"
+            aria-pressed={pinned}
+            onClick={() => pins.toggle(pinKey(param))}
+          >
+            <Pin />
+          </Button>
+        </Tooltip>
+      </span>
+      <span className={cn(surface, REVEAL)}>
+        <CopyButton text={param.decodedValue} label="Copy value" />
+      </span>
     </div>
   )
 }

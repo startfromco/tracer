@@ -241,3 +241,21 @@ test('pinned parameters sit in a tinted Pinned section at the top of List view',
   expect(sections()).toEqual(['Pinned: b dl', 'Event: en a', 'Common: '])
   expect(screen.getByRole('region', { name: 'Pinned' }).className).toContain('bg-accent')
 })
+
+test('Pin and Copy show on hover or focus, always on touch devices, and Pin stays visible while pinned', () => {
+  for (const mode of ['table', 'card']) {
+    localStorage.clear()
+    localStorage.setItem('tracer:view-mode', mode)
+    const { unmount } = show('en=page_view&ep.a=1')
+    const reveal =
+      /opacity-0.*group-hover:opacity-100.*group-focus-within:opacity-100.*pointer-coarse:opacity-100/
+    expect(pin('a').parentElement?.className).toMatch(reveal)
+    const row = screen.getByText('a', { selector: 'code' }).closest('tr, div') as HTMLElement
+    expect(
+      within(row).getByRole('button', { name: 'Copy value' }).parentElement?.className,
+    ).toMatch(reveal)
+    fireEvent.click(pin('a'))
+    expect(pin('a').parentElement?.className).not.toContain('opacity-0')
+    unmount()
+  }
+})
