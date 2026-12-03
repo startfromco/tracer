@@ -13,12 +13,18 @@ export function tabIdFromPortName(name: string): number | undefined {
 
 export const PING_INTERVAL_MS = 20_000
 
-/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `DELETE_CAPTURED_REQUESTS` clears the history; `SAVE_MANUAL_PASTE` asks for a `MANUAL_PASTE_*` reply. */
+/**
+ * Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `DELETE_CAPTURED_REQUESTS` clears the history; `SAVE_MANUAL_PASTE` asks for a `MANUAL_PASTE_*` reply;
+ * `START_RECORDING` and `STOP_RECORDING` act on the port's tab and are answered by `RECORDING_CHANGED` or `RECORDING_FAILED`.
+ */
 export type PanelMessage =
   | { type: 'PING' }
+  | { type: RecordingCommand }
   | { type: 'LIST_IN_FLIGHT' }
   | { type: 'DELETE_CAPTURED_REQUESTS' }
   | SaveManualPaste
+
+export type RecordingCommand = 'START_RECORDING' | 'STOP_RECORDING'
 
 export type SaveManualPaste = { type: 'SAVE_MANUAL_PASTE'; text: string }
 
@@ -28,7 +34,10 @@ export function isSaveManualPaste(message: unknown): message is SaveManualPaste 
   return type === 'SAVE_MANUAL_PASTE' && typeof text === 'string' && text.trim() !== ''
 }
 
-/** Background → panel. `REQUEST_CAPTURED` and `REQUESTS_DELETED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab; `DELETE_FAILED` and `MANUAL_PASTE_*` go to the panel that asked. */
+/**
+ * Background → panel. `REQUEST_CAPTURED`, `REQUESTS_DELETED` and `RECORDING_CHANGED` (a Recording started or stopped) go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab;
+ * `DELETE_FAILED`, `MANUAL_PASTE_*` and `RECORDING_FAILED` go to the panel that asked.
+ */
 export type BackgroundMessage =
   | { type: 'REQUEST_CAPTURED'; id: string }
   | { type: 'IN_FLIGHT_CHANGED'; requests: CapturedRequest[] }
@@ -36,3 +45,5 @@ export type BackgroundMessage =
   | { type: 'DELETE_FAILED' }
   | { type: 'MANUAL_PASTE_SAVED'; id: string }
   | { type: 'MANUAL_PASTE_FAILED' }
+  | { type: 'RECORDING_CHANGED'; id: string }
+  | { type: 'RECORDING_FAILED'; command: RecordingCommand }

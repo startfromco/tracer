@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { getCapturedRequest, putCapturedRequest } from '../storage/db'
+import { getCapturedRequest, getRecording, listRecordings, putCapturedRequest } from '../storage/db'
 import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { startBackground } from './background'
 
@@ -725,5 +725,154 @@ describe('SAVE_MANUAL_PASTE', () => {
     port.postMessage({ type: 'SAVE_MANUAL_PASTE', text: 'en=x' })
     await vi.waitFor(() => expect(replies(port)).toEqual([{ type: 'MANUAL_PASTE_FAILED' }]))
     expect(captured(port)).toEqual([])
+  })
+})
+
+describe('Recordings', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const START = { type: 'START_RECORDING' }
+  const STOP = { type: 'STOP_RECORDING' }
+  const changes = (panel: FakePort) =>
+    panel.peer.sent.filter((message) => (message as { type: string }).type === 'RECORDING_CHANGED')
+  const failures = (panel: FakePort) =>
+    panel.peer.sent.filter((message) => (message as { type: string }).type === 'RECORDING_FAILED')
+  /** Sends `command` at `now` and waits for the background's answer to the asking panel. */
+  async function command(panel: FakePort, message: unknown, now = 10_000) {
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    const before = changes(panel).length + failures(panel).length
+    panel.postMessage(message)
+    await vi.waitFor(() => expect(changes(panel).length + failures(panel).length).toBe(before + 1))
+    return panel.peer.sent.at(-1) as { type: string; id: string }
+  }
+
+  test('Start writes an active Recording named after the tab and tells every panel', async () => {
+    const startedAt = new Date(2026, 9, 30, 14, 5).getTime()
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    const changed = await command(panel, START, startedAt)
+    expect(changed).toEqual({ type: 'RECORDING_CHANGED', id: expect.any(String) })
+    expect(changes(other)).toEqual([changed])
+    expect(fake.chrome.tabs.get).toHaveBeenCalledWith(5)
+    expect(await getRecording(changed.id)).toEqual({
+      id: changed.id,
+      tabId: 5,
+      url: 'https://shop.example.com/cart',
+      name: 'shop.example.com – 30 Oct 2026, 14:05',
+      startedAt,
+    })
+  })
+
+  test('Stop sets the stop time and tells every panel', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    const { id } = await command(panel, START, 1000)
+    expect(await command(panel, STOP, 2000)).toEqual({ type: 'RECORDING_CHANGED', id })
+    expect(changes(other)).toHaveLength(2)
+    expect(await getRecording(id)).toMatchObject({ startedAt: 1000, stoppedAt: 2000 })
+  })
+
+  test('a tab has at most one active Recording; other tabs can overlap', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    await command(panel, START)
+    expect(await command(panel, START)).toEqual({
+      type: 'RECORDING_FAILED',
+      command: 'START_RECORDING',
+    })
+    expect(await command(other, START)).toMatchObject({ type: 'RECORDING_CHANGED' })
+    expect(await listRecordings()).toHaveLength(2)
+  })
+
+  test('Stop with no active Recording fails', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    expect(await command(panel, STOP)).toEqual({
+      type: 'RECORDING_FAILED',
+      command: 'STOP_RECORDING',
+    })
+  })
+
+  test.each(['chrome://extensions/', 'https://chromewebstore.google.com/detail/x', undefined])(
+    'Start fails on a page Tracer cannot record: %s',
+    async (url) => {
+      fake.chrome.tabs.get.mockResolvedValue({ id: 5, url } as chrome.tabs.Tab)
+      const panel = fake.connect(monitorPortName(5))
+      expect(await command(panel, START)).toEqual({
+        type: 'RECORDING_FAILED',
+        command: 'START_RECORDING',
+      })
+      expect(await listRecordings()).toEqual([])
+    },
+  )
+
+  test('Start fails when the tab cannot be read', async () => {
+    fake.chrome.tabs.get.mockRejectedValue(new Error('No tab with id: 5'))
+    const panel = fake.connect(monitorPortName(5))
+    expect(await command(panel, START)).toMatchObject({ type: 'RECORDING_FAILED' })
+  })
+
+  test('a port from a content script cannot start a Recording', async () => {
+    const port = fake.connect(monitorPortName(5), {
+      id: EXTENSION_ID,
+      url: 'https://a.com/',
+      tab: { id: 5 } as chrome.tabs.Tab,
+    })
+    port.postMessage(START)
+    await settled()
+    expect(await listRecordings()).toEqual([])
+  })
+
+  const sentAt = (timeStamp: number) => ({
+    ...request(5, `https://a.com/g/collect?t=${timeStamp}`),
+    timeStamp,
+  })
+  /** Waits for `count` announcements, then gives each saved request's tab, Sent Time and Recording. */
+  const saved = async (panel: FakePort, count: number) =>
+    (
+      await Promise.all(
+        (
+          await announced(panel, count)
+        ).map((message) => getCapturedRequest((message as { id: string }).id)),
+      )
+    )
+      .map((saved) => [saved?.tabId, saved?.sentAt, saved?.recordingId])
+      .sort((a, b) => Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]))
+
+  test('requests from the tab sent between Start and Stop inclusive are tagged with the Recording', async () => {
+    await savePattern('g/collect')
+    const panel = fake.connect(monitorPortName(5))
+    fake.connect(monitorPortName(6))
+    const { id } = await command(panel, START, 1000)
+    for (const at of [999, 1000, 1500]) observe(sentAt(at))
+    observe({ ...sentAt(1500), tabId: 6 })
+    await announced(panel, 4)
+    await command(panel, STOP, 2000)
+    for (const at of [2000, 2001]) observe(sentAt(at))
+    expect(await saved(panel, 6)).toEqual([
+      [5, 999, undefined],
+      [5, 1000, id],
+      [5, 1500, id],
+      [5, 2000, id],
+      [5, 2001, undefined],
+      [6, 1500, undefined],
+    ])
+  })
+
+  test('a request sent before Stop that completes afterwards stays in the Recording', async () => {
+    await savePattern('g/collect')
+    const panel = fake.connect(monitorPortName(5))
+    const { id } = await command(panel, START, 1000)
+    const late = sentAt(1999)
+    fake.chrome.webRequest.onBeforeRequest.dispatch(late)
+    await command(panel, STOP, 2000)
+    fake.chrome.webRequest.onCompleted.dispatch({ ...late, statusCode: 204, responseHeaders: [] })
+    expect(await saved(panel, 1)).toEqual([[5, 1999, id]])
+  })
+
+  test('an in-flight request during a Recording carries its id', async () => {
+    await savePattern('g/collect')
+    const panel = fake.connect(monitorPortName(5))
+    const { id } = await command(panel, START, 1000)
+    fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?v=2'))
+    expect(inFlight(panel)).toEqual([expect.objectContaining({ recordingId: id })])
   })
 })

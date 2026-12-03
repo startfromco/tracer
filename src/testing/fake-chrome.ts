@@ -87,7 +87,14 @@ export function installFakeChrome() {
       onMessage: new FakeEvent(),
       sendMessage: vi.fn(async (_message: unknown): Promise<unknown> => undefined),
     },
-    tabs: { sendMessage: vi.fn(async (_tabId: number, _message: unknown) => {}) },
+    tabs: {
+      sendMessage: vi.fn(async (_tabId: number, _message: unknown) => {}),
+      get: vi.fn(
+        async (tabId: number): Promise<chrome.tabs.Tab> =>
+          ({ id: tabId, url: 'https://shop.example.com/cart' }) as chrome.tabs.Tab,
+      ),
+      onUpdated: new FakeEvent(),
+    },
     scripting: {
       registerContentScripts: vi.fn(async (_: chrome.scripting.RegisteredContentScript[]) => {}),
       unregisterContentScripts: vi.fn(async (_?: chrome.scripting.ContentScriptFilter) => {}),

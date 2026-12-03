@@ -6,6 +6,7 @@ import {
   type BackgroundMessage,
   isSaveManualPaste,
   type PanelMessage,
+  type RecordingCommand,
   tabIdFromPortName,
 } from '../domain/messages'
 import {
@@ -15,9 +16,10 @@ import {
   type TabMonitoringMessage,
 } from '../domain/page-messages'
 import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
+import { isRecorded, type Recording, recordBlockedReason, recordingName } from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { deleteHistory, putCapturedRequest } from '../storage/db'
+import { deleteHistory, putCapturedRequest, putRecording } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 
@@ -102,7 +104,7 @@ export function startBackground(): void {
   const inFlightChanged = (tabId: number): BackgroundMessage => ({
     type: 'IN_FLIGHT_CHANGED',
     requests: [...inFlight.values()]
-      .map(({ request }) => request)
+      .map(({ request }) => tagged(request))
       .filter((request) => request.tabId === tabId),
   })
   function track(request: CapturedRequest) {
@@ -153,7 +155,7 @@ export function startBackground(): void {
     try {
       // Iframe requests share the tab id, so they land in the top-level Page Visit too.
       const page = visitAt(await landings, request.tabId, request.sentAt)
-      await putCapturedRequest(page ? { ...request, page } : request)
+      await putCapturedRequest(tagged(page ? { ...request, page } : request))
     } catch (err) {
       console.error('saving a Captured Request failed', err)
       return untrack(request)
@@ -161,6 +163,55 @@ export function startBackground(): void {
     // Every panel lists every tab's history. Announced before the in-flight copy goes, so a panel swaps it in place.
     tellAll({ type: 'REQUEST_CAPTURED', id: request.id })
     untrack(request)
+  }
+  // Every Recording this worker started, so a request sent before Stop that completes later is still tagged.
+  // shortcut: lost when the service worker restarts; recovery is #44.
+  const recordings: Recording[] = []
+  const tagged = (request: CapturedRequest): CapturedRequest => {
+    const recording = recordings.find((recording) => isRecorded(recording, request))
+    return recording ? { ...request, recordingId: recording.id } : request
+  }
+  async function startRecording(tabId: number) {
+    if (recordings.some((recording) => recording.tabId === tabId && !recording.stoppedAt))
+      throw new Error('this tab is already recording')
+    const { url } = await chrome.tabs.get(tabId)
+    const blocked = recordBlockedReason(url)
+    if (blocked || !url) throw new Error(blocked)
+    const startedAt = Date.now()
+    const recording = {
+      id: crypto.randomUUID(),
+      tabId,
+      url,
+      name: recordingName(url, startedAt),
+      startedAt,
+    }
+    await putRecording(recording)
+    recordings.push(recording)
+    return recording.id
+  }
+  async function stopRecording(tabId: number) {
+    const at = recordings.findIndex(
+      (recording) => recording.tabId === tabId && !recording.stoppedAt,
+    )
+    if (at < 0) throw new Error('this tab is not recording')
+    const stopped = { ...recordings[at], stoppedAt: Date.now() }
+    await putRecording(stopped)
+    recordings[at] = stopped
+    return stopped.id
+  }
+  function runRecordingCommand(
+    port: chrome.runtime.Port,
+    tabId: number,
+    command: RecordingCommand,
+  ) {
+    const run = command === 'START_RECORDING' ? startRecording : stopRecording
+    run(tabId).then(
+      (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
+      (err) => {
+        console.error(`${command} failed`, err)
+        if (monitored.get(tabId)?.has(port)) port.postMessage({ type: 'RECORDING_FAILED', command })
+      },
+    )
   }
   async function saveManualPaste(port: chrome.runtime.Port, tabId: number, text: string) {
     const request = manualPaste(text, { id: crypto.randomUUID(), tabId, sentAt: Date.now() })
@@ -238,6 +289,8 @@ export function startBackground(): void {
           },
         )
       else if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
+      else if (message.type === 'START_RECORDING' || message.type === 'STOP_RECORDING')
+        runRecordingCommand(port, tabId, message.type)
     })
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)
