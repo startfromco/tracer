@@ -43,13 +43,14 @@ export type TabMonitoringMessage = { type: 'TAB_MONITORING_STARTED' | 'TAB_MONIT
 
 const KB = 1024
 export const RESPONSE_BODY_LIMIT = 100 * KB
+export const REQUEST_BODY_LIMIT = 256 * KB
 
 /** The §4.2 size limits the bridge applies before relaying. */
 export function withinBridgeLimits(message: PageRequestObserved): boolean {
   const { hookId, requestBody, sourceUrl, response } = message
   return (
     maxLength(hookId, 64) &&
-    (requestBody === undefined || maxLength(requestBody, 256 * KB)) &&
+    (requestBody === undefined || maxLength(requestBody, REQUEST_BODY_LIMIT)) &&
     maxLength(sourceUrl, 8 * KB) &&
     (response === undefined ||
       (Number.isInteger(response.status) &&

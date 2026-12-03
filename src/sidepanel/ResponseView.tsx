@@ -1,4 +1,5 @@
 import type { CapturedRequest } from '../domain/captured-request'
+import { RESPONSE_BODY_LIMIT } from '../domain/page-messages'
 import { CodeBlock } from './RawPayloadView'
 import { Badge } from './ui/badge'
 import { Spinner } from './ui/spinner'
@@ -54,7 +55,9 @@ function ResponseBody({ request }: { request: CapturedRequest }) {
   return (
     <>
       {responseBodyTruncated && (
-        <p className="text-xs text-muted-foreground">Truncated to the first 100 KB.</p>
+        <p className="text-xs text-muted-foreground">
+          Truncated to the first {RESPONSE_BODY_LIMIT / 1024} KB.
+        </p>
       )}
       <CodeBlock text={responseBody} label="Copy response body" className="min-h-0 flex-1" />
     </>

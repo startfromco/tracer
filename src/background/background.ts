@@ -2,7 +2,11 @@ import type { CapturedRequest } from '../domain/captured-request'
 import { createCorrelator } from '../domain/correlator'
 import { firstMatch } from '../domain/match'
 import { type BackgroundMessage, type PanelMessage, tabIdFromPortName } from '../domain/messages'
-import { isPageRequestObserved, type TabMonitoringMessage } from '../domain/page-messages'
+import {
+  isPageRequestObserved,
+  REQUEST_BODY_LIMIT,
+  type TabMonitoringMessage,
+} from '../domain/page-messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
 import { putCapturedRequest } from '../storage/db'
@@ -238,8 +242,6 @@ function isExtensionPage(sender: chrome.runtime.MessageSender | undefined): bool
   return sender?.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''))
 }
 
-const MAX_RAW_BODY_BYTES = 256 * 1024
-
 function bodyText(body: chrome.webRequest.OnBeforeRequestDetails['requestBody']) {
   if (body?.formData) {
     const fields = Object.entries(body.formData).flatMap(([key, values]) =>
@@ -261,5 +263,5 @@ function bodyText(body: chrome.webRequest.OnBeforeRequestDetails['requestBody'])
     bytes.set(part, offset)
     offset += part.length
   }
-  return new TextDecoder().decode(bytes.subarray(0, MAX_RAW_BODY_BYTES))
+  return new TextDecoder().decode(bytes.subarray(0, REQUEST_BODY_LIMIT))
 }
