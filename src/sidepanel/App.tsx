@@ -1,18 +1,17 @@
 import { Filter, Moon, Sun } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
-import { type CapturedRequest, requestPayload } from '../domain/captured-request'
+import type { CapturedRequest } from '../domain/captured-request'
 import {
   type BackgroundMessage,
   monitorPortName,
   type PanelMessage,
   PING_INTERVAL_MS,
 } from '../domain/messages'
-import { detectVendor } from '../domain/vendors'
 import { getCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { MatchPatternsPage } from './MatchPatternsPage'
-import { RawPayloadView } from './RawPayloadView'
+import { RequestDetails } from './RequestDetails'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
@@ -23,7 +22,27 @@ export function App({ tabId }: { tabId: number }) {
   const [requests, setRequests] = useState<CapturedRequest[]>([])
   const [patterns, setPatterns] = useState<string[]>([])
   const [view, setView] = useState<View>('details')
+  // undefined follows the newest request; an id means the user stepped back from the end.
+  const [selectedId, setSelectedId] = useState<string>()
   const theme = useTheme()
+  const last = requests.length - 1
+  const selected = selectedId ? requests.findIndex((request) => request.id === selectedId) : last
+  const select = (index: number) => setSelectedId(index === last ? undefined : requests[index].id)
+  const onPrevious = selected > 0 ? () => select(selected - 1) : undefined
+  const onNext = selected < last ? () => select(selected + 1) : undefined
+
+  useEffect(() => {
+    if (view !== 'details') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as Element
+      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return
+      if (event.key === 'k') onPrevious?.()
+      if (event.key === 'j') onNext?.()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  })
 
   useEffect(() => {
     let port: chrome.runtime.Port
@@ -90,7 +109,9 @@ export function App({ tabId }: { tabId: number }) {
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : (
             <Details
-              requests={requests}
+              request={requests[selected]}
+              onPrevious={onPrevious}
+              onNext={onNext}
               capturing={patterns.length > 0}
               onOpenMatchPatterns={() => setView('match-patterns')}
             />
@@ -103,15 +124,19 @@ export function App({ tabId }: { tabId: number }) {
 }
 
 function Details({
-  requests,
+  request,
+  onPrevious,
+  onNext,
   capturing,
   onOpenMatchPatterns,
 }: {
-  requests: CapturedRequest[]
+  request: CapturedRequest | undefined
+  onPrevious?: () => void
+  onNext?: () => void
   capturing: boolean
   onOpenMatchPatterns: () => void
 }) {
-  if (requests.length === 0)
+  if (!request)
     return capturing ? (
       <EmptyState title="Waiting for a request">
         Requests that match your patterns on this tab show up here.
@@ -124,24 +149,7 @@ function Details({
         </Button>
       </EmptyState>
     )
-  // shortcut: raw list from the walking skeleton; the Request Details ticket replaces it.
-  return (
-    <ul>
-      {requests.map((request) => {
-        const payload = requestPayload(request)
-        return (
-          <li key={request.id} className="font-mono text-xs">
-            <span>{request.method}</span> <span>{request.url}</span>{' '}
-            {detectVendor(request.url, payload) ? (
-              <code>{payload}</code>
-            ) : (
-              <RawPayloadView payload={payload} />
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
+  return <RequestDetails request={request} onPrevious={onPrevious} onNext={onNext} />
 }
 
 function EmptyState({ title, children }: { title: string; children: ReactNode }) {
