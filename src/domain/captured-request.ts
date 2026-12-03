@@ -17,9 +17,15 @@ export interface CapturedRequest {
   requestBody?: string
   /** As Chrome reports them, including `Cookie`; best-effort, not wire-exact. */
   requestHeaders?: HttpHeader[]
+  /** Set when webRequest saw no headers, so these are only the ones the page could see. */
+  requestHeadersSource?: 'pageHook'
   statusCode?: number
   statusLine?: string
   responseHeaders?: HttpHeader[]
+  /** Set when webRequest saw no response, so status and headers are what the page could see. */
+  responseHeadersSource?: 'pageHook'
+  /** Text response body from the page-hook; absent for beacons, opaque or non-text responses. */
+  responseBody?: string
   /** Chrome's error string when the request failed, e.g. `net::ERR_BLOCKED_BY_CLIENT`. */
   error?: string
   recordingId?: string

@@ -1,11 +1,8 @@
 import type { CapturedRequest } from '../domain/captured-request'
+import { createCorrelator } from '../domain/correlator'
 import { firstMatch } from '../domain/match'
 import { type BackgroundMessage, tabIdFromPortName } from '../domain/messages'
-import {
-  isPageRequestObserved,
-  type PageRequestObserved,
-  type TabMonitoringMessage,
-} from '../domain/page-messages'
+import { isPageRequestObserved, type TabMonitoringMessage } from '../domain/page-messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
 import { putCapturedRequest } from '../storage/db'
@@ -18,13 +15,8 @@ const PAGE_SCRIPTS = [
   { id: 'tracer-bridge', js: [bridgePath], world: 'ISOLATED' },
 ] as const
 
-export interface BackgroundOptions {
-  /** Receives every checked page-hook observation from a monitored tab (the correlator's input). */
-  onPageRequest?: (tabId: number, observation: PageRequestObserved) => void
-}
-
 /** Registers every listener synchronously, so a restarted service worker still hears its wake-up event. */
-export function startBackground({ onPageRequest }: BackgroundOptions = {}): void {
+export function startBackground(): void {
   const monitored = new Map<number, Set<chrome.runtime.Port>>()
   let patterns: string[] = []
   let patternsChanged = false
@@ -56,44 +48,40 @@ export function startBackground({ onPageRequest }: BackgroundOptions = {}): void
       .catch((err) => console.error('sidePanel.open failed', err))
   })
 
-  // Requests seen by onBeforeRequest that have not completed or failed yet, by requestId.
-  const pending = new Map<string, CapturedRequest>()
+  // Timers are looked up per call so tests can swap in fake time after start.
+  const correlator = createCorrelator(save, {
+    setTimeout: (callback, ms) => setTimeout(callback, ms),
+    clearTimeout: (handle) => clearTimeout(handle),
+  })
 
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
-    // A redirect hop reuses the requestId; keep the original request.
-    if (!monitored.has(details.tabId) || pending.has(details.requestId)) return
+    if (!monitored.has(details.tabId)) return
     const matchedPattern = firstMatch(details.url, patterns)
     if (!matchedPattern) return
-    pending.set(details.requestId, {
-      id: crypto.randomUUID(),
+    correlator.webRequestStarted({
+      requestId: details.requestId,
       tabId: details.tabId,
       method: details.method,
       url: details.url,
-      query: new URL(details.url).search.slice(1),
       sentAt: details.timeStamp,
       matchedPattern,
       resourceType: details.type,
       requestBody: bodyText(details.requestBody),
     })
   }
-  const onSendHeaders = (details: chrome.webRequest.OnSendHeadersDetails) => {
-    const request = pending.get(details.requestId)
-    if (request) request.requestHeaders = details.requestHeaders
-  }
+  const onSendHeaders = (details: chrome.webRequest.OnSendHeadersDetails) =>
+    correlator.webRequestHeaders(details.requestId, details.requestHeaders ?? [])
   const onCompleted = (details: chrome.webRequest.OnCompletedDetails) =>
-    finish(details.requestId, {
+    correlator.webRequestSettled(details.requestId, {
       statusCode: details.statusCode,
       statusLine: details.statusLine,
       responseHeaders: details.responseHeaders,
     })
   const onErrorOccurred = (details: chrome.webRequest.OnErrorOccurredDetails) =>
-    finish(details.requestId, { error: details.error })
+    correlator.webRequestSettled(details.requestId, { error: details.error })
 
-  async function finish(requestId: string, outcome: Partial<CapturedRequest>) {
-    const request = pending.get(requestId)
-    if (!request) return
-    pending.delete(requestId)
-    await putCapturedRequest({ ...request, ...outcome })
+  async function save(request: CapturedRequest) {
+    await putCapturedRequest(request)
     const message: BackgroundMessage = { type: 'REQUEST_CAPTURED', id: request.id }
     for (const port of monitored.get(request.tabId) ?? []) port.postMessage(message)
   }
@@ -115,7 +103,7 @@ export function startBackground({ onPageRequest }: BackgroundOptions = {}): void
     chrome.webRequest.onCompleted.removeListener(onCompleted)
     chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred)
     // Their completion events will never arrive.
-    pending.clear()
+    correlator.clear()
   }
 
   // Serialised so an unregister never races a register of the same ids.
@@ -166,7 +154,11 @@ export function startBackground({ onPageRequest }: BackgroundOptions = {}): void
     const tabId = sender.tab?.id
     if (sender.id !== chrome.runtime.id || tabId === undefined) return
     if (message?.type === 'IS_TAB_MONITORED') sendResponse(monitored.has(tabId))
-    else if (monitored.has(tabId) && isPageRequestObserved(message)) onPageRequest?.(tabId, message)
+    else if (monitored.has(tabId) && isPageRequestObserved(message)) {
+      // The page-hook filters too, but it runs in the page and is not trusted.
+      const matchedPattern = firstMatch(message.url, patterns)
+      if (matchedPattern) correlator.pageObserved(tabId, message, matchedPattern)
+    }
   })
 }
 

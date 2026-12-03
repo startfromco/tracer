@@ -24,7 +24,8 @@ const request = (tabId: number, url: string, method = 'GET') =>
     tabId,
     url,
     method,
-    type: 'xmlhttprequest',
+    // Not a type the page-hook reports, so no test waits for a page observation.
+    type: 'other',
     timeStamp: 1000,
   }) as chrome.webRequest.OnBeforeRequestDetails
 
@@ -290,26 +291,73 @@ test('a bridge learns whether its tab is monitored', () => {
   expect(fromBridge(6, { type: 'IS_TAB_MONITORED' })).toHaveBeenCalledWith(false)
 })
 
-test('page observations from a monitored tab arrive checked; malformed or stray ones do not', () => {
-  const observed = vi.fn()
-  fake = installFakeChrome()
-  startBackground({ onPageRequest: observed })
-  fake.connect(monitorPortName(5))
-  const observation = {
-    type: 'PAGE_REQUEST_OBSERVED',
-    hookId: 'h1',
-    via: 'sendBeacon',
-    method: 'POST',
-    url: 'https://a.com/g/collect',
-    requestHeaders: {},
-    requestBody: 'en=page_view',
-    sentAt: 1000,
-    sourceUrl: 'https://a.com/',
+const pageObservation = {
+  type: 'PAGE_REQUEST_OBSERVED',
+  hookId: 'h1',
+  via: 'fetch',
+  method: 'POST',
+  url: 'https://a.com/g/collect',
+  requestHeaders: { 'content-type': 'text/plain' },
+  requestBody: 'en=page_view',
+  sentAt: 1000,
+  sourceUrl: 'https://a.com/',
+  response: {
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    body: '{"ok":true}',
+    bodyTruncated: false,
+  },
+}
+
+test('a fetch seen by both channels is saved once, with the real Cookie and the response body', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  const details = {
+    ...request(5, 'https://a.com/g/collect', 'POST'),
+    type: 'xmlhttprequest' as const,
   }
-  fromBridge(5, { ...observation, extra: true })
-  fromBridge(6, observation)
-  fromBridge(5, observation)
-  expect(observed.mock.calls).toEqual([[5, observation]])
+  const { webRequest } = fake.chrome
+  webRequest.onBeforeRequest.dispatch(details)
+  webRequest.onSendHeaders.dispatch({
+    ...details,
+    requestHeaders: [{ name: 'Cookie', value: 's=1' }],
+  })
+  webRequest.onCompleted.dispatch({
+    ...details,
+    statusCode: 200,
+    statusLine: 'HTTP/1.1 200 OK',
+    responseHeaders: [],
+  })
+  await settled()
+  expect(port.peer.sent).toEqual([])
+  fromBridge(5, pageObservation)
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    requestBody: 'en=page_view',
+    requestHeaders: [{ name: 'Cookie', value: 's=1' }],
+    statusCode: 200,
+    responseBody: '{"ok":true}',
+  })
+  await settled()
+  expect(port.peer.sent).toHaveLength(1)
+})
+
+test('malformed, stray or unmatched page observations are not captured', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  fromBridge(5, { ...pageObservation, extra: true })
+  fromBridge(6, pageObservation)
+  fromBridge(5, { ...pageObservation, url: 'https://a.com/other' })
+  fromBridge(5, { ...pageObservation, url: 'https://a.com/g/collect?kept' })
+  vi.advanceTimersByTime(10_000)
+  vi.useRealTimers()
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/g/collect?kept',
+    responseBody: '{"ok":true}',
+  })
 })
 
 test('a deleted pattern stops capture at once', async () => {
