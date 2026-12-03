@@ -60,17 +60,32 @@ test('the toolbar icon enables the panel for that tab, then opens it without awa
   )
 })
 
-test('webRequest is observed only while a panel is connected', () => {
-  const { onBeforeRequest } = fake.chrome.webRequest
-  expect(onBeforeRequest.hasListeners()).toBe(false)
-  const first = fake.connect(monitorPortName(1))
-  const second = fake.connect(monitorPortName(2))
-  expect(onBeforeRequest.hasListeners()).toBe(true)
-  first.disconnect()
-  expect(onBeforeRequest.hasListeners()).toBe(true)
-  second.disconnect()
-  expect(onBeforeRequest.hasListeners()).toBe(false)
-})
+const WEB_REQUEST_EVENTS = [
+  ['onBeforeRequest', ['requestBody']],
+  ['onSendHeaders', ['requestHeaders', 'extraHeaders']],
+  ['onCompleted', ['responseHeaders', 'extraHeaders']],
+  ['onErrorOccurred', undefined],
+] as const
+
+test.each(WEB_REQUEST_EVENTS)(
+  '%s is observed for every URL and type only while a panel is connected',
+  (event, extraInfo) => {
+    const target = fake.chrome.webRequest[event]
+    const addListener = vi.spyOn(target, 'addListener')
+    expect(target.hasListeners()).toBe(false)
+    const first = fake.connect(monitorPortName(1))
+    const second = fake.connect(monitorPortName(2))
+    expect(target.hasListeners()).toBe(true)
+    expect(addListener).toHaveBeenCalledTimes(1)
+    expect(addListener.mock.calls[0].slice(1)).toEqual(
+      extraInfo ? [{ urls: ['<all_urls>'] }, extraInfo] : [{ urls: ['<all_urls>'] }],
+    )
+    first.disconnect()
+    expect(target.hasListeners()).toBe(true)
+    second.disconnect()
+    expect(target.hasListeners()).toBe(false)
+  },
+)
 
 test('a port from a content script is refused', () => {
   const port = fake.connect(monitorPortName(1), {

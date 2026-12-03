@@ -59,20 +59,39 @@ export function startBackground(): void {
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
     void capture(details)
   }
+  const onSendHeaders = (_: chrome.webRequest.OnSendHeadersDetails) => {}
+  const onCompleted = (_: chrome.webRequest.OnCompletedDetails) => {}
+  const onErrorOccurred = (_: chrome.webRequest.OnErrorOccurredDetails) => {}
+
+  // No `types` in the filter: every resource type and method is observed.
+  const ALL = { urls: ['<all_urls>'] }
+  function observeWebRequests() {
+    chrome.webRequest.onBeforeRequest.addListener(onBeforeRequest, ALL, ['requestBody'])
+    chrome.webRequest.onSendHeaders.addListener(onSendHeaders, ALL, [
+      'requestHeaders',
+      'extraHeaders',
+    ])
+    chrome.webRequest.onCompleted.addListener(onCompleted, ALL, ['responseHeaders', 'extraHeaders'])
+    chrome.webRequest.onErrorOccurred.addListener(onErrorOccurred, ALL)
+  }
+  function stopObservingWebRequests() {
+    chrome.webRequest.onBeforeRequest.removeListener(onBeforeRequest)
+    chrome.webRequest.onSendHeaders.removeListener(onSendHeaders)
+    chrome.webRequest.onCompleted.removeListener(onCompleted)
+    chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred)
+  }
 
   chrome.runtime.onConnect.addListener((port) => {
     const tabId = tabIdFromPortName(port.name)
     if (tabId === undefined) return
     if (!isExtensionPage(port.sender)) return port.disconnect()
-    if (monitored.size === 0) {
-      chrome.webRequest.onBeforeRequest.addListener(onBeforeRequest, { urls: ['<all_urls>'] })
-    }
+    if (monitored.size === 0) observeWebRequests()
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)
       ports?.delete(port)
       if (ports?.size === 0) monitored.delete(tabId)
-      if (monitored.size === 0) chrome.webRequest.onBeforeRequest.removeListener(onBeforeRequest)
+      if (monitored.size === 0) stopObservingWebRequests()
     })
   })
 }

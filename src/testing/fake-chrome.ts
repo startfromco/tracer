@@ -84,7 +84,12 @@ export function installFakeChrome() {
         }),
       },
     },
-    webRequest: { onBeforeRequest: new FakeEvent() },
+    webRequest: {
+      onBeforeRequest: new FakeEvent(),
+      onSendHeaders: new FakeEvent(),
+      onCompleted: new FakeEvent(),
+      onErrorOccurred: new FakeEvent(),
+    },
   }
   vi.stubGlobal('chrome', fake)
   return { chrome: fake, connect }
