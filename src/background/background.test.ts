@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, expect, test, vi } from 'vitest'
+import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
@@ -42,12 +43,24 @@ function observe(details: chrome.webRequest.OnBeforeRequestDetails) {
   })
 }
 
-/** Waits until the panel end of `port` has received `count` messages in all. */
+/** The REQUEST_CAPTURED messages the panel end of `port` has received. */
+const captured = (panel: FakePort) =>
+  panel.peer.sent.filter((message) => (message as { type: string }).type === 'REQUEST_CAPTURED')
+
+/** Waits until the panel end of `port` has received `count` REQUEST_CAPTURED messages in all. */
 const announced = (panel: FakePort, count: number) =>
   vi.waitFor(() => {
-    expect(panel.peer.sent).toHaveLength(count)
-    return panel.peer.sent
+    expect(captured(panel)).toHaveLength(count)
+    return captured(panel)
   })
+
+/** The requests the latest IN_FLIGHT_CHANGED told the panel end of `port` about. */
+const inFlight = (panel: FakePort) =>
+  (
+    panel.peer.sent.findLast(
+      (message) => (message as { type: string }).type === 'IN_FLIGHT_CHANGED',
+    ) as { requests: CapturedRequest[] } | undefined
+  )?.requests
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -148,7 +161,7 @@ test('a completed request is saved with its type, headers and status', async () 
     ...details,
     requestHeaders: [{ name: 'Cookie', value: 's=1' }],
   })
-  expect(port.peer.sent).toEqual([])
+  expect(captured(port)).toEqual([])
   webRequest.onCompleted.dispatch({
     ...details,
     statusCode: 200,
@@ -330,7 +343,7 @@ test('a fetch seen by both channels is saved once, with the real Cookie and the 
     responseHeaders: [],
   })
   await settled()
-  expect(port.peer.sent).toEqual([])
+  expect(captured(port)).toEqual([])
   fromBridge(5, pageObservation)
   const [message] = await announced(port, 1)
   expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
@@ -340,7 +353,7 @@ test('a fetch seen by both channels is saved once, with the real Cookie and the 
     responseBody: '{"ok":true}',
   })
   await settled()
-  expect(port.peer.sent).toHaveLength(1)
+  expect(captured(port)).toHaveLength(1)
 })
 
 test('malformed, stray or unmatched page observations are not captured', async () => {
@@ -413,4 +426,33 @@ test('a matching request with no query and no body is still saved', async () => 
   const saved = await getCapturedRequest((message as { id: string }).id)
   expect(saved).toMatchObject({ query: '' })
   expect(saved?.requestBody).toBeUndefined()
+})
+
+const xhr = (tabId: number, url: string) => ({
+  ...request(tabId, url, 'POST'),
+  type: 'xmlhttprequest' as const,
+})
+
+test('a matching request is broadcast in flight to its tab, never saved, then completes under the same id', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  const other = fake.connect(monitorPortName(6))
+  const details = xhr(5, 'https://a.com/g/collect?v=2')
+  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  const [pending] = inFlight(port) ?? []
+  expect(pending).toMatchObject({ tabId: 5, url: 'https://a.com/g/collect?v=2' })
+  expect(inFlight(other)).toBeUndefined()
+  await settled()
+  expect(await getCapturedRequest(pending.id)).toBeUndefined()
+
+  const late = fake.connect(monitorPortName(5))
+  late.postMessage({ type: 'LIST_IN_FLIGHT' })
+  expect(late.peer.sent).toEqual([{ type: 'IN_FLIGHT_CHANGED', requests: [pending] }])
+
+  fake.chrome.webRequest.onCompleted.dispatch({ ...details, statusCode: 204, responseHeaders: [] })
+  fromBridge(5, { ...pageObservation, url: 'https://a.com/g/collect?v=2' })
+  const [message] = await announced(port, 1)
+  expect(message).toEqual({ type: 'REQUEST_CAPTURED', id: pending.id })
+  // The saved record is announced before the in-flight one goes, so the panel can swap it in place.
+  expect(port.peer.sent.slice(-2)).toEqual([message, { type: 'IN_FLIGHT_CHANGED', requests: [] }])
 })

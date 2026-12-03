@@ -1,7 +1,7 @@
 import type { CapturedRequest } from '../domain/captured-request'
 import { createCorrelator } from '../domain/correlator'
 import { firstMatch } from '../domain/match'
-import { type BackgroundMessage, tabIdFromPortName } from '../domain/messages'
+import { type BackgroundMessage, type PanelMessage, tabIdFromPortName } from '../domain/messages'
 import { isPageRequestObserved, type TabMonitoringMessage } from '../domain/page-messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
@@ -49,10 +49,31 @@ export function startBackground(): void {
   })
 
   // Timers are looked up per call so tests can swap in fake time after start.
-  const correlator = createCorrelator(save, {
-    setTimeout: (callback, ms) => setTimeout(callback, ms),
-    clearTimeout: (handle) => clearTimeout(handle),
+  const correlator = createCorrelator(
+    save,
+    {
+      setTimeout: (callback, ms) => setTimeout(callback, ms),
+      clearTimeout: (handle) => clearTimeout(handle),
+    },
+    track,
+  )
+
+  // In-flight Requests live only here, never in IndexedDB (SOURCE.md §5.4).
+  const inFlight = new Map<string, CapturedRequest>()
+  const tell = (tabId: number, message: BackgroundMessage) => {
+    for (const port of monitored.get(tabId) ?? []) port.postMessage(message)
+  }
+  const inFlightChanged = (tabId: number): BackgroundMessage => ({
+    type: 'IN_FLIGHT_CHANGED',
+    requests: [...inFlight.values()].filter((request) => request.tabId === tabId),
   })
+  function track(request: CapturedRequest) {
+    inFlight.set(request.id, request)
+    tell(request.tabId, inFlightChanged(request.tabId))
+  }
+  function untrack(request: CapturedRequest) {
+    if (inFlight.delete(request.id)) tell(request.tabId, inFlightChanged(request.tabId))
+  }
 
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
     if (!monitored.has(details.tabId)) return
@@ -82,8 +103,9 @@ export function startBackground(): void {
 
   async function save(request: CapturedRequest) {
     await putCapturedRequest(request)
-    const message: BackgroundMessage = { type: 'REQUEST_CAPTURED', id: request.id }
-    for (const port of monitored.get(request.tabId) ?? []) port.postMessage(message)
+    // Announced before the in-flight copy goes, so a panel swaps it in place.
+    tell(request.tabId, { type: 'REQUEST_CAPTURED', id: request.id })
+    untrack(request)
   }
 
   // No `types` in the filter: every resource type and method is observed.
@@ -104,6 +126,7 @@ export function startBackground(): void {
     chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred)
     // Their completion events will never arrive.
     correlator.clear()
+    inFlight.clear()
   }
 
   // Serialised so an unregister never races a register of the same ids.
@@ -134,6 +157,9 @@ export function startBackground(): void {
     }
     if (!monitored.has(tabId)) void startMonitoringTab(tabId)
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
+    port.onMessage.addListener((message: PanelMessage) => {
+      if (message.type === 'LIST_IN_FLIGHT') port.postMessage(inFlightChanged(tabId))
+    })
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)
       ports?.delete(port)
