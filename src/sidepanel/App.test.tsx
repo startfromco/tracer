@@ -191,7 +191,13 @@ test('an announced analytics Hit shows its method, URL and decoded parameters', 
 
 test('a Captured Request that is not a Hit shows its payload raw, even when empty', async () => {
   const api = { tabId: 3, sentAt: 1000, matchedPattern: 'api', resourceType: 'xmlhttprequest' }
-  await putCapturedRequest({ ...api, id: 'r1', method: 'GET', url: 'https://a.com/api', query: '' })
+  await putCapturedRequest({
+    ...api,
+    id: 'r1',
+    method: 'POST',
+    url: 'https://a.com/api',
+    query: '',
+  })
   await putCapturedRequest({
     ...api,
     id: 'r2',
@@ -228,7 +234,7 @@ test('an in-flight request shows a spinner and is swapped in place for its saved
   render(<App tabId={3} />)
   const port = panelPort().peer
   const heading = () => screen.getByRole('heading', { level: 1 }).textContent
-  const spinner = () => screen.queryByRole('status', { name: 'In flight' })
+  const spinner = () => screen.queryByRole('img', { name: 'In flight' })
   act(() => port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r0' }))
   act(() =>
     port.postMessage({

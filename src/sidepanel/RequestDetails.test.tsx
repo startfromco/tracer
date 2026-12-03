@@ -120,3 +120,156 @@ test('the resource type and matched pattern show from 35rem; narrower they fold 
   expect(fullUrl.classList).toContain('overflow-x-auto')
   expect(fullUrl.classList).toContain('min-[35rem]:hidden')
 })
+
+const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent
+
+test('every captured request shows the Payload, Headers and Response tabs', () => {
+  show(captured({}))
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Payload',
+    'Headers',
+    'Response',
+  ])
+})
+
+test('an API call GET opens on Response, everything else on Payload, and a new selection resets the tab', () => {
+  const apiGet = captured({ id: 'r2', url: 'https://api.example.com/v1/cart?id=7', query: 'id=7' })
+  const { rerender } = show(apiGet)
+  expect(selectedTab()).toBe('Response')
+  const rerenderWith = (request: CapturedRequest) =>
+    rerender(
+      <TooltipProvider>
+        <RequestDetails request={request} />
+      </TooltipProvider>,
+    )
+  rerenderWith(captured({}))
+  expect(selectedTab()).toBe('Payload')
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Headers' }))
+  expect(selectedTab()).toBe('Headers')
+  rerenderWith(captured({ ...apiGet, id: 'r3', method: 'POST' }))
+  expect(selectedTab()).toBe('Payload')
+  rerenderWith(apiGet)
+  expect(selectedTab()).toBe('Response')
+})
+
+const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { name }))
+
+test('Headers lists request and response headers with counts, including Cookie and Set-Cookie', () => {
+  show(
+    captured({
+      requestHeaders: [
+        { name: 'Cookie', value: 's=1' },
+        { name: 'User-Agent', value: 'Chrome' },
+      ],
+      statusCode: 204,
+      responseHeaders: [{ name: 'Set-Cookie', value: 's=2' }],
+    }),
+  )
+  openTab('Headers')
+  const requestSection = screen.getByRole('region', { name: 'Request headers' })
+  expect(within(requestSection).getByText('2')).toBeDefined()
+  expect(within(requestSection).getByText('Cookie').classList).toContain('font-mono')
+  expect(within(requestSection).getByText('s=1')).toBeDefined()
+  expect(within(requestSection).getByText('Chrome')).toBeDefined()
+  const responseSection = screen.getByRole('region', { name: 'Response headers' })
+  expect(within(responseSection).getByText('1')).toBeDefined()
+  expect(within(responseSection).getByText('Set-Cookie')).toBeDefined()
+  fireEvent.click(within(responseSection).getByRole('button', { name: 'Copy Set-Cookie' }))
+  expect(writeText).toHaveBeenCalledWith('s=2')
+  expect(screen.queryByText(/Page-visible headers only/)).toBeNull()
+})
+
+test('headers seen only by the page-hook carry the page-visible notice', () => {
+  show(captured({ requestHeaders: [], requestHeadersSource: 'pageHook', statusCode: 200 }))
+  openTab('Headers')
+  const requestSection = screen.getByRole('region', { name: 'Request headers' })
+  expect(
+    within(requestSection).getByText(
+      'Page-visible headers only; browser-managed and CORS-hidden headers are unavailable.',
+    ),
+  ).toBeDefined()
+  const responseSection = screen.getByRole('region', { name: 'Response headers' })
+  expect(within(responseSection).queryByText(/Page-visible/)).toBeNull()
+})
+
+test('an In-flight Request shows a spinner and "Waiting for response…" in Response headers and the Response tab', () => {
+  render(
+    <TooltipProvider>
+      <RequestDetails request={captured({})} inFlight />
+    </TooltipProvider>,
+  )
+  openTab('Headers')
+  const responseSection = screen.getByRole('region', { name: 'Response headers' })
+  expect(within(responseSection).getByRole('status').textContent).toBe('Waiting for response…')
+  openTab('Response')
+  expect(screen.getByRole('status').textContent).toBe('Waiting for response…')
+})
+
+test.each([
+  [204, 'HTTP/1.1 204 No Content', 'No Content', 'bg-accent'],
+  [302, 'HTTP/1.1 302 Found', 'Found', 'bg-muted'],
+  [404, 'HTTP/1.1 404 Not Found', 'Not Found', 'bg-destructive'],
+  [503, 'HTTP/1.1 503 Service Unavailable', 'Service Unavailable', 'bg-destructive'],
+])(
+  'a %i response shows a status badge and the reason phrase from its status line',
+  (statusCode, statusLine, reason, style) => {
+    show(captured({ statusCode, statusLine }))
+    openTab('Response')
+    const badge = screen.getByText(String(statusCode))
+    expect(badge.classList).toContain(style)
+    expect(badge.nextSibling?.textContent).toBe(reason)
+  },
+)
+
+test('a failed request shows a destructive Failed badge and the error in mono', () => {
+  show(captured({ error: 'net::ERR_BLOCKED_BY_CLIENT' }))
+  openTab('Response')
+  expect(screen.getByText('Failed').classList).toContain('bg-destructive')
+  expect(screen.getByText('net::ERR_BLOCKED_BY_CLIENT').classList).toContain('font-mono')
+})
+
+test('a response body shows in a code block that fills the tab, with Copy', () => {
+  show(captured({ statusCode: 200, responseBody: '{"ok":true}' }))
+  openTab('Response')
+  const code = screen.getByText('"ok"').closest('pre') as HTMLElement
+  expect(code.textContent).toBe('{\n  "ok": true\n}')
+  expect(code.parentElement?.classList).toContain('flex-1')
+  fireEvent.click(screen.getByRole('button', { name: 'Copy response body' }))
+  expect(writeText).toHaveBeenCalledWith('{\n  "ok": true\n}')
+  expect(screen.queryByText('Truncated to the first 100 KB.')).toBeNull()
+})
+
+test('a truncated body says so, and an empty body says "Empty body."', () => {
+  const { unmount } = show(
+    captured({ statusCode: 200, responseBody: 'abc', responseBodyTruncated: true }),
+  )
+  openTab('Response')
+  expect(screen.getByText('abc')).toBeDefined()
+  expect(screen.getByText('Truncated to the first 100 KB.')).toBeDefined()
+  unmount()
+  show(captured({ statusCode: 200, responseBody: '' }))
+  openTab('Response')
+  expect(screen.getByText('Empty body.')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Copy response body' })).toBeNull()
+})
+
+test.each([
+  ['ping', /beacon/i],
+  ['image', /image pixel/i],
+  ['xmlhttprequest', /not text, or the request was no-cors/],
+  ['script', /only for fetch and XHR/],
+])('a %s response without a body explains why', (resourceType, why) => {
+  show(captured({ resourceType, statusCode: 200 }))
+  openTab('Response')
+  expect(screen.getByText(why)).toBeDefined()
+})
+
+test('with no response at all, a beacon is told apart from a request cut off by navigation', () => {
+  const { unmount } = show(captured({ resourceType: 'ping' }))
+  openTab('Response')
+  expect(screen.getByText(/No response was recorded\. Beacons/)).toBeDefined()
+  unmount()
+  show(captured({ resourceType: 'xmlhttprequest' }))
+  openTab('Response')
+  expect(screen.getByText(/No response was recorded\. The page navigated away/)).toBeDefined()
+})

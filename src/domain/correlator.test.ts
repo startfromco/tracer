@@ -235,3 +235,10 @@ test('an exchange is announced in flight under its saved id as each channel sees
   expect(inFlight).toHaveLength(2)
   expect(saved).toEqual([expect.objectContaining({ id: inFlight[0].id })])
 })
+
+test('a response body the page-hook cut to 100 KB is flagged as truncated', () => {
+  webRequest(started())
+  const response = { status: 200, statusText: 'OK', headers: {}, body: 'x', bodyTruncated: true }
+  correlator.pageObserved(5, page({ response }), 'g/collect')
+  expect(saved[0]).toMatchObject({ responseBody: 'x', responseBodyTruncated: true })
+})

@@ -1,6 +1,16 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronRight,
+  List,
+  Pin,
+  Search,
+  Table2,
+} from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
+import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
@@ -12,6 +22,15 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
   const [selected, setSelected] = useState({ payload, index: 0 })
   const index = selected.payload === payload ? selected.index : 0
   const [filter, setFilter] = useState('')
+  const [mode, setMode] = useState(() =>
+    localStorage.getItem(VIEW_MODE_KEY) === 'card' ? 'card' : 'table',
+  )
+  const chooseMode = (next: 'table' | 'card') => {
+    localStorage.setItem(VIEW_MODE_KEY, next)
+    setMode(next)
+  }
+  const [pinnedKeys, togglePin] = useStoredList(PINNED_KEYS_KEY)
+  const pins = { keys: pinnedKeys, toggle: togglePin }
   const hitParams = events[index]?.params ?? []
   const params = hitParams.filter((param) => matches(param, filter))
   return (
@@ -47,11 +66,62 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
             className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
           />
         </label>
+        {(['table', 'card'] as const).map((option) => {
+          const [label, Icon] = option === 'table' ? ['Table view', Table2] : ['List view', List]
+          return (
+            <Tooltip key={option} label={label}>
+              <Button
+                variant="icon"
+                aria-label={label}
+                aria-pressed={mode === option}
+                onClick={() => chooseMode(option)}
+                className="aria-pressed:bg-accent"
+              >
+                <Icon />
+              </Button>
+            </Tooltip>
+          )
+        })}
         <CopyButton text={paramsToJson(hitParams)} label="Copy all as JSON" />
       </div>
-      <ParamsTable params={params} sections={vendor.paramSections} />
+      {mode === 'table' ? (
+        <ParamsTable params={params} sections={vendor.paramSections} pins={pins} />
+      ) : (
+        <ParamsList params={params} vendor={vendor} filtering={filter !== ''} pins={pins} />
+      )}
     </section>
   )
+}
+
+const VIEW_MODE_KEY = 'tracer:view-mode'
+const EXPANDED_SECTIONS_KEY = 'tracer:expanded-sections'
+const PINNED_KEYS_KEY = 'tracer:pinned-keys'
+
+/** Pinned Keys are lower-cased display keys, shared by every later Payload. */
+interface Pins {
+  keys: readonly string[]
+  toggle: (key: string) => void
+}
+const pinKey = (param: DecodedParam) => param.displayKey.toLowerCase()
+
+/** A set of strings kept in `localStorage` as a JSON array; `toggle` adds or removes one. */
+function useStoredList(key: string) {
+  const [list, setList] = useState(() => readList(key))
+  const toggle = (item: string) => {
+    const next = list.includes(item) ? list.filter((i) => i !== item) : [...list, item]
+    localStorage.setItem(key, JSON.stringify(next))
+    setList(next)
+  }
+  return [list, toggle] as const
+}
+
+function readList(key: string): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return Array.isArray(value) ? value.filter((i) => typeof i === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 function paramsToJson(params: DecodedParam[]) {
@@ -81,14 +151,24 @@ const WIDE = {
   cell: '@[35rem]/params:table-cell',
 }
 
-function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: ParamSection[] }) {
+function ParamsTable({
+  params,
+  sections,
+  pins,
+}: {
+  params: DecodedParam[]
+  sections: ParamSection[]
+  pins: Pins
+}) {
   const plumbing = new Set(sections.filter((s) => s.plumbing).map((s) => s.id))
   const [sort, setSort] = useState<keyof typeof NEXT_SORT>('none')
   const direction = sort === 'descending' ? -1 : 1
-  const rows =
+  const sorted =
     sort === 'none'
       ? params
       : [...params].sort((a, b) => direction * a.displayKey.localeCompare(b.displayKey))
+  const pinned = (param: DecodedParam) => pins.keys.includes(pinKey(param))
+  const rows = [...sorted.filter(pinned), ...sorted.filter((p) => !pinned(p))]
   const SortIcon = SORT_ICON[sort]
   return (
     <div className="@container/params">
@@ -113,14 +193,15 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
           </tr>
         </thead>
         <tbody className={cn('block', WIDE.body)}>
-          {rows.map((param, i) => (
+          {rows.map((param) => (
             <tr
-              // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-              key={i}
+              // Keys may repeat within a Hit; the reading-order index keeps focus through re-sorts.
+              key={params.indexOf(param)}
               className={cn(
                 'group block border-t',
                 WIDE.row,
                 plumbing.has(param.section) && 'text-muted-foreground',
+                pinned(param) && 'bg-accent',
               )}
             >
               <td className={cn('block px-2 pt-1 align-top @[35rem]/params:pb-1', WIDE.cell)}>
@@ -147,14 +228,130 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
                     {param.decodedValue}
                   </span>
                 </Tooltip>
-                <div className="absolute top-0.5 right-0.5 bg-background opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                  <CopyButton text={param.decodedValue} label="Copy value" />
-                </div>
+                <RowActions param={param} pins={pins} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** Grouped by the Vendor's reading-order sections, Pinned first; JSON values sit in a scrollable block. */
+function ParamsList({
+  params,
+  vendor,
+  filtering,
+  pins,
+}: {
+  params: DecodedParam[]
+  vendor: Vendor
+  filtering: boolean
+  pins: Pins
+}) {
+  const [expanded, toggleExpanded] = useStoredList(EXPANDED_SECTIONS_KEY)
+  const pinned = params.filter((p) => pins.keys.includes(pinKey(p)))
+  const unpinned = params.filter((p) => !pinned.includes(p))
+  const sections = [
+    { id: 'pinned', title: 'Pinned', plumbing: false, rows: pinned },
+    ...vendor.paramSections.map((s) => ({
+      ...s,
+      rows: unpinned.filter((p) => p.section === s.id),
+    })),
+  ]
+  return (
+    <div className="flex flex-col gap-2">
+      {sections.map((section) => {
+        const { rows } = section
+        if (rows.length === 0) return null
+        const id = `${vendor.id}:${section.id}`
+        const open = !section.plumbing || filtering || expanded.includes(id)
+        const tinted = section === sections[0]
+        const heading = (
+          <>
+            {section.title} <span className="font-normal text-muted-foreground">{rows.length}</span>
+          </>
+        )
+        return (
+          <section
+            key={section.id}
+            aria-label={section.title}
+            className={cn('border', tinted && 'bg-accent')}
+          >
+            <h3 className={cn('px-2 py-1 text-xs font-semibold', !tinted && 'bg-muted')}>
+              {section.plumbing ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  disabled={filtering}
+                  onClick={() => toggleExpanded(id)}
+                  className="inline-flex items-center gap-1 [&_svg]:size-3"
+                >
+                  <ChevronRight aria-hidden className={cn(open && 'rotate-90')} />
+                  {heading}
+                </button>
+              ) : (
+                heading
+              )}
+            </h3>
+            {open && (
+              <dl className={cn(section.plumbing && 'text-muted-foreground')}>
+                {rows.map((param, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
+                  <div key={i} className="group relative border-t px-2 py-1">
+                    <dt>
+                      <code className="font-mono text-xs break-all">{param.displayKey}</code>
+                      {param.label && (
+                        <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
+                      )}
+                    </dt>
+                    <dd className="font-mono text-xs break-all">
+                      {param.prettyValue === undefined ? (
+                        param.decodedValue
+                      ) : (
+                        <pre className="mt-0.5 max-h-40 overflow-auto bg-muted p-1.5">
+                          {param.prettyValue}
+                        </pre>
+                      )}
+                    </dd>
+                    <RowActions param={param} pins={pins} />
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+// Hover or focus reveals a row action; touch devices have no hover, so it always shows there.
+const REVEAL =
+  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'
+
+/** Pin and Copy value float over the row's top-right corner; Pin stays visible while pinned. */
+function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
+  const pinned = pins.keys.includes(pinKey(param))
+  const surface = pinned ? 'bg-accent' : 'bg-background'
+  return (
+    <div className="absolute top-0.5 right-0.5 flex">
+      <span className={cn(surface, !pinned && REVEAL)}>
+        <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
+          <Button
+            variant="icon"
+            aria-label="Pin parameter"
+            aria-pressed={pinned}
+            onClick={() => pins.toggle(pinKey(param))}
+          >
+            <Pin />
+          </Button>
+        </Tooltip>
+      </span>
+      <span className={cn(surface, REVEAL)}>
+        <CopyButton text={param.decodedValue} label="Copy value" />
+      </span>
     </div>
   )
 }

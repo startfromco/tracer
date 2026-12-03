@@ -163,6 +163,7 @@ function toCapturedRequest(
   if (outcome?.error !== undefined) request.error = outcome.error
   else if (timedOut && request.statusCode === undefined) request.error = CAPTURE_TIMEOUT_ERROR
   if (page?.response?.body !== undefined) request.responseBody = page.response.body
+  if (page?.response?.bodyTruncated) request.responseBodyTruncated = true
   return request
 }
 

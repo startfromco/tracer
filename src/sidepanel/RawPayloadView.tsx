@@ -1,20 +1,15 @@
 import type { ReactNode } from 'react'
 import { hitPairs, safeDecode, splitHits } from '../domain/hit'
+import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
 /** A Payload that is not a recognised analytics Hit, shown raw (SOURCE.md §8.6). */
 export function RawPayloadView({ payload }: { payload: string }) {
   if (payload === '')
     return <p className="text-muted-foreground">No payload was sent with this request.</p>
-  const pretty = prettyJson(payload)
-  if (pretty !== undefined)
-    return (
-      <CodeBlock text={pretty}>
-        <JsonTokens json={pretty} />
-      </CodeBlock>
-    )
-  if (payload.includes('=')) return <Parameters payload={payload} />
-  return <CodeBlock text={payload}>{payload}</CodeBlock>
+  if (prettyJson(payload) === undefined && payload.includes('='))
+    return <Parameters payload={payload} />
+  return <CodeBlock text={payload} label="Copy payload" />
 }
 
 function prettyJson(text: string): string | undefined {
@@ -25,14 +20,24 @@ function prettyJson(text: string): string | undefined {
   }
 }
 
-function CodeBlock({ text, children }: { text: string; children: ReactNode }) {
+/** `text` in mono, pretty-printed and highlighted when it is JSON, with a Copy button. */
+export function CodeBlock({
+  text,
+  label,
+  className,
+}: {
+  text: string
+  label: string
+  className?: string
+}) {
+  const pretty = prettyJson(text)
   return (
-    <div className="relative border">
-      <pre className="overflow-auto bg-muted p-2 pr-8 font-mono text-xs whitespace-pre-wrap break-all">
-        {children}
+    <div className={cn('relative border', className)}>
+      <pre className="h-full overflow-auto bg-muted p-2 pr-8 font-mono text-xs whitespace-pre-wrap break-all">
+        {pretty === undefined ? text : <JsonTokens json={pretty} />}
       </pre>
       <div className="absolute top-1 right-1">
-        <CopyButton text={text} label="Copy payload" />
+        <CopyButton text={pretty ?? text} label={label} />
       </div>
     </div>
   )

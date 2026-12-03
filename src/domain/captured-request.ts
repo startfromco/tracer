@@ -28,6 +28,8 @@ export interface CapturedRequest {
   responseHeadersSource?: 'pageHook'
   /** Text response body from the page-hook; absent for beacons, opaque or non-text responses. */
   responseBody?: string
+  /** Set when the page-hook cut `responseBody` to its first 100 KB. */
+  responseBodyTruncated?: true
   /** Chrome's error string when the request failed, e.g. `net::ERR_BLOCKED_BY_CLIENT`. */
   error?: string
   recordingId?: string
