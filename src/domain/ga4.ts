@@ -79,6 +79,16 @@ function decodeParam([rawKey, rawValue]: [string, string]): DecodedParam {
   }
 }
 
+const GA4_PATHS = ['/g/collect', '/mp/collect', '/collect', '/r/collect', '/j/collect']
+
+function pathname(url: string): string {
+  try {
+    return new URL(url).pathname
+  } catch {
+    return ''
+  }
+}
+
 export const ga4Vendor: Vendor = {
   id: 'ga',
   displayName: 'GA4',
@@ -89,7 +99,12 @@ export const ga4Vendor: Vendor = {
     { id: 'unrecognized', title: 'Unrecognized', plumbing: false },
     { id: 'common', title: 'Common', plumbing: true },
   ],
-  detect: () => false,
+  detect(url, payload) {
+    const path = url === undefined ? '' : pathname(url)
+    if (GA4_PATHS.some((p) => path.includes(p))) return true
+    const first = new Map(hitPairs(splitHits(payload)[0] ?? '').map(([k, v]) => [k, safeDecode(v)]))
+    return /^[12]$/.test(first.get('v') ?? '') && /^(G|UA|GT)-/i.test(first.get('tid') ?? '')
+  },
   decode(payload) {
     return splitHits(payload).map((hit) => {
       const params = hitPairs(hit)
