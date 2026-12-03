@@ -92,6 +92,9 @@ _Avoid_: Screenshot
 **Focus Mode**:
 An optional Recording setting that turns off the user's other extensions and blocks site notifications while any Recording runs.
 
+**Pending Restore**:
+The extensions Focus Mode turned off that are still off after the last Recording ended, waiting for the user to turn them back on or leave them off.
+
 **Export**:
 An offline file produced from a Recording: Timeline, Analytics Comparison, or Analytics Data.
 
