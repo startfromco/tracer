@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import { useState } from 'react'
-import type { DecodedParam, Vendor } from '../domain/vendor'
+import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
@@ -48,7 +48,7 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
         </label>
         <CopyButton text={paramsToJson(hitParams)} label="Copy all as JSON" />
       </div>
-      <ParamsTable params={params} />
+      <ParamsTable params={params} sections={vendor.paramSections} />
     </section>
   )
 }
@@ -71,7 +71,17 @@ function matches(param: DecodedParam, filter: string) {
 const NEXT_SORT = { none: 'ascending', ascending: 'descending', descending: 'none' } as const
 const SORT_ICON = { none: ArrowUpDown, ascending: ArrowUp, descending: ArrowDown }
 
-function ParamsTable({ params }: { params: DecodedParam[] }) {
+// Below 35rem of container width every part is a block, so the Value stacks under the Key.
+const WIDE = {
+  table: '@[35rem]/params:table',
+  head: '@[35rem]/params:table-header-group',
+  body: '@[35rem]/params:table-row-group',
+  row: '@[35rem]/params:table-row',
+  cell: '@[35rem]/params:table-cell',
+}
+
+function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: ParamSection[] }) {
+  const plumbing = new Set(sections.filter((s) => s.plumbing).map((s) => s.id))
   const [sort, setSort] = useState<keyof typeof NEXT_SORT>('none')
   const direction = sort === 'descending' ? -1 : 1
   const rows =
@@ -80,37 +90,56 @@ function ParamsTable({ params }: { params: DecodedParam[] }) {
       : [...params].sort((a, b) => direction * a.displayKey.localeCompare(b.displayKey))
   const SortIcon = SORT_ICON[sort]
   return (
-    <table className="w-full table-fixed border">
-      <thead>
-        <tr className="bg-muted text-left text-xs">
-          <th aria-sort={sort} className="w-2/5 px-2 py-1 font-semibold">
-            <button
-              type="button"
-              onClick={() => setSort(NEXT_SORT[sort])}
-              className="inline-flex items-center gap-1 [&_svg]:size-3"
+    <div className="@container/params">
+      <table className={cn('block w-full table-fixed border', WIDE.table)}>
+        <thead className={cn('block', WIDE.head)}>
+          <tr className={cn('block bg-muted text-left text-xs', WIDE.row)}>
+            <th
+              aria-sort={sort}
+              className={cn('block px-2 py-1 font-semibold @[35rem]/params:w-2/5', WIDE.cell)}
             >
-              Key <SortIcon aria-hidden />
-            </button>
-          </th>
-          <th className="w-3/5 px-2 py-1 font-semibold">Value</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((param, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-          <tr key={i} className="border-t">
-            <td className="px-2 py-1 align-top">
-              <code className="block font-mono text-xs break-all">{param.displayKey}</code>
-              {param.label && (
-                <span className="block text-xs text-muted-foreground">{param.label}</span>
-              )}
-            </td>
-            <td className="px-2 py-1 align-top font-mono text-xs break-all">
-              {param.decodedValue}
-            </td>
+              <button
+                type="button"
+                onClick={() => setSort(NEXT_SORT[sort])}
+                className="inline-flex items-center gap-1 [&_svg]:size-3"
+              >
+                Key <SortIcon aria-hidden />
+              </button>
+            </th>
+            <th className={cn('hidden px-2 py-1 font-semibold @[35rem]/params:w-3/5', WIDE.cell)}>
+              Value
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody className={cn('block', WIDE.body)}>
+          {rows.map((param, i) => (
+            <tr
+              // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
+              key={i}
+              className={cn(
+                'block border-t',
+                WIDE.row,
+                plumbing.has(param.section) && 'text-muted-foreground',
+              )}
+            >
+              <td className={cn('block px-2 pt-1 align-top @[35rem]/params:pb-1', WIDE.cell)}>
+                <code className="block font-mono text-xs break-all">{param.displayKey}</code>
+                {param.label && (
+                  <span className="block text-xs text-muted-foreground">{param.label}</span>
+                )}
+              </td>
+              <td
+                className={cn(
+                  'block px-2 pb-1 align-top font-mono text-xs break-all @[35rem]/params:pt-1',
+                  WIDE.cell,
+                )}
+              >
+                {param.decodedValue}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

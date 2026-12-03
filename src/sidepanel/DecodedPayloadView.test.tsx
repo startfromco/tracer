@@ -96,3 +96,26 @@ test('clicking the Key header cycles reading order, ascending, descending and ba
   expect(header.getAttribute('aria-sort')).toBe('none')
   expect(keys()).toEqual(['en', 'b', 'c', 'dl'])
 })
+
+test('plumbing (Common) rows are muted', () => {
+  show('en=page_view&ep.a=1&dl=x')
+  expect(screen.getByRole('row', { name: /dl/ }).className).toContain('text-muted-foreground')
+  expect(screen.getByRole('row', { name: /^a/ }).className).not.toContain('text-muted-foreground')
+})
+
+test('the table is two fixed 40/60 columns at 35rem of container width and stacks below that', () => {
+  const { container } = show('en=page_view')
+  expect(
+    container.querySelector('.\\@container\\/params')?.contains(screen.getByRole('table')),
+  ).toBe(true)
+  const [key, value] = within(screen.getByRole('row', { name: /^en/ })).getAllByRole('cell')
+  for (const cell of [key, value]) expect(cell.className).toMatch(/(^| )block( |$)/)
+  for (const cell of [key, value]) expect(cell.className).toContain('@[35rem]/params:table-cell')
+  expect(screen.getByRole('columnheader', { name: /Key/ }).className).toContain(
+    '@[35rem]/params:w-2/5',
+  )
+  expect(screen.getByRole('columnheader', { name: 'Value' }).className).toContain(
+    '@[35rem]/params:w-3/5',
+  )
+  expect(screen.getByRole('table').className).toContain('table-fixed')
+})
