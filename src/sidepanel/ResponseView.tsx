@@ -1,7 +1,7 @@
-import { LoaderCircle } from 'lucide-react'
 import type { CapturedRequest } from '../domain/captured-request'
 import { CodeBlock } from './RawPayloadView'
 import { Badge } from './ui/badge'
+import { Spinner } from './ui/spinner'
 
 /** The Response tab (SOURCE.md §8.8). */
 export function ResponseView({
@@ -73,7 +73,7 @@ const NO_BODY_OTHER = 'Response bodies are recorded only for fetch and XHR reque
 export function WaitingForResponse() {
   return (
     <p role="status" className="flex items-center gap-2 text-muted-foreground">
-      <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+      <Spinner />
       Waiting for response…
     </p>
   )

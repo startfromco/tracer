@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, LoaderCircle } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { type CapturedRequest, isJsonDocument, requestPayload } from '../domain/captured-request'
@@ -11,6 +11,7 @@ import { ResponseView } from './ResponseView'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
+import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
 
 /** The Request Details card for one Captured Request (SOURCE.md §8.2–§8.3). A missing step handler disables its button. */
@@ -176,7 +177,7 @@ function apiCallParameterCount(payload: string): number {
 function InFlightIndicator() {
   return (
     <span role="img" aria-label="In flight" className="mt-1.5 inline-flex">
-      <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+      <Spinner />
     </span>
   )
 }
