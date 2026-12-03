@@ -15,3 +15,8 @@ post-commit:
   commands:
     bump-version:
       run: node scripts/version.mjs bump
+
+pre-push:
+  commands:
+    verify:
+      run: pnpm verify
