@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
+import { Tooltip } from './ui/tooltip'
 
 /** A recognised analytics Hit, decoded into labelled parameters (SOURCE.md §8.5). */
 export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payload: string }) {
@@ -134,7 +135,18 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
                   WIDE.cell,
                 )}
               >
-                {param.decodedValue}
+                <Tooltip
+                  label={
+                    <span className="block max-h-80 max-w-80 overflow-auto font-mono whitespace-pre-wrap break-all">
+                      {param.prettyValue ?? param.decodedValue}
+                    </span>
+                  }
+                >
+                  {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focus opens the full-value tooltip */}
+                  <span tabIndex={0} className="line-clamp-3">
+                    {param.decodedValue}
+                  </span>
+                </Tooltip>
               </td>
             </tr>
           ))}

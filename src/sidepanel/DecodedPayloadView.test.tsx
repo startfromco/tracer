@@ -119,3 +119,13 @@ test('the table is two fixed 40/60 columns at 35rem of container width and stack
   )
   expect(screen.getByRole('table').className).toContain('table-fixed')
 })
+
+test('values clamp to 3 lines; focus shows the full value in a tooltip that Escape dismisses', async () => {
+  show('en=page_view&ep.items=%7B%22a%22%3A1%7D')
+  const value = within(screen.getByRole('row', { name: /items/ })).getByText('{"a":1}')
+  expect(value.className).toContain('line-clamp-3')
+  fireEvent.focus(value)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('{\n  "a": 1\n}')
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  await vi.waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+})
