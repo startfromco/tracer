@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Radio } from 'lucide-react'
+import { ChevronDown, ChevronRight, Radio, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import { type HistoryDay, type HistorySection, visibleRows } from '../domain/history'
@@ -173,5 +173,71 @@ function HistoryRow({
         <Badge>{vendor?.shortName ?? 'API'}</Badge>
       </div>
     </Tooltip>
+  )
+}
+
+/** The history search field and kind chips (SOURCE.md §10.3); chips show only with more than one kind. */
+export function HistoryFilters({
+  search,
+  onSearch,
+  visible,
+  total,
+  kinds,
+  kind,
+  onKind,
+}: {
+  search: string
+  onSearch: (search: string) => void
+  visible: number
+  total: number
+  kinds: string[]
+  kind?: string
+  onKind: (kind?: string) => void
+}) {
+  return (
+    <div className="space-y-1 border-b p-2">
+      <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <Search className="size-4 shrink-0" aria-hidden />
+        <input
+          type="search"
+          aria-label="Search requests"
+          placeholder={`Search ${total} requests…`}
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowDown') return
+            event.preventDefault()
+            const list = event.currentTarget.closest('aside')?.querySelector('[role="listbox"]')
+            const row =
+              list?.querySelector<HTMLElement>('[aria-selected="true"]') ??
+              list?.querySelector<HTMLElement>('[role="option"]')
+            row?.focus()
+          }}
+          className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
+        />
+        {search.trim() && (
+          <span className="text-xs tabular-nums">
+            {visible} of {total}
+          </span>
+        )}
+      </label>
+      {kinds.length > 1 && (
+        <div role="radiogroup" aria-label="Kind" className="flex text-xs">
+          {[undefined, ...kinds].map((option) => (
+            // biome-ignore lint/a11y/useSemanticElements: a chip, not a native radio input.
+            <button
+              key={option ?? 'All'}
+              type="button"
+              role="radio"
+              aria-checked={kind === option}
+              onClick={() => onKind(option)}
+              className="px-2 py-0.5 aria-checked:bg-accent aria-checked:text-accent-foreground"
+            >
+              {option ?? 'All'}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

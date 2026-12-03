@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import { groupHistory, visibleRows } from '../domain/history'
+import { filterHistory, historyKinds } from '../domain/history-search'
 import {
   type BackgroundMessage,
   monitorPortName,
@@ -19,7 +20,7 @@ import {
 } from '../domain/messages'
 import { getCapturedRequest, listCapturedRequests } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
-import { HistorySidebar, type Row } from './HistorySidebar'
+import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RequestDetails } from './RequestDetails'
 import { SidebarHeader } from './SidebarHeader'
@@ -63,8 +64,14 @@ export function App({ tabId }: { tabId: number }) {
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  const days = groupHistory(all, Date.now())
-  // Stepping walks the grouped order and skips collapsed sections.
+  const [search, setSearch] = useState('')
+  const [chosenKind, setKind] = useState<string>()
+  const kinds = historyKinds(all)
+  // A kind whose chips are gone no longer filters.
+  const kind = kinds.length > 1 ? chosenKind : undefined
+  const filtered = filterHistory(all, search, kind)
+  const days = groupHistory(filtered, Date.now())
+  // Stepping walks the grouped, filtered order and skips collapsed sections.
   const requests = visibleRows(days, collapsed)
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
@@ -201,6 +208,7 @@ export function App({ tabId }: { tabId: number }) {
             style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
               if (wide || event.key !== 'Escape') return
+              if (search) return setSearch('')
               setSidebarOpen(false)
               sidebarToggle.current?.focus()
             }}
@@ -211,6 +219,15 @@ export function App({ tabId }: { tabId: number }) {
               onOpenMatchPatterns={toggleMatchPatterns}
               pinned={pinned}
               onPin={wide ? () => pinTo(!pinned) : undefined}
+            />
+            <HistoryFilters
+              search={search}
+              onSearch={setSearch}
+              visible={filtered.length}
+              total={all.length}
+              kinds={kinds}
+              kind={kind}
+              onKind={setKind}
             />
             <HistorySidebar
               days={days}
