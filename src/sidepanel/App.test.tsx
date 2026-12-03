@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getCapturedRequest, putCapturedRequest } from '../storage/db'
@@ -8,13 +9,38 @@ import { App } from './App'
 
 let fake: ReturnType<typeof installFakeChrome>
 
-/** jsdom has no matchMedia; this one answers `prefers-color-scheme: dark` with `dark`. */
-function preferDark(dark: boolean) {
-  window.matchMedia = (query: string) =>
-    ({ matches: dark && query === '(prefers-color-scheme: dark)' }) as MediaQueryList
+let dark = false
+let wide = false
+const widthListeners = new Set<() => void>()
+
+/** jsdom has no matchMedia; this one answers the colour scheme with `dark` and the 560px breakpoint with `wide`. */
+function preferDark(value: boolean) {
+  dark = value
 }
 
+/** Resizes the panel across the 560px breakpoint. */
+function setWide(value: boolean) {
+  wide = value
+  act(() => {
+    for (const listener of widthListeners) listener()
+  })
+}
+
+window.matchMedia = (query: string) =>
+  ({
+    get matches() {
+      if (query === '(prefers-color-scheme: dark)') return dark
+      if (query === '(min-width: 560px)') return wide
+      return false
+    },
+    addEventListener: (_: string, listener: () => void) => widthListeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => widthListeners.delete(listener),
+  }) as unknown as MediaQueryList
+
 beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  wide = false
+  widthListeners.clear()
   fake = installFakeChrome()
   localStorage.clear()
   document.documentElement.className = ''
@@ -75,7 +101,7 @@ test('the empty state follows pattern changes', async () => {
   expect(screen.getByText('Waiting for a request')).toBeDefined()
 })
 
-test('the rail holds only Match patterns and the theme toggle', () => {
+test('the rail holds the sidebar toggle, Match patterns and the theme toggle', () => {
   render(<App tabId={3} />)
   const rail = screen.getByRole('navigation')
   // jsdom has no layout, so check the Tailwind classes: w-8 is 32px.
@@ -84,7 +110,7 @@ test('the rail holds only Match patterns and the theme toggle', () => {
   const names = within(rail)
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label'))
-  expect(names).toEqual(['Match patterns', 'Dark theme'])
+  expect(names).toEqual(['Show captured requests', 'Match patterns', 'Dark theme'])
 })
 
 test('Match patterns opens a secondary view and the back button returns', async () => {
@@ -190,36 +216,30 @@ test('an announced analytics Hit shows its method, URL and decoded parameters', 
 })
 
 test('a Captured Request that is not a Hit shows its payload raw, even when empty', async () => {
-  const api = { tabId: 3, sentAt: 1000, matchedPattern: 'api', resourceType: 'xmlhttprequest' }
-  await putCapturedRequest({
-    ...api,
-    id: 'r1',
+  const api = {
+    tabId: 3,
     method: 'POST',
     url: 'https://a.com/api',
     query: '',
-  })
-  await putCapturedRequest({
-    ...api,
-    id: 'r2',
-    method: 'POST',
-    url: 'https://a.com/api',
-    query: '',
-    requestBody: '{"a":1}',
-  })
+    matchedPattern: 'api',
+    resourceType: 'xmlhttprequest',
+  }
   render(<App tabId={3} />)
+  await putCapturedRequest({ ...api, id: 'r1', sentAt: 1000 })
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' }))
   expect(await screen.findByText('No payload was sent with this request.')).toBeDefined()
+  await putCapturedRequest({ ...api, id: 'r2', sentAt: 2000, requestBody: '{"a":1}' })
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'r2' }))
   expect(await screen.findByText('"a"')).toBeDefined()
 })
 
-const hit = (id: string, en: string) => ({
+const hit = (id: string, en: string, sentAt = 1000) => ({
   id,
   tabId: 3,
   method: 'POST',
   url: `https://a.com/g/collect?v=2&en=${en}`,
   query: `v=2&en=${en}`,
-  sentAt: 1000,
+  sentAt,
   matchedPattern: 'g/collect',
   resourceType: 'xmlhttprequest',
 })
@@ -229,38 +249,63 @@ test('the panel asks for in-flight requests when it connects', () => {
   expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
 })
 
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+const step = (name: 'Previous request' | 'Next request') =>
+  fireEvent.click(screen.getByRole('button', { name }))
+const stepButton = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+const detailsSpinner = () =>
+  within(screen.getByRole('article')).queryByRole('img', { name: 'In flight' })
+
 test('an in-flight request shows a spinner and is swapped in place for its saved record, keeping the selection', async () => {
-  await putCapturedRequest(hit('r0', 'first'))
+  await putCapturedRequest(hit('r0', 'first', 1000))
   render(<App tabId={3} />)
   const port = panelPort().peer
-  const heading = () => screen.getByRole('heading', { level: 1 }).textContent
-  const spinner = () => screen.queryByRole('img', { name: 'In flight' })
-  act(() => port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r0' }))
   act(() =>
     port.postMessage({
       type: 'IN_FLIGHT_CHANGED',
-      requests: [hit('r1', 'second'), hit('r2', 'third')],
+      requests: [hit('r1', 'second', 2000), hit('r2', 'third', 3000)],
     }),
   )
   await screen.findByRole('heading', { level: 1, name: 'third' })
-  expect(spinner()).not.toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Previous request' }))
-  expect(heading()).toBe('second')
-  expect(spinner()).not.toBeNull()
+  expect(detailsSpinner()).not.toBeNull()
+  step('Next request')
+  expect(title()).toBe('second')
+  expect(detailsSpinner()).not.toBeNull()
 
-  await putCapturedRequest({ ...hit('r1', 'second'), statusCode: 204 })
+  await putCapturedRequest({ ...hit('r1', 'second', 2000), statusCode: 204 })
   act(() => {
     port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' })
-    port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'third')] })
+    port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'third', 3000)] })
   })
-  await vi.waitFor(() => expect(spinner()).toBeNull())
-  expect(heading()).toBe('second')
-  fireEvent.click(screen.getByRole('button', { name: 'Previous request' }))
-  expect(heading()).toBe('first')
-  fireEvent.click(screen.getByRole('button', { name: 'Next request' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Next request' }))
-  expect(heading()).toBe('third')
-  expect(spinner()).not.toBeNull()
+  await vi.waitFor(() => expect(detailsSpinner()).toBeNull())
+  expect(title()).toBe('second')
+  step('Next request')
+  expect(title()).toBe('first')
+  step('Previous request')
+  step('Previous request')
+  expect(title()).toBe('third')
+  expect(detailsSpinner()).not.toBeNull()
+})
+
+test('in the sidebar an in-flight row shows a spinner and its saved record takes its place', async () => {
+  setWide(true)
+  await putCapturedRequest(hit('r0', 'first', 1000))
+  render(<App tabId={3} />)
+  const port = panelPort().peer
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['first']))
+  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r1', 'second', 2000)] }))
+  const row = () => screen.getAllByRole('option')[0]
+  await vi.waitFor(() =>
+    expect(within(row()).getByRole('img', { name: 'In flight' })).toBeDefined(),
+  )
+  await putCapturedRequest(hit('r1', 'second', 2000))
+  act(() => {
+    port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' })
+    port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [] })
+  })
+  await vi.waitFor(() => expect(within(row()).queryByRole('img', { name: 'In flight' })).toBeNull())
+  expect(optionTitles()).toEqual(['second', 'first'])
+  expect(within(row()).getByRole('img', { name: 'Captured' })).toBeDefined()
 })
 
 test('a dropped in-flight request leaves the list, and a dropped selection follows the newest', async () => {
@@ -269,34 +314,36 @@ test('a dropped in-flight request leaves the list, and a dropped selection follo
   act(() =>
     port.postMessage({
       type: 'IN_FLIGHT_CHANGED',
-      requests: [hit('r1', 'gone'), hit('r2', 'kept')],
+      requests: [hit('r1', 'gone', 1000), hit('r2', 'kept', 2000)],
     }),
   )
   await screen.findByRole('heading', { level: 1, name: 'kept' })
-  fireEvent.click(screen.getByRole('button', { name: 'Previous request' }))
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('gone')
-  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'kept')] }))
+  step('Next request')
+  expect(title()).toBe('gone')
+  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'kept', 2000)] }))
   await screen.findByRole('heading', { level: 1, name: 'kept' })
-  expect(
-    (screen.getByRole('button', { name: 'Previous request' }) as HTMLButtonElement).disabled,
-  ).toBe(true)
+  expect(stepButton('Previous request').disabled).toBe(true)
   act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [] }))
   expect(await screen.findByText("Tracer isn't capturing")).toBeDefined()
 })
 
-/** Saves an API Call to `/<name>` and announces it. */
-async function announce(name: string) {
+let clock = 1_000_000
+
+/** Saves an API Call to `/<name>`, sent after every earlier one, and announces it. */
+async function announce(name: string, tabId = 3) {
   await putCapturedRequest({
     id: name,
-    tabId: 3,
+    tabId,
     method: 'GET',
     url: `https://a.com/${name}`,
     query: '',
-    sentAt: 1000,
+    sentAt: ++clock,
     matchedPattern: 'a.com',
     resourceType: 'xmlhttprequest',
   })
   act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: name }))
+  // IndexedDB answers reads in order, so the panel has read it once this one returns.
+  await act(() => getCapturedRequest(name))
 }
 
 /** Announces each request and waits until the panel follows it. */
@@ -307,45 +354,160 @@ async function capture(...names: string[]) {
   }
 }
 
-const title = () => screen.getByRole('heading', { level: 1 }).textContent
-const step = (name: 'Previous request' | 'Next request') =>
-  fireEvent.click(screen.getByRole('button', { name }))
-const stepButton = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
-
-test('the newest request is selected until the user steps back from the end', async () => {
+test('the newest request is selected until the user steps to an older one', async () => {
   render(<App tabId={3} />)
   await capture('one', 'two')
-  expect(stepButton('Next request').disabled).toBe(true)
-  step('Previous request')
-  expect(title()).toBe('/one')
   expect(stepButton('Previous request').disabled).toBe(true)
-  await announce('three')
-  // IndexedDB answers reads in order, so the panel has read /three once this one returns.
-  await act(() => getCapturedRequest('three'))
+  step('Next request')
   expect(title()).toBe('/one')
-  step('Next request')
-  step('Next request')
-  expect(title()).toBe('/three')
   expect(stepButton('Next request').disabled).toBe(true)
+  await announce('three')
+  expect(title()).toBe('/one')
+  step('Previous request')
+  step('Previous request')
+  expect(title()).toBe('/three')
+  expect(stepButton('Previous request').disabled).toBe(true)
   await capture('four')
   expect(title()).toBe('/four')
 })
 
-test('k selects the previous request and j the next, but not in text fields or dialogs', async () => {
+test('a request from another tab joins the list but never takes the selection', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('mine')
+  await announce('theirs', 9)
+  expect(optionTitles()).toEqual(['/theirs', '/mine'])
+  expect(title()).toBe('/mine')
+  await capture('next')
+  expect(title()).toBe('/next')
+})
+
+test('j selects the next request in list order and k the previous, but not in text fields or dialogs', async () => {
   render(<App tabId={3} />)
   await capture('one', 'two')
-  fireEvent.keyDown(document.body, { key: 'k' })
-  expect(title()).toBe('/one')
   fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/one')
+  fireEvent.keyDown(document.body, { key: 'k' })
   expect(title()).toBe('/two')
 
   const input = document.body.appendChild(document.createElement('input'))
-  fireEvent.keyDown(input, { key: 'k' })
+  fireEvent.keyDown(input, { key: 'j' })
   const dialog = document.body.appendChild(document.createElement('div'))
   dialog.setAttribute('role', 'dialog')
-  fireEvent.keyDown(dialog.appendChild(document.createElement('button')), { key: 'k' })
-  fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+  fireEvent.keyDown(dialog.appendChild(document.createElement('button')), { key: 'j' })
+  fireEvent.keyDown(document.body, { key: 'j', metaKey: true })
   expect(title()).toBe('/two')
   input.remove()
   dialog.remove()
+})
+
+const optionTitles = () =>
+  screen.getAllByRole('option').map((option) => option.querySelector('[data-title]')?.textContent)
+
+test('the sidebar lists every saved request outside a Recording, from every tab, newest first', async () => {
+  setWide(true)
+  await putCapturedRequest({ ...hit('a', 'older'), tabId: 9, sentAt: 1000 })
+  await putCapturedRequest({ ...hit('b', 'newer'), sentAt: 2000 })
+  await putCapturedRequest({ ...hit('c', 'recorded'), sentAt: 3000, recordingId: 'rec' })
+  render(<App tabId={3} />)
+  expect(await screen.findByRole('listbox', { name: 'Captured requests' })).toBeDefined()
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['newer', 'older']))
+})
+
+test('each row shows its title, a captured icon, the time with seconds and its kind; the selected row is filled', async () => {
+  setWide(true)
+  await putCapturedRequest(hit('g', 'page_view', 1000))
+  await putCapturedRequest({
+    ...hit('a', 'x', 2000),
+    url: 'https://m.com/b/ss/rsid1/1/JS-2.22.0?pageName=home',
+    query: 'pageName=home',
+  })
+  render(<App tabId={3} />)
+  await capture('api')
+  const [api, adobe, ga4] = screen.getAllByRole('option')
+  expect(within(ga4).getByText('page_view')).toBeDefined()
+  expect(within(ga4).getByText('GA4')).toBeDefined()
+  expect(within(adobe).getByText('Adobe')).toBeDefined()
+  expect(within(api).getByText('API')).toBeDefined()
+  expect(within(ga4).getByRole('img', { name: 'Captured' })).toBeDefined()
+  expect(ga4.textContent).toMatch(/\d{1,2}:\d{2}:\d{2}/)
+  expect(api.getAttribute('aria-selected')).toBe('true')
+  expect(api.classList).toContain('bg-accent')
+  fireEvent.click(ga4)
+  expect(title()).toBe('page_view')
+  expect(ga4.getAttribute('aria-selected')).toBe('true')
+  expect(api.classList).not.toContain('bg-accent')
+})
+
+const sidebarToggle = () => screen.getByRole('button', { name: /captured requests$/ })
+
+test('the rail toggle at the top hides and shows the sidebar', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  const rail = screen.getByRole('navigation')
+  expect(within(rail).getAllByRole('button')[0]).toBe(sidebarToggle())
+  expect(sidebarToggle().getAttribute('aria-label')).toBe('Hide captured requests')
+  fireEvent.focus(sidebarToggle())
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Hide captured requests')
+  fireEvent.click(sidebarToggle())
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(sidebarToggle().getAttribute('aria-label')).toBe('Show captured requests')
+  fireEvent.click(sidebarToggle())
+  expect(screen.getByRole('listbox')).toBeDefined()
+})
+
+const sidebar = () => screen.getByRole('listbox').closest('aside') as HTMLElement
+
+test('at 560px and wider the sidebar docks at 256px and the details hide Previous and Next', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  expect(sidebar().classList).toContain('w-64')
+  expect(sidebar().classList).not.toContain('fixed')
+  expect(screen.queryByRole('button', { name: 'Previous request' })).toBeNull()
+  fireEvent.click(sidebarToggle())
+  expect(stepButton('Next request')).toBeDefined()
+})
+
+test('below 560px the sidebar overlays the details right of the rail and closes on selection', async () => {
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  fireEvent.click(sidebarToggle())
+  expect(sidebar().classList).toContain('fixed')
+  expect(sidebar().classList).toContain('left-8')
+  expect(stepButton('Next request')).toBeDefined()
+  fireEvent.click(screen.getAllByRole('option')[1])
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(title()).toBe('/one')
+})
+
+test('below 560px opening Match patterns closes the overlay', async () => {
+  render(<App tabId={3} />)
+  fireEvent.click(sidebarToggle())
+  fireEvent.click(screen.getByRole('button', { name: 'Match patterns' }))
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+test('Escape closes the narrow overlay and returns focus to the rail toggle', async () => {
+  render(<App tabId={3} />)
+  await capture('one')
+  fireEvent.click(sidebarToggle())
+  fireEvent.keyDown(screen.getByRole('option'), { key: 'Escape' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(document.activeElement).toBe(sidebarToggle())
+})
+
+test('ArrowDown and ArrowUp on a focused row select the next or previous request and move focus', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two', 'three')
+  const [three, two] = screen.getAllByRole('option')
+  three.focus()
+  fireEvent.keyDown(three, { key: 'ArrowDown' })
+  expect(title()).toBe('/two')
+  expect(document.activeElement).toBe(two)
+  fireEvent.keyDown(two, { key: 'ArrowUp' })
+  expect(title()).toBe('/three')
+  expect(document.activeElement).toBe(three)
 })

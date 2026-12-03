@@ -1,5 +1,13 @@
-import { Activity, Filter, type LucideIcon, Moon, Sun } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import {
+  Activity,
+  Filter,
+  type LucideIcon,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+} from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import {
@@ -8,8 +16,9 @@ import {
   type PanelMessage,
   PING_INTERVAL_MS,
 } from '../domain/messages'
-import { getCapturedRequest } from '../storage/db'
+import { getCapturedRequest, listCapturedRequests } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
+import { HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RequestDetails } from './RequestDetails'
 import { useTheme } from './theme'
@@ -18,42 +27,45 @@ import { Tooltip, TooltipProvider } from './ui/tooltip'
 
 type View = 'details' | 'match-patterns'
 
-/** A Captured Request in the list; `inFlight` until its saved record replaces it. */
-type Row = CapturedRequest & { inFlight?: true }
-
-/** Keeps each row's place: in-flight rows take their latest copy or go, new ones are appended. */
-function withInFlight(rows: Row[], requests: CapturedRequest[]): Row[] {
-  const live = new Map(requests.map((request) => [request.id, request]))
-  const kept = rows.flatMap((row) => {
-    const update = live.get(row.id)
-    live.delete(row.id)
-    if (!row.inFlight) return [row]
-    return update ? [{ ...update, inFlight: true as const }] : []
-  })
-  return [
-    ...kept,
-    ...[...live.values()].map((request) => ({ ...request, inFlight: true as const })),
-  ]
-}
-
-/** Puts the saved record where its in-flight copy was, or appends it. */
-const withSaved = (rows: Row[], request: CapturedRequest): Row[] =>
-  rows.some((row) => row.id === request.id)
-    ? rows.map((row) => (row.id === request.id ? request : row))
-    : [...rows, request]
+/** `saved` with `request` put in Sent Time order, replacing any earlier copy. */
+const withSaved = (saved: CapturedRequest[], request: CapturedRequest) =>
+  [...saved.filter((row) => row.id !== request.id), request].sort((a, b) => b.sentAt - a.sentAt)
 
 export function App({ tabId }: { tabId: number }) {
-  const [requests, setRequests] = useState<Row[]>([])
+  const [saved, setSaved] = useState<CapturedRequest[]>([])
+  const [inFlight, setInFlight] = useState<CapturedRequest[]>([])
   const [patterns, setPatterns] = useState<string[]>([])
   const [view, setView] = useState<View>('details')
-  // undefined follows the newest request; an id means the user stepped back from the end.
   const [selectedId, setSelectedId] = useState<string>()
+  // False once the user selects an older entry; new requests from this tab then leave the selection alone.
+  const [follow, setFollow] = useState(true)
+  const wide = useWide()
+  const [sidebarOpen, setSidebarOpen] = useState(wide)
+  const docked = wide && sidebarOpen
+  const sidebarToggle = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
+  const savedIds = new Set(saved.map((request) => request.id))
+  const requests: Row[] = [
+    ...saved,
+    ...inFlight
+      .filter((request) => !savedIds.has(request.id))
+      .map((request) => ({ ...request, inFlight: true as const })),
+  ].sort((a, b) => b.sentAt - a.sentAt)
   const last = requests.length - 1
-  // A selected In-flight Request that was dropped falls back to following the newest.
+  // Requests from other tabs never take the selection.
+  const newestOwn = requests.find((request) => request.tabId === tabId)?.id
+  const [followed, setFollowed] = useState(newestOwn)
+  if (newestOwn !== followed) {
+    setFollowed(newestOwn)
+    if (follow) setSelectedId(newestOwn)
+  }
+  // A selection that left the list (a dropped In-flight Request) falls back to this tab's newest.
   const found = requests.findIndex((request) => request.id === selectedId)
-  const selected = found < 0 ? last : found
-  const select = (index: number) => setSelectedId(index === last ? undefined : requests[index].id)
+  const selected = found < 0 ? requests.findIndex((request) => request.id === newestOwn) : found
+  const select = (index: number) => {
+    setSelectedId(requests[index].id)
+    setFollow(index === 0)
+  }
   const onPrevious = selected > 0 ? () => select(selected - 1) : undefined
   const onNext = selected < last ? () => select(selected + 1) : undefined
 
@@ -73,15 +85,17 @@ export function App({ tabId }: { tabId: number }) {
   useEffect(() => {
     let port: chrome.runtime.Port
     const handle = async (message: BackgroundMessage) => {
-      if (message.type === 'IN_FLIGHT_CHANGED')
-        setRequests((current) => withInFlight(current, message.requests))
+      if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
       else {
         const request = await getCapturedRequest(message.id)
-        if (request) setRequests((current) => withSaved(current, request))
+        if (request && request.recordingId === undefined)
+          setSaved((current) => withSaved(current, request))
       }
     }
-    // In arrival order, so a saved record replaces its in-flight copy before that copy is dropped.
-    let queue = Promise.resolve()
+    // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
+    let queue = listCapturedRequests()
+      .then((history) => setSaved((current) => current.reduce(withSaved, history)))
+      .catch((err) => console.error('reading the history failed', err))
     const onMessage = (message: BackgroundMessage) => {
       queue = queue
         .then(() => handle(message))
@@ -111,16 +125,31 @@ export function App({ tabId }: { tabId: number }) {
     return onActivePatternsChanged(setPatterns)
   }, [])
 
-  const toggleMatchPatterns = () =>
+  const toggleMatchPatterns = () => {
+    if (!wide) setSidebarOpen(false)
     setView(view === 'match-patterns' ? 'details' : 'match-patterns')
+  }
+  const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
 
   return (
     <TooltipProvider>
       <div className="flex min-h-screen">
         <nav
           aria-label="Tracer"
-          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center justify-end gap-1 border-r py-1"
+          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center gap-1 border-r py-1"
         >
+          <Tooltip label={sidebarLabel}>
+            <Button
+              ref={sidebarToggle}
+              variant="icon"
+              aria-label={sidebarLabel}
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="mb-auto"
+            >
+              {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+            </Button>
+          </Tooltip>
           <Tooltip label="Match patterns">
             <Button
               variant="icon"
@@ -142,6 +171,27 @@ export function App({ tabId }: { tabId: number }) {
             </Button>
           </Tooltip>
         </nav>
+        {sidebarOpen && (
+          <aside
+            className={
+              wide
+                ? 'sticky top-0 h-screen w-64 shrink-0 overflow-y-auto border-r'
+                : 'fixed inset-y-0 right-0 left-8 z-40 overflow-y-auto bg-background'
+            }
+            onKeyDown={(event) => {
+              if (wide || event.key !== 'Escape') return
+              setSidebarOpen(false)
+              sidebarToggle.current?.focus()
+            }}
+          >
+            <HistorySidebar
+              rows={requests}
+              selected={selected}
+              onSelect={select}
+              onPick={() => wide || setSidebarOpen(false)}
+            />
+          </aside>
+        )}
         <main className="main-pane min-w-0 flex-1">
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
@@ -150,6 +200,7 @@ export function App({ tabId }: { tabId: number }) {
               request={requests[selected]}
               onPrevious={onPrevious}
               onNext={onNext}
+              stepping={!docked}
               capturing={patterns.length > 0}
               onOpenMatchPatterns={() => setView('match-patterns')}
             />
@@ -168,12 +219,14 @@ function Details({
   request,
   onPrevious,
   onNext,
+  stepping,
   capturing,
   onOpenMatchPatterns,
 }: {
   request: Row | undefined
   onPrevious?: () => void
   onNext?: () => void
+  stepping: boolean
   capturing: boolean
   onOpenMatchPatterns: () => void
 }) {
@@ -196,8 +249,23 @@ function Details({
       inFlight={request.inFlight}
       onPrevious={onPrevious}
       onNext={onNext}
+      stepping={stepping}
     />
   )
+}
+
+const WIDE = '(min-width: 560px)'
+
+/** True at the 560px breakpoint and wider (SOURCE.md §3.2). */
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches)
+  useEffect(() => {
+    const query = window.matchMedia(WIDE)
+    const onChange = () => setWide(query.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  return wide
 }
 
 function EmptyState({
