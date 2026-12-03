@@ -500,3 +500,13 @@ test('an in-flight request not completed within 15 s is dropped', async () => {
   expect(inFlight(port)).toEqual([])
   vi.useRealTimers()
 })
+
+test('a request is saved with the origin of the page that sent it', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  observe({ ...request(5, 'https://t.example/g/collect'), initiator: 'https://shop.example.com' })
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    initiator: 'https://shop.example.com',
+  })
+})

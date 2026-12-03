@@ -12,6 +12,7 @@ export interface WebRequestStart {
   sentAt: number
   resourceType: string
   matchedPattern: string
+  initiator?: string
   requestBody?: string
 }
 
@@ -144,6 +145,7 @@ function toCapturedRequest(
   const requestBody =
     upper === 'GET' || upper === 'HEAD' ? undefined : page?.requestBody || web?.requestBody
   if (requestBody !== undefined) request.requestBody = requestBody
+  if (web?.initiator) request.initiator = web.initiator
 
   if (web?.requestHeaders) request.requestHeaders = web.requestHeaders
   else if (page) {

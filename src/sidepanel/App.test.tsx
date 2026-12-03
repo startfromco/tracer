@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { putCapturedRequest } from '../storage/db'
+import { getCapturedRequest, putCapturedRequest } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { App } from './App'
 
@@ -223,43 +223,123 @@ test('the panel asks for in-flight requests when it connects', () => {
   expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
 })
 
-test('an in-flight request shows a spinner and is swapped in place for its saved record', async () => {
+test('an in-flight request shows a spinner and is swapped in place for its saved record, keeping the selection', async () => {
   await putCapturedRequest(hit('r0', 'first'))
   render(<App tabId={3} />)
   const port = panelPort().peer
+  const heading = () => screen.getByRole('heading', { level: 1 }).textContent
+  const spinner = () => screen.queryByRole('status', { name: 'In flight' })
   act(() => port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r0' }))
-  await screen.findByText(/en=first/)
   act(() =>
     port.postMessage({
       type: 'IN_FLIGHT_CHANGED',
       requests: [hit('r1', 'second'), hit('r2', 'third')],
     }),
   )
-  expect(await screen.findAllByRole('status', { name: 'In flight' })).toHaveLength(2)
+  await screen.findByRole('heading', { level: 1, name: 'third' })
+  expect(spinner()).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Previous request' }))
+  expect(heading()).toBe('second')
+  expect(spinner()).not.toBeNull()
 
   await putCapturedRequest({ ...hit('r1', 'second'), statusCode: 204 })
   act(() => {
     port.postMessage({ type: 'REQUEST_CAPTURED', id: 'r1' })
     port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'third')] })
   })
-  await vi.waitFor(() =>
-    expect(screen.getAllByRole('status', { name: 'In flight' })).toHaveLength(1),
-  )
-  const urls = screen.getAllByText(/^https:/).map((url) => url.textContent)
-  expect(urls).toEqual([
-    'https://a.com/g/collect?v=2&en=first',
-    'https://a.com/g/collect?v=2&en=second',
-    'https://a.com/g/collect?v=2&en=third',
-  ])
-  const third = screen.getByText(/en=third/).closest('li') as HTMLElement
-  expect(within(third).getByRole('status', { name: 'In flight' })).toBeDefined()
+  await vi.waitFor(() => expect(spinner()).toBeNull())
+  expect(heading()).toBe('second')
+  fireEvent.click(screen.getByRole('button', { name: 'Previous request' }))
+  expect(heading()).toBe('first')
+  fireEvent.click(screen.getByRole('button', { name: 'Next request' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next request' }))
+  expect(heading()).toBe('third')
+  expect(spinner()).not.toBeNull()
 })
 
-test('a dropped in-flight request leaves the list', async () => {
+test('a dropped in-flight request leaves the list, and a dropped selection follows the newest', async () => {
   render(<App tabId={3} />)
   const port = panelPort().peer
-  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r1', 'gone')] }))
-  await screen.findByText(/en=gone/)
+  act(() =>
+    port.postMessage({
+      type: 'IN_FLIGHT_CHANGED',
+      requests: [hit('r1', 'gone'), hit('r2', 'kept')],
+    }),
+  )
+  await screen.findByRole('heading', { level: 1, name: 'kept' })
+  fireEvent.click(screen.getByRole('button', { name: 'Previous request' }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('gone')
+  act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r2', 'kept')] }))
+  await screen.findByRole('heading', { level: 1, name: 'kept' })
+  expect(
+    (screen.getByRole('button', { name: 'Previous request' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
   act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [] }))
-  await vi.waitFor(() => expect(screen.queryByText(/en=gone/)).toBeNull())
+  expect(await screen.findByText("Tracer isn't capturing")).toBeDefined()
+})
+
+/** Saves an API Call to `/<name>` and announces it. */
+async function announce(name: string) {
+  await putCapturedRequest({
+    id: name,
+    tabId: 3,
+    method: 'GET',
+    url: `https://a.com/${name}`,
+    query: '',
+    sentAt: 1000,
+    matchedPattern: 'a.com',
+    resourceType: 'xmlhttprequest',
+  })
+  act(() => panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: name }))
+}
+
+/** Announces each request and waits until the panel follows it. */
+async function capture(...names: string[]) {
+  for (const name of names) {
+    await announce(name)
+    await screen.findByRole('heading', { level: 1, name: `/${name}` })
+  }
+}
+
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+const step = (name: 'Previous request' | 'Next request') =>
+  fireEvent.click(screen.getByRole('button', { name }))
+const stepButton = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+test('the newest request is selected until the user steps back from the end', async () => {
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  expect(stepButton('Next request').disabled).toBe(true)
+  step('Previous request')
+  expect(title()).toBe('/one')
+  expect(stepButton('Previous request').disabled).toBe(true)
+  await announce('three')
+  // IndexedDB answers reads in order, so the panel has read /three once this one returns.
+  await act(() => getCapturedRequest('three'))
+  expect(title()).toBe('/one')
+  step('Next request')
+  step('Next request')
+  expect(title()).toBe('/three')
+  expect(stepButton('Next request').disabled).toBe(true)
+  await capture('four')
+  expect(title()).toBe('/four')
+})
+
+test('k selects the previous request and j the next, but not in text fields or dialogs', async () => {
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/one')
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/two')
+
+  const input = document.body.appendChild(document.createElement('input'))
+  fireEvent.keyDown(input, { key: 'k' })
+  const dialog = document.body.appendChild(document.createElement('div'))
+  dialog.setAttribute('role', 'dialog')
+  fireEvent.keyDown(dialog.appendChild(document.createElement('button')), { key: 'k' })
+  fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+  expect(title()).toBe('/two')
+  input.remove()
+  dialog.remove()
 })
