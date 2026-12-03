@@ -1,17 +1,31 @@
 // Match Patterns live in chrome.storage.local (#7). The panel writes them; the
 // background reacts through onChanged.
+import type { UploadedApp } from '../domain/pattern-upload'
 
 export const MATCH_PATTERN_CONFIG_KEY = 'matchPatternConfig'
 
-/** shortcut: Custom patterns only; Apps arrive with the upload ticket. */
+/** An uploaded App plus its on/off switch (SOURCE §16.2). */
+export interface AppConfig extends UploadedApp {
+  enabled: boolean
+}
+
 export interface MatchPatternConfig {
   custom: string[]
+  /** Absent until the first upload. */
+  apps?: AppConfig[]
 }
 
 const EMPTY_CONFIG: MatchPatternConfig = { custom: [] }
 
 /** Every active pattern, de-duplicated, in matching order (SOURCE §6.1). */
-export const activePatterns = (config: MatchPatternConfig) => [...new Set(config.custom)]
+export const activePatterns = (config: MatchPatternConfig) => [
+  ...new Set([
+    ...config.custom,
+    ...(config.apps ?? [])
+      .filter((app) => app.enabled)
+      .flatMap((app) => app.matchers.flatMap((group) => group.matchers)),
+  ]),
+]
 
 /** A fresh install has no patterns (SOURCE §6.1). */
 export async function readMatchPatternConfig(): Promise<MatchPatternConfig> {
