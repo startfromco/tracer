@@ -204,3 +204,26 @@ test('an In-flight Request shows a spinner and "Waiting for response…" in Resp
   openTab('Response')
   expect(screen.getByRole('status').textContent).toBe('Waiting for response…')
 })
+
+test.each([
+  [204, 'HTTP/1.1 204 No Content', 'No Content', 'bg-accent'],
+  [302, 'HTTP/1.1 302 Found', 'Found', 'bg-muted'],
+  [404, 'HTTP/1.1 404 Not Found', 'Not Found', 'bg-destructive'],
+  [503, 'HTTP/1.1 503 Service Unavailable', 'Service Unavailable', 'bg-destructive'],
+])(
+  'a %i response shows a status badge and the reason phrase from its status line',
+  (statusCode, statusLine, reason, style) => {
+    show(captured({ statusCode, statusLine }))
+    openTab('Response')
+    const badge = screen.getByText(String(statusCode))
+    expect(badge.classList).toContain(style)
+    expect(badge.nextSibling?.textContent).toBe(reason)
+  },
+)
+
+test('a failed request shows a destructive Failed badge and the error in mono', () => {
+  show(captured({ error: 'net::ERR_BLOCKED_BY_CLIENT' }))
+  openTab('Response')
+  expect(screen.getByText('Failed').classList).toContain('bg-destructive')
+  expect(screen.getByText('net::ERR_BLOCKED_BY_CLIENT').classList).toContain('font-mono')
+})
