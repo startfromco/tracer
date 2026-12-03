@@ -199,6 +199,19 @@ test('a pattern saved after startup applies to the next request', async () => {
   })
 })
 
+test('a deleted pattern stops capture at once', async () => {
+  await chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect', 'b/ss'] } })
+  const port = fake.connect(monitorPortName(5))
+  await savePattern('b/ss')
+  observe(request(5, 'https://a.com/g/collect?deleted'))
+  observe(request(5, 'https://a.com/b/ss?kept'))
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/b/ss?kept',
+    matchedPattern: 'b/ss',
+  })
+})
+
 async function savedBody(requestBody: chrome.webRequest.OnBeforeRequestDetails['requestBody']) {
   await savePattern('g/collect')
   const port = fake.connect(monitorPortName(5))
