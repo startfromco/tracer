@@ -1,28 +1,83 @@
-import { type FormEvent, useState } from 'react'
-import { saveMatchPatternConfig } from '../storage/match-patterns'
+import { Plus, Trash2 } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
+import {
+  activePatterns,
+  type MatchPatternConfig,
+  onMatchPatternConfigChanged,
+  readMatchPatternConfig,
+  saveMatchPatternConfig,
+} from '../storage/match-patterns'
 import { SecondaryView } from './SecondaryView'
+import { Button } from './ui/button'
 
-// shortcut: the walking skeleton's single Custom pattern input; the Match patterns ticket builds the page.
+/** Custom patterns (SOURCE §6.2). Writes go straight to chrome.storage.local; every panel follows onChanged. */
 export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
-  const [pattern, setPattern] = useState('')
+  const [config, setConfig] = useState<MatchPatternConfig>()
+  const [draft, setDraft] = useState('')
 
-  function savePattern(event: FormEvent) {
-    event.preventDefault()
-    const custom = pattern.trim()
-    if (custom) void saveMatchPatternConfig({ custom: [custom] })
+  useEffect(() => {
+    let changed = false
+    const stop = onMatchPatternConfigChanged((next) => {
+      changed = true
+      setConfig(next)
+    })
+    void readMatchPatternConfig().then((initial) => {
+      if (!changed) setConfig(initial)
+    })
+    return stop
+  }, [])
+
+  // Each write starts from the stored config, so it never undoes another panel's change.
+  async function updateCustom(update: (custom: string[]) => string[]) {
+    const current = await readMatchPatternConfig()
+    const custom = update(current.custom)
+    if (custom !== current.custom) await saveMatchPatternConfig({ ...current, custom })
   }
 
+  function addPattern(event: FormEvent) {
+    event.preventDefault()
+    const pattern = draft.trim()
+    setDraft('')
+    if (pattern)
+      void updateCustom((custom) => (custom.includes(pattern) ? custom : [...custom, pattern]))
+  }
+
+  const deletePattern = (pattern: string) =>
+    void updateCustom((custom) => custom.filter((p) => p !== pattern))
+
   return (
-    <SecondaryView title="Match patterns" onBack={onBack}>
-      <form onSubmit={savePattern}>
+    <SecondaryView
+      title="Match patterns"
+      onBack={onBack}
+      aside={config && `${activePatterns(config).length} active`}
+    >
+      <form onSubmit={addPattern} className="flex items-center bg-muted">
         <input
           aria-label="Custom pattern"
           placeholder="e.g. api.example.com/track"
-          className="h-7 w-full bg-muted px-2 font-mono text-xs placeholder:text-muted-foreground"
-          value={pattern}
-          onChange={(event) => setPattern(event.target.value)}
+          className="h-7 min-w-0 flex-1 bg-transparent px-2 font-mono text-xs placeholder:text-muted-foreground"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
         />
+        <Button type="submit" variant="icon" className="size-7" aria-label="Add pattern">
+          <Plus />
+        </Button>
       </form>
+      <ul className="mt-2">
+        {config?.custom.map((pattern) => (
+          <li key={pattern} className="group flex items-center gap-2 py-1">
+            <span className="min-w-0 flex-1 break-all font-mono text-xs">{pattern}</span>
+            <Button
+              variant="icon"
+              aria-label={`Delete pattern ${pattern}`}
+              className="opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+              onClick={() => deletePattern(pattern)}
+            >
+              <Trash2 />
+            </Button>
+          </li>
+        ))}
+      </ul>
     </SecondaryView>
   )
 }

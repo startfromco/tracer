@@ -7,10 +7,13 @@ import { Tooltip } from './ui/tooltip'
 export function SecondaryView({
   title,
   onBack,
+  aside,
   children,
 }: {
   title: string
   onBack: () => void
+  /** The view's metadata or action, aligned right (DESIGN.md). */
+  aside?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -22,6 +25,7 @@ export function SecondaryView({
           </Button>
         </Tooltip>
         <h1 className="text-base font-semibold">{title}</h1>
+        {aside && <span className="ml-auto text-xs text-muted-foreground">{aside}</span>}
       </header>
       {children}
     </section>
