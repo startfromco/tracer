@@ -45,6 +45,22 @@ test('closing the panel disconnects and stops pinging', () => {
   expect(port.sent).toEqual([])
 })
 
+test('when the service worker restarts, the panel reconnects and pings on the new port', () => {
+  vi.useFakeTimers()
+  const { unmount } = render(<App tabId={3} />)
+  const first = panelPort()
+  first.peer.disconnect()
+  expect(fake.chrome.runtime.connect).toHaveBeenCalledTimes(2)
+  expect(fake.chrome.runtime.connect).toHaveBeenLastCalledWith({ name: 'tracer:monitor:3' })
+  const second = fake.chrome.runtime.connect.mock.results[1].value as FakePort
+  vi.advanceTimersByTime(20_000)
+  expect(first.sent).toEqual([])
+  expect(second.sent).toEqual([{ type: 'PING' }])
+  unmount()
+  expect(second.connected).toBe(false)
+  expect(fake.chrome.runtime.connect).toHaveBeenCalledTimes(2)
+})
+
 test('a typed Custom pattern is saved on Enter', async () => {
   render(<App tabId={3} />)
   const input = screen.getByLabelText('Custom pattern')
