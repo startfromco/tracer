@@ -34,6 +34,8 @@ export interface CapturedRequest {
   /** Chrome's error string when the request failed, e.g. `net::ERR_BLOCKED_BY_CLIENT`. */
   error?: string
   recordingId?: string
+  /** Set on a Manual Paste, whose `url` is the pasted URL or empty. */
+  source?: 'manual'
   /** The top-level Page Visit active at Sent Time; absent if the tab had no landing yet. */
   page?: PageVisitRef
 }
@@ -87,6 +89,7 @@ export function isCapturedRequest(value: unknown): value is CapturedRequest {
     [record.requestHeadersSource, record.responseHeadersSource].every(
       (source) => source === undefined || source === 'pageHook',
     ) &&
+    (record.source === undefined || record.source === 'manual') &&
     (record.responseBodyTruncated === undefined || record.responseBodyTruncated === true) &&
     (record.page === undefined || isPageVisitRef(record.page))
   )
