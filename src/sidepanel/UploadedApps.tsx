@@ -119,7 +119,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
         <div className="mb-2 flex items-center gap-2 bg-muted p-2 text-xs">
           <span className="flex-1">Replace {replacing}? Each App's on/off state is kept.</span>
           <Button onClick={() => setPending(undefined)}>Cancel</Button>
-          <Button variant="primary" onClick={() => void replace()}>
+          <Button className="text-foreground" onClick={() => void replace()}>
             Replace
           </Button>
         </div>
@@ -161,7 +161,7 @@ function SampleDialog() {
           <a
             href={SAMPLE_HREF}
             download="tracer-match-patterns.sample.json"
-            className="mt-2 inline-block bg-primary px-2.5 py-1 text-primary-foreground"
+            className="mt-2 inline-block py-1 text-muted-foreground hover:text-foreground"
           >
             Download sample
           </a>
