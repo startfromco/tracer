@@ -86,7 +86,7 @@ export function App({ tabId }: { tabId: number }) {
     let port: chrome.runtime.Port
     const handle = async (message: BackgroundMessage) => {
       if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
-      else {
+      else if (message.type === 'REQUEST_CAPTURED') {
         const request = await getCapturedRequest(message.id)
         if (request && request.recordingId === undefined)
           setSaved((current) => withSaved(current, request))
