@@ -56,6 +56,7 @@ export function startBackground(): void {
       sentAt: details.timeStamp,
       matchedPattern,
       resourceType: details.type,
+      initiator: details.initiator,
       requestBody: bodyText(details.requestBody),
     })
   }

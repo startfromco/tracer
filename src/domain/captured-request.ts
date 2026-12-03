@@ -13,6 +13,8 @@ export interface CapturedRequest {
   matchedPattern: string
   /** Chrome's resource type, e.g. `xmlhttprequest`, `image`, `ping`. */
   resourceType: string
+  /** Origin of the document that sent the request, as Chrome reports it. */
+  initiator?: string
   /** Form bodies URL-encoded; raw bodies decoded as UTF-8, first 256 KB only. */
   requestBody?: string
   /** As Chrome reports them, including `Cookie`; best-effort, not wire-exact. */
