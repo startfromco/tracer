@@ -5,7 +5,7 @@ import {
   type MatchPatternConfig,
   onMatchPatternConfigChanged,
   readMatchPatternConfig,
-  saveMatchPatternConfig,
+  updateMatchPatternConfig,
 } from '../storage/match-patterns'
 import { SecondaryView } from './SecondaryView'
 import { UploadedApps } from './UploadedApps'
@@ -28,12 +28,11 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
     return stop
   }, [])
 
-  // Each write starts from the stored config, so it never undoes another panel's change.
-  async function updateCustom(update: (custom: string[]) => string[]) {
-    const current = await readMatchPatternConfig()
-    const custom = update(current.custom)
-    if (custom !== current.custom) await saveMatchPatternConfig({ ...current, custom })
-  }
+  const updateCustom = (update: (custom: string[]) => string[]) =>
+    updateMatchPatternConfig((current) => {
+      const custom = update(current.custom)
+      return custom === current.custom ? current : { ...current, custom }
+    })
 
   function addPattern(event: FormEvent) {
     event.preventDefault()

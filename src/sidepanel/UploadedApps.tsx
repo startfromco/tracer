@@ -2,11 +2,7 @@ import { ChevronDown, ChevronRight, Trash2, Upload, X } from 'lucide-react'
 import { Dialog, Switch } from 'radix-ui'
 import { type ChangeEvent, useRef, useState } from 'react'
 import { parsePatternUpload, type UploadedApp } from '../domain/pattern-upload'
-import {
-  type AppConfig,
-  readMatchPatternConfig,
-  saveMatchPatternConfig,
-} from '../storage/match-patterns'
+import { type AppConfig, updateMatchPatternConfig } from '../storage/match-patterns'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
 
@@ -38,11 +34,8 @@ const RULES = [
 const patternCount = (app: UploadedApp) =>
   app.groups.reduce((total, group) => total + group.patterns.length, 0)
 
-// Each write starts from the stored config, so it never undoes another panel's change.
-async function updateApps(update: (apps: AppConfig[]) => AppConfig[]) {
-  const current = await readMatchPatternConfig()
-  await saveMatchPatternConfig({ ...current, apps: update(current.apps ?? []) })
-}
+const updateApps = (update: (apps: AppConfig[]) => AppConfig[]) =>
+  updateMatchPatternConfig((current) => ({ ...current, apps: update(current.apps ?? []) }))
 
 /** Replaces same-named Apps in place, keeping their on/off state; new Apps start on. */
 const mergeApps = (apps: AppConfig[], uploaded: UploadedApp[]) => {

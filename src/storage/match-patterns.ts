@@ -88,3 +88,15 @@ export function onActivePatternsChanged(listener: (patterns: string[]) => void):
 export async function saveMatchPatternConfig(config: MatchPatternConfig): Promise<void> {
   await chrome.storage.local.set({ [MATCH_PATTERN_CONFIG_KEY]: config })
 }
+
+/**
+ * Applies `update` to the stored config, so a write never undoes another panel's change.
+ * Returning the same object skips the write.
+ */
+export async function updateMatchPatternConfig(
+  update: (config: MatchPatternConfig) => MatchPatternConfig,
+): Promise<void> {
+  const current = await readMatchPatternConfig()
+  const next = update(current)
+  if (next !== current) await saveMatchPatternConfig(next)
+}
