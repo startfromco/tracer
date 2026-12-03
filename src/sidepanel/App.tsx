@@ -24,17 +24,25 @@ export function App({ tabId }: { tabId: number }) {
   const theme = useTheme()
 
   useEffect(() => {
-    const port = chrome.runtime.connect({ name: monitorPortName(tabId) })
-    // An open port alone no longer keeps the service worker alive; messages do.
-    const ping: PanelMessage = { type: 'PING' }
-    const timer = setInterval(() => port.postMessage(ping), PING_INTERVAL_MS)
-    port.onMessage.addListener(async (message: BackgroundMessage) => {
+    let port: chrome.runtime.Port
+    const onMessage = async (message: BackgroundMessage) => {
       if (message.type !== 'REQUEST_CAPTURED') return
       const request = await getCapturedRequest(message.id)
       if (request) setRequests((current) => [...current, request])
-    })
+    }
+    // The background only drops the port when its service worker stops; connecting wakes it.
+    const connect = () => {
+      port = chrome.runtime.connect({ name: monitorPortName(tabId) })
+      port.onMessage.addListener(onMessage)
+      port.onDisconnect.addListener(connect)
+    }
+    connect()
+    // An open port alone no longer keeps the service worker alive; messages do.
+    const ping: PanelMessage = { type: 'PING' }
+    const timer = setInterval(() => port.postMessage(ping), PING_INTERVAL_MS)
     return () => {
       clearInterval(timer)
+      port.onDisconnect.removeListener(connect)
       port.disconnect()
     }
   }, [tabId])
