@@ -2,6 +2,7 @@
 // hands it a private port, and must never throw, log or change a page request (ADR-0002).
 import { firstMatch } from '../domain/match'
 import {
+  type HistoryPushed,
   PAGE_HOOK_INIT,
   type PageHookApi,
   type PageHookInit,
@@ -63,6 +64,18 @@ export function installPageHook(page: Page): void {
       const requestBody = await bodyToText(data)
       post('sendBeacon', { method: 'POST', url: absolute, requestHeaders: {}, requestBody, sentAt })
     })
+    return result
+  }
+
+  // Only the bridge can read the new URL from the ISOLATED world, so this says when, not where.
+  const { history } = page
+  const pushState = history.pushState
+  history.pushState = function (...args: Parameters<typeof pushState>) {
+    const at = Date.now()
+    const result = pushState.apply(this, args)
+    try {
+      port?.postMessage({ type: 'HISTORY_PUSHED', at } satisfies HistoryPushed)
+    } catch {}
     return result
   }
 

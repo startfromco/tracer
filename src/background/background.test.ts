@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
 import bridgePath from '../page/bridge.ts?script'
@@ -517,5 +517,124 @@ test('a request is saved with the origin of the page that sent it', async () => 
   const [message] = await announced(port, 1)
   expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
     initiator: 'https://shop.example.com',
+  })
+})
+
+describe('Page Visits', () => {
+  const PAGE_TRACKER = 'page-tracker'
+  const at = (url: string, ms: number) => ({ type: 'ROUTE_CHANGED', url, at: ms })
+
+  /** Sends a top-level navigation of `tabId` to `url` at `timeStamp`. */
+  const navigate = (tabId: number, url: string, timeStamp: number) =>
+    fake.chrome.webRequest.onBeforeRequest.dispatch({
+      ...request(tabId, url),
+      type: 'main_frame',
+      frameId: 0,
+      timeStamp,
+    })
+
+  /** A Route change reported by the bridge in `frameId` of `tabId`. */
+  const routeChanged = (tabId: number, message: unknown, frameId = 0) =>
+    fake.chrome.runtime.onMessage.dispatch(
+      message,
+      { id: EXTENSION_ID, url: 'https://a.com/', tab: { id: tabId }, frameId },
+      vi.fn(),
+    )
+
+  /** Captures a matching request sent at `sentAt` and returns its saved `page`. */
+  async function pageOf(panel: FakePort, sentAt: number, frameId = 0) {
+    const count = captured(panel).length
+    observe({ ...request(5, `https://a.com/g/collect?n=${sentAt}`), timeStamp: sentAt, frameId })
+    const message = (await announced(panel, count + 1)).at(-1) as { id: string }
+    return (await getCapturedRequest(message.id))?.page
+  }
+
+  const landings = async () =>
+    (await chrome.storage.session.get(PAGE_TRACKER))[PAGE_TRACKER] as
+      | { tabId: number; url: string; at: number; visitId: string }[]
+      | undefined
+
+  let panel: FakePort
+  beforeEach(async () => {
+    await savePattern('g/collect')
+    panel = fake.connect(monitorPortName(5))
+  })
+
+  test('a request is saved with the Page Visit its tab navigated to before its Sent Time', async () => {
+    navigate(5, 'https://a.com/home', 100)
+    expect(await pageOf(panel, 200)).toEqual({
+      visitId: expect.any(String),
+      url: 'https://a.com/home',
+    })
+  })
+
+  test('a Route change starts a new Page Visit for requests sent after it', async () => {
+    navigate(5, 'https://a.com/home', 100)
+    routeChanged(5, at('https://a.com/cart', 300))
+    const before = await pageOf(panel, 200)
+    const after = await pageOf(panel, 400)
+    expect(after?.url).toBe('https://a.com/cart')
+    expect(after?.visitId).not.toBe(before?.visitId)
+  })
+
+  test('a reload or query change stays in the same Page Visit', async () => {
+    navigate(5, 'https://a.com/home', 100)
+    routeChanged(5, at('https://a.com/home?tab=2', 200))
+    navigate(5, 'https://a.com/home?tab=2', 300)
+    const first = await pageOf(panel, 150)
+    const last = await pageOf(panel, 400)
+    expect(last).toEqual({ visitId: first?.visitId, url: 'https://a.com/home?tab=2' })
+  })
+
+  test('an iframe request is saved with the top-level Page Visit', async () => {
+    navigate(5, 'https://a.com/home', 100)
+    expect((await pageOf(panel, 200, 3))?.url).toBe('https://a.com/home')
+  })
+
+  test('iframe navigations, iframe Route changes and malformed or unmonitored ones are ignored', async () => {
+    navigate(5, 'https://a.com/home', 100)
+    fake.chrome.webRequest.onBeforeRequest.dispatch({
+      ...request(5, 'https://ads.com/frame'),
+      type: 'sub_frame',
+      frameId: 3,
+      timeStamp: 110,
+    })
+    routeChanged(5, at('https://ads.com/frame#x', 120), 3)
+    routeChanged(5, { ...at('https://a.com/x', 130), extra: 1 })
+    routeChanged(5, at('x'.repeat(8 * 1024 + 1), 140))
+    routeChanged(6, at('https://a.com/other-tab', 150))
+    navigate(6, 'https://a.com/other-tab', 150)
+    expect((await pageOf(panel, 200))?.url).toBe('https://a.com/home')
+    expect((await landings())?.map(({ tabId, url }) => [tabId, url])).toEqual([
+      [5, 'https://a.com/home'],
+    ])
+  })
+
+  test('landings are kept in session storage and survive a service-worker restart', async () => {
+    navigate(5, 'https://a.com/home', 100)
+    await vi.waitFor(async () =>
+      expect(await landings()).toEqual([
+        { tabId: 5, url: 'https://a.com/home', at: 100, visitId: expect.any(String) },
+      ]),
+    )
+    const saved = await landings()
+    fake = installFakeChrome()
+    await chrome.storage.session.set({ [PAGE_TRACKER]: saved })
+    startBackground()
+    await savePattern('g/collect')
+    const restarted = fake.connect(monitorPortName(5))
+    expect(await pageOf(restarted, 200)).toEqual({
+      visitId: saved?.[0].visitId,
+      url: 'https://a.com/home',
+    })
+  })
+
+  test('a tab’s landings are dropped when it stops being monitored', async () => {
+    const other = fake.connect(monitorPortName(6))
+    navigate(5, 'https://a.com/home', 100)
+    navigate(6, 'https://b.com/', 100)
+    panel.disconnect()
+    await vi.waitFor(async () => expect((await landings())?.map(({ tabId }) => tabId)).toEqual([6]))
+    other.disconnect()
   })
 })

@@ -43,9 +43,14 @@ function fakePage() {
     navigator: { sendBeacon: vi.fn((_url: string, _data?: BodyInit | null) => true) },
     XMLHttpRequest: class extends FakeXhr {},
     fetch: vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response()),
+    history: { pushState: vi.fn((_data: unknown, _unused: string, _url?: string) => {}) },
   })
   // The browser's own functions, kept before the hook replaces them.
-  const network = { fetch: page.fetch, sendBeacon: page.navigator.sendBeacon }
+  const network = {
+    fetch: page.fetch,
+    sendBeacon: page.navigator.sendBeacon,
+    pushState: page.history.pushState,
+  }
   const hooked = Object.assign(page, { network })
   installPageHook(hooked as unknown as Window & typeof globalThis)
   return hooked
@@ -311,4 +316,15 @@ test('a pattern change from the bridge applies to the next request', async () =>
   page.navigator.sendBeacon('/new', 'x')
   await settled()
   expect(received.map((message) => message.url)).toEqual(['https://site.com/new'])
+})
+
+test('a pushState is still applied and, once connected, signalled to the bridge with its time', async () => {
+  const page = fakePage()
+  page.history.pushState(null, '', '/before')
+  const { received } = connect(page, [])
+  page.history.pushState({ a: 1 }, '', '/after')
+  await settled()
+  expect(page.network.pushState).toHaveBeenCalledTimes(2)
+  expect(page.network.pushState).toHaveBeenLastCalledWith({ a: 1 }, '', '/after')
+  expect(received).toEqual([{ type: 'HISTORY_PUSHED', at: expect.any(Number) }])
 })
