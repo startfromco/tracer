@@ -202,3 +202,42 @@ test('plumbing sections start collapsed with a count; expanding is remembered pe
   expect(sections()).toEqual(['Common: dl'])
   expect(screen.getByRole('button', { name: /Common/ }).getAttribute('aria-expanded')).toBe('true')
 })
+
+const pin = (key: string) =>
+  within(screen.getByText(key, { selector: 'code' }).closest('tr, div') as HTMLElement).getByRole(
+    'button',
+    { name: 'Pin parameter' },
+  )
+
+test('Pin stores the lower-cased display key in tracer:pinned-keys and toggles off again', () => {
+  show('en=page_view&ep.Page_Type=home')
+  const button = pin('Page_Type')
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(button)
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  expect(localStorage.getItem('tracer:pinned-keys')).toBe('["page_type"]')
+  fireEvent.click(button)
+  expect(localStorage.getItem('tracer:pinned-keys')).toBe('[]')
+})
+
+test('pinned parameters are highlighted top rows in Table view, above any sort, for later requests', () => {
+  const first = show('en=page_view&ep.b=1&ep.c=2')
+  fireEvent.click(pin('c'))
+  first.unmount()
+  show('en=scroll&ep.a=0&ep.b=1&ep.C=3&dl=x')
+  expect(keys()).toEqual(['C', 'en', 'a', 'b', 'dl'])
+  expect(screen.getByRole('row', { name: /^C/ }).className).toContain('bg-accent')
+  expect(screen.getByRole('row', { name: /^a/ }).className).not.toContain('bg-accent')
+  const header = screen.getByRole('columnheader', { name: /Key/ })
+  fireEvent.click(within(header).getByRole('button'))
+  fireEvent.click(within(header).getByRole('button'))
+  expect(keys()).toEqual(['C', 'en', 'dl', 'b', 'a'])
+})
+
+test('pinned parameters sit in a tinted Pinned section at the top of List view', () => {
+  localStorage.setItem('tracer:view-mode', 'card')
+  localStorage.setItem('tracer:pinned-keys', '["dl","b"]')
+  show('en=scroll&ep.a=0&ep.b=1&dl=x&dt=t')
+  expect(sections()).toEqual(['Pinned: b dl', 'Event: en a', 'Common: '])
+  expect(screen.getByRole('region', { name: 'Pinned' }).className).toContain('bg-accent')
+})

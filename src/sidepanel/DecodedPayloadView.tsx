@@ -1,4 +1,13 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, List, Search, Table2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronRight,
+  List,
+  Pin,
+  Search,
+  Table2,
+} from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { Button } from './ui/button'
@@ -20,6 +29,8 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
     localStorage.setItem(VIEW_MODE_KEY, next)
     setMode(next)
   }
+  const [pinnedKeys, togglePin] = useStoredList(PINNED_KEYS_KEY)
+  const pins = { keys: pinnedKeys, toggle: togglePin }
   const hitParams = events[index]?.params ?? []
   const params = hitParams.filter((param) => matches(param, filter))
   return (
@@ -74,9 +85,9 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
         <CopyButton text={paramsToJson(hitParams)} label="Copy all as JSON" />
       </div>
       {mode === 'table' ? (
-        <ParamsTable params={params} sections={vendor.paramSections} />
+        <ParamsTable params={params} sections={vendor.paramSections} pins={pins} />
       ) : (
-        <ParamsList params={params} vendor={vendor} filtering={filter !== ''} />
+        <ParamsList params={params} vendor={vendor} filtering={filter !== ''} pins={pins} />
       )}
     </section>
   )
@@ -84,6 +95,14 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
 
 const VIEW_MODE_KEY = 'tracer:view-mode'
 const EXPANDED_SECTIONS_KEY = 'tracer:expanded-sections'
+const PINNED_KEYS_KEY = 'tracer:pinned-keys'
+
+/** Pinned Keys are lower-cased display keys, shared by every later Payload. */
+interface Pins {
+  keys: readonly string[]
+  toggle: (key: string) => void
+}
+const pinKey = (param: DecodedParam) => param.displayKey.toLowerCase()
 
 /** A set of strings kept in `localStorage` as a JSON array; `toggle` adds or removes one. */
 function useStoredList(key: string) {
@@ -132,14 +151,24 @@ const WIDE = {
   cell: '@[35rem]/params:table-cell',
 }
 
-function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: ParamSection[] }) {
+function ParamsTable({
+  params,
+  sections,
+  pins,
+}: {
+  params: DecodedParam[]
+  sections: ParamSection[]
+  pins: Pins
+}) {
   const plumbing = new Set(sections.filter((s) => s.plumbing).map((s) => s.id))
   const [sort, setSort] = useState<keyof typeof NEXT_SORT>('none')
   const direction = sort === 'descending' ? -1 : 1
-  const rows =
+  const sorted =
     sort === 'none'
       ? params
       : [...params].sort((a, b) => direction * a.displayKey.localeCompare(b.displayKey))
+  const pinned = (param: DecodedParam) => pins.keys.includes(pinKey(param))
+  const rows = [...sorted.filter(pinned), ...sorted.filter((p) => !pinned(p))]
   const SortIcon = SORT_ICON[sort]
   return (
     <div className="@container/params">
@@ -164,14 +193,15 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
           </tr>
         </thead>
         <tbody className={cn('block', WIDE.body)}>
-          {rows.map((param, i) => (
+          {rows.map((param) => (
             <tr
-              // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-              key={i}
+              // Keys may repeat within a Hit; the reading-order index keeps focus through re-sorts.
+              key={params.indexOf(param)}
               className={cn(
                 'group block border-t',
                 WIDE.row,
                 plumbing.has(param.section) && 'text-muted-foreground',
+                pinned(param) && 'bg-accent',
               )}
             >
               <td className={cn('block px-2 pt-1 align-top @[35rem]/params:pb-1', WIDE.cell)}>
@@ -198,7 +228,7 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
                     {param.decodedValue}
                   </span>
                 </Tooltip>
-                <RowActions param={param} />
+                <RowActions param={param} pins={pins} />
               </td>
             </tr>
           ))}
@@ -208,32 +238,48 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
   )
 }
 
-/** Grouped by the Vendor's reading-order sections; JSON values sit in a scrollable block. */
+/** Grouped by the Vendor's reading-order sections, Pinned first; JSON values sit in a scrollable block. */
 function ParamsList({
   params,
   vendor,
   filtering,
+  pins,
 }: {
   params: DecodedParam[]
   vendor: Vendor
   filtering: boolean
+  pins: Pins
 }) {
   const [expanded, toggleExpanded] = useStoredList(EXPANDED_SECTIONS_KEY)
+  const pinned = params.filter((p) => pins.keys.includes(pinKey(p)))
+  const unpinned = params.filter((p) => !pinned.includes(p))
+  const sections = [
+    { id: 'pinned', title: 'Pinned', plumbing: false, rows: pinned },
+    ...vendor.paramSections.map((s) => ({
+      ...s,
+      rows: unpinned.filter((p) => p.section === s.id),
+    })),
+  ]
   return (
     <div className="flex flex-col gap-2">
-      {vendor.paramSections.map((section) => {
-        const rows = params.filter((p) => p.section === section.id)
+      {sections.map((section) => {
+        const { rows } = section
         if (rows.length === 0) return null
         const id = `${vendor.id}:${section.id}`
         const open = !section.plumbing || filtering || expanded.includes(id)
+        const tinted = section === sections[0]
         const heading = (
           <>
             {section.title} <span className="font-normal text-muted-foreground">{rows.length}</span>
           </>
         )
         return (
-          <section key={section.id} aria-label={section.title} className="border">
-            <h3 className="bg-muted px-2 py-1 text-xs font-semibold">
+          <section
+            key={section.id}
+            aria-label={section.title}
+            className={cn('border', tinted && 'bg-accent')}
+          >
+            <h3 className={cn('px-2 py-1 text-xs font-semibold', !tinted && 'bg-muted')}>
               {section.plumbing ? (
                 <button
                   type="button"
@@ -269,7 +315,7 @@ function ParamsList({
                         </pre>
                       )}
                     </dd>
-                    <RowActions param={param} />
+                    <RowActions param={param} pins={pins} />
                   </div>
                 ))}
               </dl>
@@ -281,10 +327,26 @@ function ParamsList({
   )
 }
 
-/** Floats over the row's top-right corner, shown on hover or focus. */
-function RowActions({ param }: { param: DecodedParam }) {
+/** Pin and Copy value float over the row's top-right corner, shown on hover or focus. */
+function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
+  const pinned = pins.keys.includes(pinKey(param))
   return (
-    <div className="absolute top-0.5 right-0.5 bg-background opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+    <div
+      className={cn(
+        'absolute top-0.5 right-0.5 flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+        pinned ? 'bg-accent' : 'bg-background',
+      )}
+    >
+      <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
+        <Button
+          variant="icon"
+          aria-label="Pin parameter"
+          aria-pressed={pinned}
+          onClick={() => pins.toggle(pinKey(param))}
+        >
+          <Pin />
+        </Button>
+      </Tooltip>
       <CopyButton text={param.decodedValue} label="Copy value" />
     </div>
   )
