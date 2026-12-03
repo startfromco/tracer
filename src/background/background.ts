@@ -131,8 +131,9 @@ export function startBackground(): void {
       console.error('saving a Captured Request failed', err)
       return untrack(request)
     }
-    // Announced before the in-flight copy goes, so a panel swaps it in place.
-    tell(request.tabId, { type: 'REQUEST_CAPTURED', id: request.id })
+    // Every panel lists every tab's history. Announced before the in-flight copy goes, so a panel swaps it in place.
+    const captured: BackgroundMessage = { type: 'REQUEST_CAPTURED', id: request.id }
+    for (const ports of monitored.values()) for (const port of ports) port.postMessage(captured)
     untrack(request)
   }
 

@@ -194,6 +194,15 @@ test('a failed request is saved with its error', async () => {
   expect(saved).not.toHaveProperty('statusCode')
 })
 
+test('a saved request is announced to the panels of every monitored tab', async () => {
+  await savePattern('g/collect')
+  const own = fake.connect(monitorPortName(5))
+  const other = fake.connect(monitorPortName(6))
+  observe(request(5, 'https://a.com/g/collect'))
+  const [message] = await announced(own, 1)
+  expect(await announced(other, 1)).toEqual([message])
+})
+
 test('requests on other tabs or matching no pattern are not saved', async () => {
   await savePattern('g/collect')
   const port = fake.connect(monitorPortName(5))
