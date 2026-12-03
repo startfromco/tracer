@@ -75,7 +75,7 @@ export function HistorySidebar({
       {pinned.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
         <div role="group" aria-label="Pinned" className="divide-y border-b">
-          <p aria-hidden className="bg-muted px-2 py-1 text-xs font-semibold">
+          <p aria-hidden className="bg-muted px-2 py-1 font-semibold">
             Pinned
           </p>
           {pinned.map(row)}
@@ -83,7 +83,7 @@ export function HistorySidebar({
       )}
       {days.map((day) => (
         <div key={day.label} role="presentation">
-          <p className="border-b bg-muted px-2 py-1 text-xs font-semibold">{day.label}</p>
+          <p className="border-b bg-muted px-2 py-1 font-semibold">{day.label}</p>
           {day.sections.map((section) => (
             <Section
               key={section.key}
@@ -264,7 +264,7 @@ export function HistoryFilters({
               list?.querySelector<HTMLElement>('[role="option"]')
             row?.focus()
           }}
-          className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
+          className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
         />
         {search.trim() && (
           <span className="text-xs tabular-nums">
