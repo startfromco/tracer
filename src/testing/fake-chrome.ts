@@ -41,8 +41,23 @@ export class FakePort {
 }
 
 export function installFakeChrome() {
-  const store: Record<string, unknown> = {}
   const onChanged = new FakeEvent()
+
+  /** A `chrome.storage` area that reports its writes through the shared onChanged. */
+  function area(name: 'local' | 'session') {
+    const store: Record<string, unknown> = {}
+    return {
+      get: vi.fn(async (key: string) => (key in store ? { [key]: store[key] } : {})),
+      set: vi.fn(async (items: Record<string, unknown>) => {
+        const changes: Record<string, chrome.storage.StorageChange> = {}
+        for (const [key, newValue] of Object.entries(items)) {
+          changes[key] = { oldValue: store[key], newValue }
+          store[key] = newValue
+        }
+        onChanged.dispatch(changes, name)
+      }),
+    }
+  }
   const onConnect = new FakeEvent()
 
   /** Connects to the background as `sender` would; returns the caller's end. */
@@ -78,20 +93,7 @@ export function installFakeChrome() {
       unregisterContentScripts: vi.fn(async (_?: chrome.scripting.ContentScriptFilter) => {}),
       executeScript: vi.fn(async (_: chrome.scripting.ScriptInjection<unknown[], unknown>) => []),
     },
-    storage: {
-      onChanged,
-      local: {
-        get: vi.fn(async (key: string) => (key in store ? { [key]: store[key] } : {})),
-        set: vi.fn(async (items: Record<string, unknown>) => {
-          const changes: Record<string, chrome.storage.StorageChange> = {}
-          for (const [key, newValue] of Object.entries(items)) {
-            changes[key] = { oldValue: store[key], newValue }
-            store[key] = newValue
-          }
-          onChanged.dispatch(changes, 'local')
-        }),
-      },
-    },
+    storage: { onChanged, local: area('local'), session: area('session') },
     webRequest: {
       onBeforeRequest: new FakeEvent(),
       onSendHeaders: new FakeEvent(),

@@ -4,13 +4,16 @@ import { firstMatch } from '../domain/match'
 import { type BackgroundMessage, type PanelMessage, tabIdFromPortName } from '../domain/messages'
 import {
   isPageRequestObserved,
+  isRouteChanged,
   REQUEST_BODY_LIMIT,
   type TabMonitoringMessage,
 } from '../domain/page-messages'
+import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
 import { putCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
+import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
 
@@ -36,6 +39,18 @@ export function startBackground(): void {
   readActivePatterns().then((initial) => {
     if (!patternsChanged) patterns = initial
   })
+
+  // Page Visit landings (SOURCE §10.1): changes chain on the read, so each write sees the last.
+  let landings: Promise<PageLanding[]> = readPageLandings().catch(() => [])
+  const updateLandings = (change: (current: PageLanding[]) => PageLanding[]) => {
+    landings = landings.then(async (current) => {
+      const next = change(current)
+      await writePageLandings(next).catch((err) => console.error('saving landings failed', err))
+      return next
+    })
+  }
+  const land = (tabId: number, url: string, at: number) =>
+    updateLandings((current) => addLanding(current, { tabId, url, at }, () => crypto.randomUUID()))
 
   const disableGlobally = () => {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false })
@@ -97,6 +112,7 @@ export function startBackground(): void {
 
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
     if (!monitored.has(details.tabId)) return
+    if (details.type === 'main_frame') land(details.tabId, details.url, details.timeStamp)
     const matchedPattern = firstMatch(details.url, patterns)
     if (!matchedPattern) return
     correlator.webRequestStarted({
@@ -126,7 +142,9 @@ export function startBackground(): void {
     // Its pattern was removed while it was in flight.
     if (!firstMatch(request.url, patterns)) return untrack(request)
     try {
-      await putCapturedRequest(request)
+      // Iframe requests share the tab id, so they land in the top-level Page Visit too.
+      const page = visitAt(await landings, request.tabId, request.sentAt)
+      await putCapturedRequest(page ? { ...request, page } : request)
     } catch (err) {
       console.error('saving a Captured Request failed', err)
       return untrack(request)
@@ -194,6 +212,7 @@ export function startBackground(): void {
       ports?.delete(port)
       if (ports?.size === 0) {
         monitored.delete(tabId)
+        updateLandings((current) => current.filter((landing) => landing.tabId !== tabId))
         tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
       }
       if (monitored.size === 0) {
@@ -209,6 +228,8 @@ export function startBackground(): void {
     const tabId = sender.tab?.id
     if (sender.id !== chrome.runtime.id || tabId === undefined) return
     if (message?.type === 'IS_TAB_MONITORED') sendResponse(monitored.has(tabId))
+    else if (monitored.has(tabId) && sender.frameId === 0 && isRouteChanged(message))
+      land(tabId, message.url, message.at)
     else if (monitored.has(tabId) && isPageRequestObserved(message)) {
       // The page-hook filters too, but it runs in the page and is not trusted.
       const matchedPattern = firstMatch(message.url, patterns)

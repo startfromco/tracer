@@ -1,4 +1,5 @@
 import { detectValueType, splitHits } from './hit'
+import type { PageVisitRef } from './page-visits'
 
 /** One observed request that matched an active Match Pattern (GLOSSARY: Captured Request). */
 export interface CapturedRequest {
@@ -33,6 +34,8 @@ export interface CapturedRequest {
   /** Chrome's error string when the request failed, e.g. `net::ERR_BLOCKED_BY_CLIENT`. */
   error?: string
   recordingId?: string
+  /** The top-level Page Visit active at Sent Time; absent if the tab had no landing yet. */
+  page?: PageVisitRef
 }
 
 export interface HttpHeader {
@@ -84,9 +87,16 @@ export function isCapturedRequest(value: unknown): value is CapturedRequest {
     [record.requestHeadersSource, record.responseHeadersSource].every(
       (source) => source === undefined || source === 'pageHook',
     ) &&
-    (record.responseBodyTruncated === undefined || record.responseBodyTruncated === true)
+    (record.responseBodyTruncated === undefined || record.responseBodyTruncated === true) &&
+    (record.page === undefined || isPageVisitRef(record.page))
   )
 }
+
+const isPageVisitRef = (value: unknown) =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as PageVisitRef).visitId === 'string' &&
+  typeof (value as PageVisitRef).url === 'string'
 
 const isOptionalHeaders = (value: unknown) =>
   value === undefined ||
