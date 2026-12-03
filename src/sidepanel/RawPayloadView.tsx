@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { hitPairs, safeDecode, splitHits } from '../domain/hit'
+import { detectValueType, hitPairs, safeDecode, splitHits } from '../domain/hit'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
@@ -12,13 +12,8 @@ export function RawPayloadView({ payload }: { payload: string }) {
   return <CodeBlock text={payload} label="Copy payload" />
 }
 
-function prettyJson(text: string): string | undefined {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2)
-  } catch {
-    return undefined
-  }
-}
+/** Pretty-printed when `text` is a JSON object or array. */
+const prettyJson = (text: string) => detectValueType(text).prettyValue
 
 /** `text` in mono, pretty-printed and highlighted when it is JSON, with a Copy button. */
 export function CodeBlock({
