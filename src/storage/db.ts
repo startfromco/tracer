@@ -1,14 +1,15 @@
 import { type DBSchema, openDB } from 'idb'
 import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
+import { isRecording, type Recording } from '../domain/recording'
 
-// Layout decided in #7. Recordings and snapshots stay `unknown` until their milestone.
+// Layout decided in #7. Snapshots stay `unknown` until their ticket.
 interface TracerDb extends DBSchema {
   'captured-requests': {
     key: string
     value: CapturedRequest
     indexes: { 'by-sentAt': number; 'by-recordingId': string }
   }
-  recordings: { key: string; value: unknown }
+  recordings: { key: string; value: Recording }
   snapshots: { key: string; value: unknown; indexes: { 'by-recordingId': string } }
 }
 
@@ -66,4 +67,27 @@ export async function listCapturedRequests(): Promise<CapturedRequest[]> {
     .filter(isCapturedRequest)
     .filter((request) => request.recordingId === undefined)
     .reverse()
+}
+
+/** Only the background calls this (ADR-0007). Adds or replaces the Recording with its id. */
+export async function putRecording(recording: Recording): Promise<void> {
+  const db = await openTracerDb()
+  await db.put('recordings', recording)
+  db.close()
+}
+
+/** A malformed record reads as missing. */
+export async function getRecording(id: string): Promise<Recording | undefined> {
+  const db = await openTracerDb()
+  const recording: unknown = await db.get('recordings', id)
+  db.close()
+  return isRecording(recording) ? recording : undefined
+}
+
+/** Every Recording, newest start first; malformed records are skipped. */
+export async function listRecordings(): Promise<Recording[]> {
+  const db = await openTracerDb()
+  const records: unknown[] = await db.getAll('recordings')
+  db.close()
+  return records.filter(isRecording).sort((a, b) => b.startedAt - a.startedAt)
 }

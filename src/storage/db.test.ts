@@ -2,7 +2,15 @@ import 'fake-indexeddb/auto'
 import { openDB } from 'idb'
 import { expect, test } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
-import { getCapturedRequest, listCapturedRequests, putCapturedRequest } from './db'
+import type { Recording } from '../domain/recording'
+import {
+  getCapturedRequest,
+  getRecording,
+  listCapturedRequests,
+  listRecordings,
+  putCapturedRequest,
+  putRecording,
+} from './db'
 
 const request: CapturedRequest = {
   id: 'r1',
@@ -53,4 +61,28 @@ test('the history lists every request without a Recording, newest Sent Time firs
   expect(ids.filter((id) => id === 'new' || id === 'old')).toEqual(['new', 'old'])
   expect(ids).not.toContain('recorded')
   expect(ids).not.toContain('broken')
+})
+
+const recording: Recording = {
+  id: 'rec1',
+  tabId: 7,
+  url: 'https://a.com/',
+  name: 'a.com – 30 Oct 2026, 14:05',
+  startedAt: 1000,
+}
+
+test('a saved Recording reads back by id, and an update replaces it', async () => {
+  await putRecording(recording)
+  await putRecording({ ...recording, stoppedAt: 2000 })
+  expect(await getRecording('rec1')).toEqual({ ...recording, stoppedAt: 2000 })
+})
+
+test('Recordings list newest start first, skipping malformed records', async () => {
+  await putRecording(recording)
+  await putRecording({ ...recording, id: 'rec2', startedAt: 3000 })
+  const db = await openDB('tracer')
+  await db.put('recordings', { id: 'broken', startedAt: 'soon' })
+  db.close()
+  expect((await listRecordings()).map(({ id }) => id)).toEqual(['rec2', 'rec1'])
+  expect(await getRecording('broken')).toBeUndefined()
 })
