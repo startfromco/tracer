@@ -12,7 +12,8 @@
     "check": "biome check --write .",
     "prepare": "lefthook install",
     "test": "vitest run",
-    "verify": "biome check . && tsc --noEmit && vitest run && vite build"
+    "verify": "biome check . && tsc --noEmit && vitest run && vite build",
+    "package": "pnpm verify && node scripts/package.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4",
