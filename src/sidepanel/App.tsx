@@ -12,6 +12,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import { groupHistory, visibleRows } from '../domain/history'
+import { filterHistory, historyKinds } from '../domain/history-search'
 import {
   type BackgroundMessage,
   monitorPortName,
@@ -20,7 +21,7 @@ import {
 } from '../domain/messages'
 import { getCapturedRequest, listCapturedRequests } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
-import { HistorySidebar, type Row } from './HistorySidebar'
+import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
 import { RequestDetails } from './RequestDetails'
@@ -71,13 +72,19 @@ export function App({ tabId }: { tabId: number }) {
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const [search, setSearch] = useState('')
+  const [chosenKind, setKind] = useState<string>()
+  const kinds = historyKinds(all)
+  // A kind whose chips are gone no longer filters.
+  const kind = kinds.length > 1 ? chosenKind : undefined
+  const filtered = filterHistory(all, search, kind)
   // Pinned entries sit in their own section above the days.
-  const pinnedRows = all.filter((request) => pinnedIds.includes(request.id))
+  const pinnedRows = filtered.filter((request) => pinnedIds.includes(request.id))
   const days = groupHistory(
-    all.filter((request) => !pinnedIds.includes(request.id)),
+    filtered.filter((request) => !pinnedIds.includes(request.id)),
     Date.now(),
   )
-  // Stepping walks the shown order and skips collapsed sections.
+  // Stepping walks the shown, filtered order and skips collapsed sections.
   const requests = [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
@@ -236,6 +243,7 @@ export function App({ tabId }: { tabId: number }) {
             style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
               if (wide || event.key !== 'Escape') return
+              if (search) return setSearch('')
               setSidebarOpen(false)
               sidebarToggle.current?.focus()
             }}
@@ -252,6 +260,15 @@ export function App({ tabId }: { tabId: number }) {
                 port.current?.postMessage(clear)
               }}
               onPaste={() => setPasting(true)}
+            />
+            <HistoryFilters
+              search={search}
+              onSearch={setSearch}
+              visible={filtered.length}
+              total={all.length}
+              kinds={kinds}
+              kind={kind}
+              onKind={setKind}
             />
             <HistorySidebar
               days={days}

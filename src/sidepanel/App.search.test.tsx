@@ -1,0 +1,120 @@
+import 'fake-indexeddb/auto'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { CapturedRequest } from '../domain/captured-request'
+import { putCapturedRequest } from '../storage/db'
+import { installFakeChrome } from '../testing/fake-chrome'
+import { App } from './App'
+
+let wide = true
+
+// jsdom has no matchMedia; this one answers the 560px breakpoint with `wide`.
+window.matchMedia = (query: string) =>
+  ({
+    matches: query === '(min-width: 560px)' && wide,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  wide = true
+  installFakeChrome()
+  localStorage.clear()
+})
+
+const base = { tabId: 3, query: '', matchedPattern: 'a.com', resourceType: 'xmlhttprequest' }
+const ga4 = (id: string, en: string, sentAt: number): CapturedRequest => ({
+  ...base,
+  id,
+  method: 'POST',
+  url: `https://a.com/g/collect?v=2&en=${en}`,
+  query: `v=2&en=${en}`,
+  sentAt,
+})
+const api = (id: string, sentAt: number): CapturedRequest => ({
+  ...base,
+  id,
+  method: 'GET',
+  url: `https://a.com/${id}`,
+  sentAt,
+})
+
+/** Saves the requests, renders the panel and waits for every row. */
+async function open(...requests: CapturedRequest[]) {
+  for (const request of requests) await putCapturedRequest(request)
+  render(<App tabId={3} />)
+  if (!wide) fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(requests.length))
+}
+
+const rows = () =>
+  screen.getAllByRole('option').map((option) => option.querySelector('[data-title]')?.textContent)
+const searchBox = () => screen.getByRole('searchbox')
+const type = (text: string) => fireEvent.change(searchBox(), { target: { value: text } })
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+
+test('typing an event name keeps only matching rows and shows visible of total', async () => {
+  await open(ga4('a', 'page_view', 1000), ga4('b', 'add_to_cart', 2000), api('cart', 3000))
+  expect(searchBox().getAttribute('placeholder')).toBe('Search 3 requests…')
+  expect(screen.queryByText('1 of 3')).toBeNull()
+  type('PAGE_v')
+  expect(rows()).toEqual(['page_view'])
+  expect(screen.getByText('1 of 3')).toBeDefined()
+})
+
+test('ArrowDown in the search field focuses the selected row, or the first row', async () => {
+  await open(api('one', 1000), api('two', 2000))
+  fireEvent.keyDown(searchBox(), { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(screen.getAllByRole('option')[0])
+  fireEvent.click(screen.getAllByRole('option')[1])
+  searchBox().focus()
+  fireEvent.keyDown(searchBox(), { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(screen.getAllByRole('option')[1])
+  type('one')
+  fireEvent.keyDown(searchBox(), { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(screen.getByRole('option'))
+})
+
+test('filter chips appear only when the history holds more than one kind', async () => {
+  await open(api('one', 1000), api('two', 2000))
+  expect(screen.queryByRole('radio', { name: 'All' })).toBeNull()
+})
+
+test('the kind chips filter the list and combine with the search', async () => {
+  await open(ga4('a', 'page_view', 1000), ga4('b', 'add_to_cart', 2000), api('cart', 3000))
+  const chip = (name: string) => screen.getByRole('radio', { name })
+  expect(chip('All').getAttribute('aria-checked')).toBe('true')
+  expect(screen.queryByRole('radio', { name: 'Adobe' })).toBeNull()
+  fireEvent.click(chip('GA4'))
+  expect(chip('GA4').getAttribute('aria-checked')).toBe('true')
+  expect(rows()).toEqual(['add_to_cart', 'page_view'])
+  type('cart')
+  expect(rows()).toEqual(['add_to_cart'])
+  fireEvent.click(chip('API'))
+  expect(rows()).toEqual(['/cart'])
+  fireEvent.click(chip('All'))
+  expect(rows()).toEqual(['/cart', 'add_to_cart'])
+})
+
+test('j and k step through the filtered list only', async () => {
+  await open(api('one', 1000), api('skip', 2000), api('done', 3000))
+  type('one')
+  expect(title()).toBe('/done')
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/one')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/done')
+})
+
+test('in the narrow overlay Escape clears a search first, then closes the overlay', async () => {
+  wide = false
+  await open(api('one', 1000), api('two', 2000))
+  type('one')
+  fireEvent.keyDown(searchBox(), { key: 'Escape' })
+  expect((searchBox() as HTMLInputElement).value).toBe('')
+  expect(rows()).toHaveLength(2)
+  fireEvent.keyDown(searchBox(), { key: 'Escape' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
