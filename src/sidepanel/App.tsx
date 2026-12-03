@@ -11,6 +11,7 @@ import {
 import { detectVendor } from '../domain/vendors'
 import { getCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
+import { DecodedPayloadView } from './DecodedPayloadView'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RawPayloadView } from './RawPayloadView'
 import { useTheme } from './theme'
@@ -129,11 +130,12 @@ function Details({
     <ul>
       {requests.map((request) => {
         const payload = requestPayload(request)
+        const vendor = detectVendor(request.url, payload)
         return (
           <li key={request.id} className="font-mono text-xs">
             <span>{request.method}</span> <span>{request.url}</span>{' '}
-            {detectVendor(request.url, payload) ? (
-              <code>{payload}</code>
+            {vendor ? (
+              <DecodedPayloadView vendor={vendor} payload={payload} />
             ) : (
               <RawPayloadView payload={payload} />
             )}

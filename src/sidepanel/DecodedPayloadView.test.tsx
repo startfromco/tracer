@@ -1,0 +1,39 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { ga4Vendor } from '../domain/ga4'
+import { DecodedPayloadView } from './DecodedPayloadView'
+import { TooltipProvider } from './ui/tooltip'
+
+const writeText = vi.fn((_: string) => Promise.resolve())
+
+beforeEach(() => {
+  writeText.mockClear()
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+})
+
+const view = (payload: string) => (
+  <TooltipProvider>
+    <DecodedPayloadView vendor={ga4Vendor} payload={payload} />
+  </TooltipProvider>
+)
+const show = (payload: string) => render(view(payload))
+
+/** Display keys of the table rows, top to bottom. */
+const keys = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0].querySelector('code')?.textContent)
+
+test('a Hit is a table of parameters: display key, its label, and the value', () => {
+  show('en=page_view&ep.page_type=home&dl=https%3A%2F%2Fa.com%2F')
+  expect(screen.getByRole('columnheader', { name: /Key/ })).toBeDefined()
+  expect(screen.getByRole('columnheader', { name: 'Value' })).toBeDefined()
+  const row = screen.getByRole('row', { name: /page_type/ })
+  expect(within(row).getByText('home')).toBeDefined()
+  expect(keys()).toEqual(['en', 'page_type', 'dl'])
+  expect(screen.getByText('https://a.com/')).toBeDefined()
+  expect(
+    within(screen.getByRole('row', { name: /dl/ })).getByText('Document location'),
+  ).toBeDefined()
+})
