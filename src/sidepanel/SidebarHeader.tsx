@@ -1,6 +1,7 @@
 import { ClipboardPaste, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
+import { timeWithSeconds } from './HistorySidebar'
 import { describeRequest } from './RequestDetails'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
@@ -37,7 +38,7 @@ export function SidebarHeader({
   const status = !capturing
     ? 'Not capturing'
     : last
-      ? `Capturing · last ${describeRequest(last).title} at ${new Date(last.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}`
+      ? `Capturing · last ${describeRequest(last).title} at ${timeWithSeconds(last.sentAt)}`
       : 'Capturing · waiting for a matching request'
   return (
     <header className="border-b px-2 py-1.5">

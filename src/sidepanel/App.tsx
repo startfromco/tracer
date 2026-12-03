@@ -295,6 +295,7 @@ export function App({ tabId }: { tabId: number }) {
               onSelect={select}
               onPick={() => wide || setSidebarOpen(false)}
               pinned={pinnedRows}
+              order={requests}
               onTogglePin={(id) =>
                 setPinnedIds(
                   pinnedIds.includes(id) ? pinnedIds.filter((p) => p !== id) : [...pinnedIds, id],

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
-import { type HistoryDay, type HistorySection, visibleRows } from '../domain/history'
+import type { HistoryDay, HistorySection } from '../domain/history'
 import { describeRequest } from './RequestDetails'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -12,8 +12,14 @@ import { Tooltip } from './ui/tooltip'
 /** A Captured Request in the list; `inFlight` until its saved record replaces it. */
 export type Row = CapturedRequest & { inFlight?: true }
 
-const timeWithSeconds = (time: number) =>
-  new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+/** HH:MM:SS, as the history rows and the capture lamp show times. */
+export const timeWithSeconds = (time: number) =>
+  new Date(time).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
 
 /**
  * The history list (SOURCE.md §10.3): a Pinned section, then days, then collapsible Page Visit
@@ -27,6 +33,7 @@ export function HistorySidebar({
   onSelect,
   onPick,
   pinned,
+  order,
   onTogglePin,
 }: {
   days: HistoryDay<Row>[]
@@ -37,12 +44,13 @@ export function HistorySidebar({
   onPick: () => void
   /** Pinned entries, kept out of `days`. */
   pinned: Row[]
+  /** The rows in the order the arrow keys walk. */
+  order: Row[]
   onTogglePin: (id: string) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const step = (row: Row, by: 1 | -1) => {
-    const rows = [...pinned, ...visibleRows(days, collapsed)]
-    const next = rows[rows.indexOf(row) + by]
+    const next = order[order.indexOf(row) + by]
     if (!next) return
     onSelect(next)
     // Focus moves with the selection.

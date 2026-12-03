@@ -778,6 +778,7 @@ test('the history groups requests by day, then by Page Visit with its path, star
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    hour12: false,
   })
   expect(visit.textContent).toContain(`${started} · shop.com · 2 analytics · 1 API`)
   const section = screen.getByRole('group', { name: '/' })
