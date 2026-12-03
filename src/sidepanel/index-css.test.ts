@@ -1,0 +1,49 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+
+// Vitest blanks CSS imports, so read the stylesheet and DESIGN.md from disk.
+const css = readFileSync('src/sidepanel/index.css', 'utf8')
+const design = readFileSync('DESIGN.md', 'utf8')
+
+/** The `colors:` block of DESIGN.md's front matter, as name → hex. */
+const designColors = Object.fromEntries(
+  [...design.matchAll(/^ {2}([a-z-]+): "(#[0-9a-f]{6})"$/gm)].map(([, name, hex]) => [name, hex]),
+)
+
+/** Declarations inside the first `selector {` … `}` block. */
+function block(selector: string): string {
+  const start = css.indexOf(`${selector} {`)
+  expect(start, `${selector} block`).toBeGreaterThanOrEqual(0)
+  return css.slice(start, css.indexOf('}', start))
+}
+
+test('every DESIGN.md colour is a light token on :root and a dark token on .dark', () => {
+  const light = Object.entries(designColors).filter(([name]) => !name.endsWith('-dark'))
+  expect(light.length).toBeGreaterThan(5)
+  for (const [name, hex] of light) {
+    expect(block(':root')).toContain(`--${name}: ${hex};`)
+    expect(block('.dark')).toContain(`--${name}: ${designColors[`${name}-dark`] ?? hex};`)
+  }
+})
+
+test('all radii are 0 and nothing is translucent', () => {
+  expect(block(':root')).toContain('--radius: 0;')
+  expect(css).not.toMatch(/backdrop-filter|rgba\(|opacity:/)
+})
+
+test('main-pane padding is 12px from 560px up and 8px below', () => {
+  expect(css).toMatch(/\.main-pane \{[^}]*padding: 8px;/)
+  expect(css).toMatch(/@media \(width >= 560px\) \{\s*\.main-pane \{[^}]*padding: 12px;/)
+})
+
+test('reduced motion drops layout and transform transitions', () => {
+  expect(css).toMatch(
+    /@media \(prefers-reduced-motion: reduce\) \{[^@]*transition-property: opacity, color, background-color, border-color !important;/,
+  )
+})
+
+test('higher contrast strengthens muted text and hairlines', () => {
+  expect(css).toMatch(/@media \(prefers-contrast: more\) \{[^@]*--text-muted: var\(--text\);/)
+  expect(css).toMatch(/@media \(prefers-contrast: more\) \{[^@]*--border: var\(--text-muted\);/)
+})

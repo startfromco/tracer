@@ -16,17 +16,29 @@ beforeEach(() => {
   startBackground()
 })
 
+let nextRequestId = 0
+
 const request = (tabId: number, url: string, method = 'GET') =>
   ({
-    requestId: '1',
+    requestId: String(++nextRequestId),
     tabId,
     url,
     method,
+    type: 'xmlhttprequest',
     timeStamp: 1000,
   }) as chrome.webRequest.OnBeforeRequestDetails
 
+/** Sends `details` through Chrome's events for a request that completes with 204. */
 function observe(details: chrome.webRequest.OnBeforeRequestDetails) {
-  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  const { webRequest } = fake.chrome
+  webRequest.onBeforeRequest.dispatch(details)
+  webRequest.onSendHeaders.dispatch({ ...details, requestHeaders: [] })
+  webRequest.onCompleted.dispatch({
+    ...details,
+    statusCode: 204,
+    statusLine: 'HTTP/1.1 204 No Content',
+    responseHeaders: [],
+  })
 }
 
 /** Waits until the panel end of `port` has received `count` messages in all. */
@@ -64,17 +76,32 @@ test('the toolbar icon enables the panel for that tab, then opens it without awa
   )
 })
 
-test('webRequest is observed only while a panel is connected', () => {
-  const { onBeforeRequest } = fake.chrome.webRequest
-  expect(onBeforeRequest.hasListeners()).toBe(false)
-  const first = fake.connect(monitorPortName(1))
-  const second = fake.connect(monitorPortName(2))
-  expect(onBeforeRequest.hasListeners()).toBe(true)
-  first.disconnect()
-  expect(onBeforeRequest.hasListeners()).toBe(true)
-  second.disconnect()
-  expect(onBeforeRequest.hasListeners()).toBe(false)
-})
+const WEB_REQUEST_EVENTS = [
+  ['onBeforeRequest', ['requestBody']],
+  ['onSendHeaders', ['requestHeaders', 'extraHeaders']],
+  ['onCompleted', ['responseHeaders', 'extraHeaders']],
+  ['onErrorOccurred', undefined],
+] as const
+
+test.each(WEB_REQUEST_EVENTS)(
+  '%s is observed for every URL and type only while a panel is connected',
+  (event, extraInfo) => {
+    const target = fake.chrome.webRequest[event]
+    const addListener = vi.spyOn(target, 'addListener')
+    expect(target.hasListeners()).toBe(false)
+    const first = fake.connect(monitorPortName(1))
+    const second = fake.connect(monitorPortName(2))
+    expect(target.hasListeners()).toBe(true)
+    expect(addListener).toHaveBeenCalledTimes(1)
+    expect(addListener.mock.calls[0].slice(1)).toEqual(
+      extraInfo ? [{ urls: ['<all_urls>'] }, extraInfo] : [{ urls: ['<all_urls>'] }],
+    )
+    first.disconnect()
+    expect(target.hasListeners()).toBe(true)
+    second.disconnect()
+    expect(target.hasListeners()).toBe(false)
+  },
+)
 
 test('a port from a content script is refused', () => {
   const port = fake.connect(monitorPortName(1), {
@@ -108,6 +135,49 @@ test('a matching request on the monitored tab is saved and announced by id', asy
     sentAt: 1000,
     matchedPattern: 'g/collect',
   })
+})
+
+test('a completed request is saved with its type, headers and status', async () => {
+  await savePattern('b/ss')
+  const port = fake.connect(monitorPortName(5))
+  const details = { ...request(5, 'https://a.com/b/ss/x', 'PUT'), type: 'image' as const }
+  const { webRequest } = fake.chrome
+  webRequest.onBeforeRequest.dispatch(details)
+  webRequest.onSendHeaders.dispatch({
+    ...details,
+    requestHeaders: [{ name: 'Cookie', value: 's=1' }],
+  })
+  expect(port.peer.sent).toEqual([])
+  webRequest.onCompleted.dispatch({
+    ...details,
+    statusCode: 200,
+    statusLine: 'HTTP/1.1 200 OK',
+    responseHeaders: [{ name: 'Set-Cookie', value: 's=2' }],
+  })
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    method: 'PUT',
+    resourceType: 'image',
+    requestHeaders: [{ name: 'Cookie', value: 's=1' }],
+    statusCode: 200,
+    statusLine: 'HTTP/1.1 200 OK',
+    responseHeaders: [{ name: 'Set-Cookie', value: 's=2' }],
+  })
+})
+
+test('a failed request is saved with its error', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  const details = request(5, 'https://a.com/g/collect')
+  fake.chrome.webRequest.onBeforeRequest.dispatch(details)
+  fake.chrome.webRequest.onErrorOccurred.dispatch({
+    ...details,
+    error: 'net::ERR_BLOCKED_BY_CLIENT',
+  })
+  const [message] = await announced(port, 1)
+  const saved = await getCapturedRequest((message as { id: string }).id)
+  expect(saved).toMatchObject({ error: 'net::ERR_BLOCKED_BY_CLIENT' })
+  expect(saved).not.toHaveProperty('statusCode')
 })
 
 test('requests on other tabs or matching no pattern are not saved', async () => {
@@ -240,4 +310,59 @@ test('page observations from a monitored tab arrive checked; malformed or stray 
   fromBridge(6, observation)
   fromBridge(5, observation)
   expect(observed.mock.calls).toEqual([[5, observation]])
+})
+
+test('a deleted pattern stops capture at once', async () => {
+  await chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect', 'b/ss'] } })
+  const port = fake.connect(monitorPortName(5))
+  await savePattern('b/ss')
+  observe(request(5, 'https://a.com/g/collect?deleted'))
+  observe(request(5, 'https://a.com/b/ss?kept'))
+  const [message] = await announced(port, 1)
+  expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/b/ss?kept',
+    matchedPattern: 'b/ss',
+  })
+})
+
+async function savedBody(requestBody: chrome.webRequest.OnBeforeRequestDetails['requestBody']) {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  observe({ ...request(5, 'https://a.com/g/collect', 'POST'), requestBody })
+  const [message] = await announced(port, 1)
+  return (await getCapturedRequest((message as { id: string }).id))?.requestBody
+}
+
+test('a form body is saved URL-encoded', async () => {
+  expect(await savedBody({ formData: { en: ['page view'], ep: ['a', 'b&c'] } })).toBe(
+    'en=page+view&ep=a&ep=b%26c',
+  )
+})
+
+test('a raw body is saved as UTF-8 text joined across parts', async () => {
+  const bytes = (text: string) => ({ bytes: new TextEncoder().encode(text).buffer })
+  expect(await savedBody({ raw: [bytes('{"name":"é'), { file: '/tmp/x' }, bytes('"}')] })).toBe(
+    '{"name":"é"}',
+  )
+})
+
+test('a raw body is cut to its first 256 KB', async () => {
+  const body = 'a'.repeat(256 * 1024 + 10)
+  expect(await savedBody({ raw: [{ bytes: new TextEncoder().encode(body).buffer }] })).toBe(
+    'a'.repeat(256 * 1024),
+  )
+})
+
+test('a request without a body saves none', async () => {
+  expect(await savedBody(undefined)).toBeUndefined()
+})
+
+test('a matching request with no query and no body is still saved', async () => {
+  await savePattern('a.com/ping')
+  const port = fake.connect(monitorPortName(5))
+  observe(request(5, 'https://a.com/ping'))
+  const [message] = await announced(port, 1)
+  const saved = await getCapturedRequest((message as { id: string }).id)
+  expect(saved).toMatchObject({ query: '' })
+  expect(saved?.requestBody).toBeUndefined()
 })

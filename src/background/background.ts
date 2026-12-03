@@ -1,3 +1,4 @@
+import type { CapturedRequest } from '../domain/captured-request'
 import { firstMatch } from '../domain/match'
 import { type BackgroundMessage, tabIdFromPortName } from '../domain/messages'
 import {
@@ -55,26 +56,66 @@ export function startBackground({ onPageRequest }: BackgroundOptions = {}): void
       .catch((err) => console.error('sidePanel.open failed', err))
   })
 
-  async function capture(details: chrome.webRequest.OnBeforeRequestDetails) {
-    const ports = monitored.get(details.tabId)
-    const matchedPattern = ports && firstMatch(details.url, patterns)
-    if (!ports || !matchedPattern) return
-    const id = crypto.randomUUID()
-    await putCapturedRequest({
-      id,
+  // Requests seen by onBeforeRequest that have not completed or failed yet, by requestId.
+  const pending = new Map<string, CapturedRequest>()
+
+  const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
+    // A redirect hop reuses the requestId; keep the original request.
+    if (!monitored.has(details.tabId) || pending.has(details.requestId)) return
+    const matchedPattern = firstMatch(details.url, patterns)
+    if (!matchedPattern) return
+    pending.set(details.requestId, {
+      id: crypto.randomUUID(),
       tabId: details.tabId,
       method: details.method,
       url: details.url,
       query: new URL(details.url).search.slice(1),
       sentAt: details.timeStamp,
       matchedPattern,
+      resourceType: details.type,
+      requestBody: bodyText(details.requestBody),
     })
-    const message: BackgroundMessage = { type: 'REQUEST_CAPTURED', id }
-    for (const port of ports) port.postMessage(message)
+  }
+  const onSendHeaders = (details: chrome.webRequest.OnSendHeadersDetails) => {
+    const request = pending.get(details.requestId)
+    if (request) request.requestHeaders = details.requestHeaders
+  }
+  const onCompleted = (details: chrome.webRequest.OnCompletedDetails) =>
+    finish(details.requestId, {
+      statusCode: details.statusCode,
+      statusLine: details.statusLine,
+      responseHeaders: details.responseHeaders,
+    })
+  const onErrorOccurred = (details: chrome.webRequest.OnErrorOccurredDetails) =>
+    finish(details.requestId, { error: details.error })
+
+  async function finish(requestId: string, outcome: Partial<CapturedRequest>) {
+    const request = pending.get(requestId)
+    if (!request) return
+    pending.delete(requestId)
+    await putCapturedRequest({ ...request, ...outcome })
+    const message: BackgroundMessage = { type: 'REQUEST_CAPTURED', id: request.id }
+    for (const port of monitored.get(request.tabId) ?? []) port.postMessage(message)
   }
 
-  const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
-    void capture(details)
+  // No `types` in the filter: every resource type and method is observed.
+  const ALL = { urls: ['<all_urls>'] }
+  function observeWebRequests() {
+    chrome.webRequest.onBeforeRequest.addListener(onBeforeRequest, ALL, ['requestBody'])
+    chrome.webRequest.onSendHeaders.addListener(onSendHeaders, ALL, [
+      'requestHeaders',
+      'extraHeaders',
+    ])
+    chrome.webRequest.onCompleted.addListener(onCompleted, ALL, ['responseHeaders', 'extraHeaders'])
+    chrome.webRequest.onErrorOccurred.addListener(onErrorOccurred, ALL)
+  }
+  function stopObservingWebRequests() {
+    chrome.webRequest.onBeforeRequest.removeListener(onBeforeRequest)
+    chrome.webRequest.onSendHeaders.removeListener(onSendHeaders)
+    chrome.webRequest.onCompleted.removeListener(onCompleted)
+    chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred)
+    // Their completion events will never arrive.
+    pending.clear()
   }
 
   // Serialised so an unregister never races a register of the same ids.
@@ -88,7 +129,7 @@ export function startBackground({ onPageRequest }: BackgroundOptions = {}): void
     if (tabId === undefined) return
     if (!isExtensionPage(port.sender)) return port.disconnect()
     if (monitored.size === 0) {
-      chrome.webRequest.onBeforeRequest.addListener(onBeforeRequest, { urls: ['<all_urls>'] })
+      observeWebRequests()
       queuePageScripts(() =>
         chrome.scripting.registerContentScripts(
           PAGE_SCRIPTS.map((script) => ({
@@ -113,7 +154,7 @@ export function startBackground({ onPageRequest }: BackgroundOptions = {}): void
         tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
       }
       if (monitored.size === 0) {
-        chrome.webRequest.onBeforeRequest.removeListener(onBeforeRequest)
+        stopObservingWebRequests()
         queuePageScripts(() =>
           chrome.scripting.unregisterContentScripts({ ids: PAGE_SCRIPTS.map(({ id }) => id) }),
         )
@@ -152,4 +193,30 @@ function tellTab(tabId: number, message: TabMonitoringMessage) {
 // A content script of this extension shares its id but reports the page's URL.
 function isExtensionPage(sender: chrome.runtime.MessageSender | undefined): boolean {
   return sender?.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''))
+}
+
+const MAX_RAW_BODY_BYTES = 256 * 1024
+
+function bodyText(body: chrome.webRequest.OnBeforeRequestDetails['requestBody']) {
+  if (body?.formData) {
+    const fields = Object.entries(body.formData).flatMap(([key, values]) =>
+      values.map((value) => [
+        key,
+        typeof value === 'string' ? value : new TextDecoder().decode(value),
+      ]),
+    )
+    return new URLSearchParams(fields).toString()
+  }
+  // Parts given as a `file` path have no bytes to read.
+  const parts = (body?.raw ?? []).flatMap((part) =>
+    part.bytes ? [new Uint8Array(part.bytes)] : [],
+  )
+  if (parts.length === 0) return undefined
+  const bytes = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
+  let offset = 0
+  for (const part of parts) {
+    bytes.set(part, offset)
+    offset += part.length
+  }
+  return new TextDecoder().decode(bytes.subarray(0, MAX_RAW_BODY_BYTES))
 }
