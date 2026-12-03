@@ -80,3 +80,19 @@ test('Copy All copies a 2-space JSON object keyed by display key, with JSON valu
     '{\n  "en": "page_view",\n  "n": "5",\n  "items": [\n    {\n      "id": 1\n    }\n  ]\n}',
   )
 })
+
+test('clicking the Key header cycles reading order, ascending, descending and back', () => {
+  show('en=page_view&ep.b=1&ep.c=2&dl=x')
+  const header = screen.getByRole('columnheader', { name: /Key/ })
+  const sortBy = () => fireEvent.click(within(header).getByRole('button'))
+  expect(header.getAttribute('aria-sort')).toBe('none')
+  sortBy()
+  expect(header.getAttribute('aria-sort')).toBe('ascending')
+  expect(keys()).toEqual(['b', 'c', 'dl', 'en'])
+  sortBy()
+  expect(header.getAttribute('aria-sort')).toBe('descending')
+  expect(keys()).toEqual(['en', 'dl', 'c', 'b'])
+  sortBy()
+  expect(header.getAttribute('aria-sort')).toBe('none')
+  expect(keys()).toEqual(['en', 'b', 'c', 'dl'])
+})

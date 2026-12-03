@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, Vendor } from '../domain/vendor'
 import { cn } from './ui/cn'
@@ -68,17 +68,35 @@ function matches(param: DecodedParam, filter: string) {
   )
 }
 
+const NEXT_SORT = { none: 'ascending', ascending: 'descending', descending: 'none' } as const
+const SORT_ICON = { none: ArrowUpDown, ascending: ArrowUp, descending: ArrowDown }
+
 function ParamsTable({ params }: { params: DecodedParam[] }) {
+  const [sort, setSort] = useState<keyof typeof NEXT_SORT>('none')
+  const direction = sort === 'descending' ? -1 : 1
+  const rows =
+    sort === 'none'
+      ? params
+      : [...params].sort((a, b) => direction * a.displayKey.localeCompare(b.displayKey))
+  const SortIcon = SORT_ICON[sort]
   return (
     <table className="w-full table-fixed border">
       <thead>
         <tr className="bg-muted text-left text-xs">
-          <th className="w-2/5 px-2 py-1 font-semibold">Key</th>
+          <th aria-sort={sort} className="w-2/5 px-2 py-1 font-semibold">
+            <button
+              type="button"
+              onClick={() => setSort(NEXT_SORT[sort])}
+              className="inline-flex items-center gap-1 [&_svg]:size-3"
+            >
+              Key <SortIcon aria-hidden />
+            </button>
+          </th>
           <th className="w-3/5 px-2 py-1 font-semibold">Value</th>
         </tr>
       </thead>
       <tbody>
-        {params.map((param, i) => (
+        {rows.map((param, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
           <tr key={i} className="border-t">
             <td className="px-2 py-1 align-top">
