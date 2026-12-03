@@ -4,6 +4,7 @@ import { cn } from './cn'
 // shadcn's Button, cut to the variants DESIGN.md uses so far.
 const variants = {
   primary: 'bg-primary px-2.5 py-1 text-primary-foreground',
+  destructive: 'bg-destructive px-2.5 py-1 text-primary-foreground',
   ghost: 'px-2 py-1 text-muted-foreground hover:text-foreground',
   icon: 'size-6 text-muted-foreground hover:text-foreground aria-pressed:text-primary',
 }

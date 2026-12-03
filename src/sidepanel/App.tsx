@@ -8,7 +8,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Toaster } from 'sonner'
+import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import {
   type BackgroundMessage,
@@ -18,7 +18,7 @@ import {
 } from '../domain/messages'
 import { getCapturedRequest, listCapturedRequests } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
-import { HistorySidebar, type Row } from './HistorySidebar'
+import { ClearHistory, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { RequestDetails } from './RequestDetails'
 import { useTheme } from './theme'
@@ -43,13 +43,11 @@ export function App({ tabId }: { tabId: number }) {
   const [sidebarOpen, setSidebarOpen] = useState(wide)
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
+  const port = useRef<chrome.runtime.Port>(undefined)
   const theme = useTheme()
   const savedIds = new Set(saved.map((request) => request.id))
   const [pinned, setPinned] = useState(readPinned)
-  const savePinned = (ids: string[]) => {
-    localStorage.setItem(PINNED_KEY, JSON.stringify(ids))
-    setPinned(ids)
-  }
+  useEffect(() => localStorage.setItem(PINNED_KEY, JSON.stringify(pinned)), [pinned])
   const isPinned = (request: Row) => pinned.includes(request.id)
   const byTime: Row[] = [
     ...saved,
@@ -92,10 +90,14 @@ export function App({ tabId }: { tabId: number }) {
   })
 
   useEffect(() => {
-    let port: chrome.runtime.Port
     const handle = async (message: BackgroundMessage) => {
       if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
-      else {
+      else if (message.type === 'DELETE_FAILED') toast.error("Couldn't clear the history")
+      else if (message.type === 'REQUESTS_DELETED') {
+        const gone = new Set(message.ids)
+        setSaved((current) => current.filter((request) => !gone.has(request.id)))
+        setPinned((current) => current.filter((id) => !gone.has(id)))
+      } else {
         const request = await getCapturedRequest(message.id)
         if (request && request.recordingId === undefined)
           setSaved((current) => withSaved(current, request))
@@ -112,20 +114,21 @@ export function App({ tabId }: { tabId: number }) {
     }
     // The background only drops the port when its service worker stops; connecting wakes it.
     const connect = () => {
-      port = chrome.runtime.connect({ name: monitorPortName(tabId) })
-      port.onMessage.addListener(onMessage)
-      port.onDisconnect.addListener(connect)
+      const next = chrome.runtime.connect({ name: monitorPortName(tabId) })
+      port.current = next
+      next.onMessage.addListener(onMessage)
+      next.onDisconnect.addListener(connect)
       const list: PanelMessage = { type: 'LIST_IN_FLIGHT' }
-      port.postMessage(list)
+      next.postMessage(list)
     }
     connect()
     // An open port alone no longer keeps the service worker alive; messages do.
     const ping: PanelMessage = { type: 'PING' }
-    const timer = setInterval(() => port.postMessage(ping), PING_INTERVAL_MS)
+    const timer = setInterval(() => port.current?.postMessage(ping), PING_INTERVAL_MS)
     return () => {
       clearInterval(timer)
-      port.onDisconnect.removeListener(connect)
-      port.disconnect()
+      port.current?.onDisconnect.removeListener(connect)
+      port.current?.disconnect()
     }
   }, [tabId])
 
@@ -193,6 +196,13 @@ export function App({ tabId }: { tabId: number }) {
               sidebarToggle.current?.focus()
             }}
           >
+            <ClearHistory
+              count={saved.length}
+              onClear={() => {
+                const clear: PanelMessage = { type: 'DELETE_CAPTURED_REQUESTS' }
+                port.current?.postMessage(clear)
+              }}
+            />
             <HistorySidebar
               rows={requests}
               selected={selected}
@@ -200,7 +210,7 @@ export function App({ tabId }: { tabId: number }) {
               onPick={() => wide || setSidebarOpen(false)}
               pinnedCount={pinnedRows.length}
               onTogglePin={(id) =>
-                savePinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id])
+                setPinned(pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id])
               }
             />
           </aside>

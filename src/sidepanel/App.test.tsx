@@ -544,3 +544,61 @@ test('saved pins come back when the panel opens', async () => {
   expect(optionTitles()).toEqual(['/one', '/two'])
   expect(within(option('/one')).getByRole('button', { name: 'Unpin' })).toBeDefined()
 })
+
+const clearButton = () => screen.getByRole('button', { name: 'Clear history' }) as HTMLButtonElement
+
+test('Clear history is disabled while the history is empty', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  expect(clearButton().disabled).toBe(true)
+  await capture('one')
+  expect(clearButton().disabled).toBe(false)
+})
+
+test('Clear history asks first; Cancel leaves everything as it was', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  fireEvent.click(clearButton())
+  expect(screen.getByText("Remove 2 requests from history? This can't be undone.")).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByText(/This can't be undone/)).toBeNull()
+  expect(panelPort().sent).not.toContainEqual({ type: 'DELETE_CAPTURED_REQUESTS' })
+})
+
+test('confirming asks the background to delete, and REQUESTS_DELETED removes those entries and their pins', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one')
+  fireEvent.click(pinButton(option('/one')))
+  fireEvent.click(clearButton())
+  expect(screen.getByText("Remove 1 request from history? This can't be undone.")).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(panelPort().sent).toContainEqual({ type: 'DELETE_CAPTURED_REQUESTS' })
+  expect(screen.queryByText(/This can't be undone/)).toBeNull()
+  act(() => panelPort().peer.postMessage({ type: 'REQUESTS_DELETED', ids: ['one'] }))
+  await vi.waitFor(() => expect(screen.queryAllByRole('option')).toHaveLength(0))
+  expect(screen.getByText("Tracer isn't capturing")).toBeDefined()
+  expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
+})
+
+test('another panel clearing the history removes the deleted entries here too', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two')
+  act(() => panelPort().peer.postMessage({ type: 'REQUESTS_DELETED', ids: ['two'] }))
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['/one']))
+  expect(title()).toBe('/one')
+})
+
+test('a failed delete shows a toast and leaves the list unchanged', async () => {
+  setWide(true)
+  const error = vi.spyOn(toast, 'error')
+  render(<App tabId={3} />)
+  await capture('one')
+  fireEvent.click(clearButton())
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  act(() => panelPort().peer.postMessage({ type: 'DELETE_FAILED' }))
+  await vi.waitFor(() => expect(error).toHaveBeenCalledWith("Couldn't clear the history"))
+  expect(optionTitles()).toEqual(['/one'])
+})

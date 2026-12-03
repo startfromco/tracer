@@ -1,5 +1,5 @@
-import { Pin, Radio } from 'lucide-react'
-import type { KeyboardEvent } from 'react'
+import { Pin, Radio, Trash2 } from 'lucide-react'
+import { type KeyboardEvent, useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import { describeRequest } from './RequestDetails'
 import { Badge } from './ui/badge'
@@ -61,6 +61,44 @@ export function HistorySidebar({
         </div>
       )}
       {rest}
+    </div>
+  )
+}
+
+/** Clear history (SOURCE.md §10.3): disabled while empty, then an inline confirm before `onClear`. */
+export function ClearHistory({ count, onClear }: { count: number; onClear: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming)
+    return (
+      <div className="flex justify-end border-b px-1 py-0.5">
+        <Button
+          variant="icon"
+          aria-label="Clear history"
+          disabled={count === 0}
+          onClick={() => setConfirming(true)}
+          className="disabled:opacity-50"
+        >
+          <Trash2 />
+        </Button>
+      </div>
+    )
+  return (
+    <div role="alert" className="flex flex-col gap-2 border-b p-2">
+      <p>
+        Remove {count} {count === 1 ? 'request' : 'requests'} from history? This can't be undone.
+      </p>
+      <div className="flex justify-end gap-1">
+        <Button onClick={() => setConfirming(false)}>Cancel</Button>
+        <Button
+          variant="destructive"
+          onClick={() => {
+            setConfirming(false)
+            onClear()
+          }}
+        >
+          Clear
+        </Button>
+      </div>
     </div>
   )
 }
