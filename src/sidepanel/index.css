@@ -14,6 +14,8 @@
   --border: #dadce0;
   --text: #202124;
   --text-muted: #5f6368;
+  --code-string: #188038;
+  --code-number: #a142f4;
   --radius: 0;
 }
 
@@ -28,6 +30,8 @@
   --border: #3c4043;
   --text: #e8eaed;
   --text-muted: #9aa0a6;
+  --code-string: #81c995;
+  --code-number: #d7aefb;
 }
 
 @media (prefers-contrast: more) {
@@ -52,6 +56,8 @@
   --color-ring: var(--primary);
   --color-destructive: var(--destructive);
   --color-record: var(--record);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
   --radius-sm: var(--radius);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);

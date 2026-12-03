@@ -12,3 +12,10 @@ test('detectVendor returns the first Vendor that recognises the request, else un
   expect(detectVendor('https://example.sc.omtrdc.net/collect', 'AQB=1')?.id).toBe('ga')
   expect(detectVendor('https://example.com/api', '{"a":1}')).toBeUndefined()
 })
+
+test('a JSON payload is never decoded as an analytics Hit, even on a Hit URL', () => {
+  expect(detectVendor('https://www.google-analytics.com/mp/collect', '{"v":"2"}')).toBeUndefined()
+  expect(
+    detectVendor('https://example.sc.omtrdc.net/b/ss/rs/1', '[{"pageName":"x"}]'),
+  ).toBeUndefined()
+})

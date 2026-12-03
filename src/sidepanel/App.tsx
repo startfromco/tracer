@@ -1,16 +1,18 @@
 import { Filter, Moon, Sun } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
-import type { CapturedRequest } from '../domain/captured-request'
+import { type CapturedRequest, requestPayload } from '../domain/captured-request'
 import {
   type BackgroundMessage,
   monitorPortName,
   type PanelMessage,
   PING_INTERVAL_MS,
 } from '../domain/messages'
+import { detectVendor } from '../domain/vendors'
 import { getCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { MatchPatternsPage } from './MatchPatternsPage'
+import { RawPayloadView } from './RawPayloadView'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
@@ -125,11 +127,19 @@ function Details({
   // shortcut: raw list from the walking skeleton; the Request Details ticket replaces it.
   return (
     <ul>
-      {requests.map((request) => (
-        <li key={request.id} className="font-mono text-xs">
-          <span>{request.method}</span> <span>{request.url}</span> <code>{request.query}</code>
-        </li>
-      ))}
+      {requests.map((request) => {
+        const payload = requestPayload(request)
+        return (
+          <li key={request.id} className="font-mono text-xs">
+            <span>{request.method}</span> <span>{request.url}</span>{' '}
+            {detectVendor(request.url, payload) ? (
+              <code>{payload}</code>
+            ) : (
+              <RawPayloadView payload={payload} />
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

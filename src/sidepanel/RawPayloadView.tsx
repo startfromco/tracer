@@ -1,0 +1,100 @@
+import type { ReactNode } from 'react'
+import { hitPairs, safeDecode, splitHits } from '../domain/hit'
+import { CopyButton } from './ui/copy-button'
+
+/** A Payload that is not a recognised analytics Hit, shown raw (SOURCE.md §8.6). */
+export function RawPayloadView({ payload }: { payload: string }) {
+  if (payload === '')
+    return <p className="text-muted-foreground">No payload was sent with this request.</p>
+  const pretty = prettyJson(payload)
+  if (pretty !== undefined)
+    return (
+      <CodeBlock text={pretty}>
+        <JsonTokens json={pretty} />
+      </CodeBlock>
+    )
+  if (payload.includes('=')) return <Parameters payload={payload} />
+  return <CodeBlock text={payload}>{payload}</CodeBlock>
+}
+
+function prettyJson(text: string): string | undefined {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2)
+  } catch {
+    return undefined
+  }
+}
+
+function CodeBlock({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <div className="relative border">
+      <pre className="overflow-auto bg-muted p-2 pr-8 font-mono text-xs whitespace-pre-wrap break-all">
+        {children}
+      </pre>
+      <div className="absolute top-1 right-1">
+        <CopyButton text={text} label="Copy payload" />
+      </div>
+    </div>
+  )
+}
+
+// Strings (a trailing `:` makes one a key), then literals, then numbers.
+const JSON_TOKEN =
+  /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
+
+function JsonTokens({ json }: { json: string }) {
+  const parts: ReactNode[] = []
+  let last = 0
+  for (const match of json.matchAll(JSON_TOKEN)) {
+    parts.push(json.slice(last, match.index))
+    const [token, string, colon] = match
+    if (string === undefined)
+      parts.push(
+        <span key={match.index} className="text-code-number">
+          {token}
+        </span>,
+      )
+    else if (colon !== undefined)
+      parts.push(
+        <span key={match.index} className="text-primary">
+          {string}
+        </span>,
+        colon,
+      )
+    else
+      parts.push(
+        <span key={match.index} className="text-code-string">
+          {string}
+        </span>,
+      )
+    last = match.index + token.length
+  }
+  parts.push(json.slice(last))
+  return parts
+}
+
+function Parameters({ payload }: { payload: string }) {
+  const pairs = splitHits(payload).flatMap(hitPairs)
+  return (
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Parameters</h2>
+        <CopyButton text={payload} label="Copy raw payload" />
+      </div>
+      <dl className="border">
+        {pairs.map(([rawKey, rawValue], index) => {
+          const key = safeDecode(rawKey)
+          const value = safeDecode(rawValue)
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
+            <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
+              <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
+              <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
+              <CopyButton text={value} label={`Copy ${key}`} />
+            </div>
+          )
+        })}
+      </dl>
+    </section>
+  )
+}

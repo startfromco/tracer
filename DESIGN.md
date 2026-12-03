@@ -20,6 +20,10 @@ colors:
   text-dark: "#e8eaed"
   text-muted: "#5f6368"
   text-muted-dark: "#9aa0a6"
+  code-string: "#188038"
+  code-string-dark: "#81c995"
+  code-number: "#a142f4"
+  code-number-dark: "#d7aefb"
 typography:
   title-mono:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
@@ -159,6 +163,9 @@ The palette is greyscale plus one Google Blue. Red appears only for errors, dest
 
 ### Semantic
 - **Signal Red** (`destructive`, `record`) marks the record dot, the red dot on the rail Console icon when there are errors, error counts and destructive confirmations. In dark mode the record dot shifts to a warmer orange-red (`record-dark`).
+
+### Code
+- **Code Green** (`code-string` / `code-string-dark`) and **Code Purple** (`code-number` / `code-number-dark`) colour strings and numbers, booleans and `null` in highlighted JSON. Keys use Google Blue (SOURCE.md §8.6), the one exception to the Blue Means State Rule.
 
 ### Named Rules
 **The Blue Means State Rule.** Blue appears only where something is active, selected, pinned, on, or the single primary action in view. Blue on decoration or a heading is a bug.
