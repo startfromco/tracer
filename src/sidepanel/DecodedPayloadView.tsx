@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, List, Search, Table2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, List, Search, Table2 } from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { Button } from './ui/button'
@@ -76,13 +76,34 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
       {mode === 'table' ? (
         <ParamsTable params={params} sections={vendor.paramSections} />
       ) : (
-        <ParamsList params={params} sections={vendor.paramSections} />
+        <ParamsList params={params} vendor={vendor} filtering={filter !== ''} />
       )}
     </section>
   )
 }
 
 const VIEW_MODE_KEY = 'tracer:view-mode'
+const EXPANDED_SECTIONS_KEY = 'tracer:expanded-sections'
+
+/** A set of strings kept in `localStorage` as a JSON array; `toggle` adds or removes one. */
+function useStoredList(key: string) {
+  const [list, setList] = useState(() => readList(key))
+  const toggle = (item: string) => {
+    const next = list.includes(item) ? list.filter((i) => i !== item) : [...list, item]
+    localStorage.setItem(key, JSON.stringify(next))
+    setList(next)
+  }
+  return [list, toggle] as const
+}
+
+function readList(key: string): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return Array.isArray(value) ? value.filter((i) => typeof i === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 function paramsToJson(params: DecodedParam[]) {
   const entries = params.map((p) => [
@@ -188,41 +209,71 @@ function ParamsTable({ params, sections }: { params: DecodedParam[]; sections: P
 }
 
 /** Grouped by the Vendor's reading-order sections; JSON values sit in a scrollable block. */
-function ParamsList({ params, sections }: { params: DecodedParam[]; sections: ParamSection[] }) {
+function ParamsList({
+  params,
+  vendor,
+  filtering,
+}: {
+  params: DecodedParam[]
+  vendor: Vendor
+  filtering: boolean
+}) {
+  const [expanded, toggleExpanded] = useStoredList(EXPANDED_SECTIONS_KEY)
   return (
     <div className="flex flex-col gap-2">
-      {sections.map((section) => {
+      {vendor.paramSections.map((section) => {
         const rows = params.filter((p) => p.section === section.id)
         if (rows.length === 0) return null
+        const id = `${vendor.id}:${section.id}`
+        const open = !section.plumbing || filtering || expanded.includes(id)
+        const heading = (
+          <>
+            {section.title} <span className="font-normal text-muted-foreground">{rows.length}</span>
+          </>
+        )
         return (
           <section key={section.id} aria-label={section.title} className="border">
             <h3 className="bg-muted px-2 py-1 text-xs font-semibold">
-              {section.title}{' '}
-              <span className="font-normal text-muted-foreground">{rows.length}</span>
+              {section.plumbing ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  disabled={filtering}
+                  onClick={() => toggleExpanded(id)}
+                  className="inline-flex items-center gap-1 [&_svg]:size-3"
+                >
+                  <ChevronRight aria-hidden className={cn(open && 'rotate-90')} />
+                  {heading}
+                </button>
+              ) : (
+                heading
+              )}
             </h3>
-            <dl className={cn(section.plumbing && 'text-muted-foreground')}>
-              {rows.map((param, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-                <div key={i} className="group relative border-t px-2 py-1">
-                  <dt>
-                    <code className="font-mono text-xs break-all">{param.displayKey}</code>
-                    {param.label && (
-                      <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
-                    )}
-                  </dt>
-                  <dd className="font-mono text-xs break-all">
-                    {param.prettyValue === undefined ? (
-                      param.decodedValue
-                    ) : (
-                      <pre className="mt-0.5 max-h-40 overflow-auto bg-muted p-1.5">
-                        {param.prettyValue}
-                      </pre>
-                    )}
-                  </dd>
-                  <RowActions param={param} />
-                </div>
-              ))}
-            </dl>
+            {open && (
+              <dl className={cn(section.plumbing && 'text-muted-foreground')}>
+                {rows.map((param, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
+                  <div key={i} className="group relative border-t px-2 py-1">
+                    <dt>
+                      <code className="font-mono text-xs break-all">{param.displayKey}</code>
+                      {param.label && (
+                        <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
+                      )}
+                    </dt>
+                    <dd className="font-mono text-xs break-all">
+                      {param.prettyValue === undefined ? (
+                        param.decodedValue
+                      ) : (
+                        <pre className="mt-0.5 max-h-40 overflow-auto bg-muted p-1.5">
+                          {param.prettyValue}
+                        </pre>
+                      )}
+                    </dd>
+                    <RowActions param={param} />
+                  </div>
+                ))}
+              </dl>
+            )}
           </section>
         )
       })}
