@@ -37,6 +37,12 @@ export function higherVersion(a, b) {
   return i !== -1 && y[i] > x[i] ? b : a
 }
 
+/** Rewrites all three sides to the higher of ours/theirs so the version line never conflicts. */
+export function alignVersions(base, ours, theirs) {
+  const v = higherVersion(versionOf(ours), versionOf(theirs))
+  return [base, ours, theirs].map((json) => setVersion(json, v))
+}
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const versionOf = (json) => JSON.parse(json).version
 const setVersion = (json, v) => json.replace(VERSION, `$1${v}$5`)
@@ -85,9 +91,33 @@ function bump() {
   console.log(`✔ version → ${target}`)
 }
 
+// git merge driver for package.json (see .gitattributes); exit code = conflict count, as git expects.
+function merge(base, ours, theirs) {
+  const files = [base, ours, theirs]
+  const aligned = alignVersions(...files.map((f) => readFileSync(f, 'utf8')))
+  for (const [i, json] of aligned.entries()) writeFileSync(files[i], json)
+  try {
+    execFileSync('git', [
+      'merge-file',
+      '-L',
+      'ours',
+      '-L',
+      'base',
+      '-L',
+      'theirs',
+      ours,
+      base,
+      theirs,
+    ])
+  } catch (e) {
+    process.exit(e.status)
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, arg] = process.argv.slice(2)
   if (cmd === 'check') check(arg)
   else if (cmd === 'bump') bump()
+  else if (cmd === 'merge') merge(...process.argv.slice(3))
   else throw new Error(`unknown command: ${cmd}`)
 }

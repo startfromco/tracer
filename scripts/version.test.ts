@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { bumpType, higherVersion, isValid, nextVersion } from './version.mjs'
+import { alignVersions, bumpType, higherVersion, isValid, nextVersion } from './version.mjs'
 
 test('validates conventional headers', () => {
   for (const ok of ['feat: x', 'fix(ui): x', 'feat(api)!: x', 'chore: x', 'Merge branch "a"'])
@@ -33,4 +33,14 @@ test('picks the higher of two versions numerically', () => {
   expect(higherVersion('0.6.0', '0.7.0')).toBe('0.7.0')
   expect(higherVersion('0.10.0', '0.9.0')).toBe('0.10.0')
   expect(higherVersion('1.0.0', '0.99.99')).toBe('1.0.0')
+})
+
+test('merge driver aligns every side on the higher version', () => {
+  const pkg = (v: string) => `{\n  "name": "x",\n  "version": "${v}"\n}\n`
+  expect(alignVersions(pkg('0.5.0'), pkg('0.6.0'), pkg('0.5.3'))).toEqual(
+    Array(3).fill(pkg('0.6.0')),
+  )
+  expect(alignVersions(pkg('0.5.0'), pkg('0.5.3'), pkg('0.6.0'))).toEqual(
+    Array(3).fill(pkg('0.6.0')),
+  )
 })

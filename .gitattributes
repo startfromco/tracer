@@ -1,0 +1,2 @@
+# Keeps the higher version instead of conflicting; driver is set by `pnpm prepare`.
+package.json merge=version

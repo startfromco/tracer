@@ -10,7 +10,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check --write .",
-    "prepare": "lefthook install",
+    "prepare": "lefthook install && git config merge.version.driver 'node scripts/version.mjs merge %O %A %B'",
     "test": "vitest run",
     "verify": "biome check . && tsc --noEmit && vitest run && vite build",
     "package": "pnpm verify && node scripts/package.mjs"
