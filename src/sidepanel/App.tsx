@@ -1,5 +1,6 @@
 import {
   Activity,
+  ClipboardPaste,
   Filter,
   type LucideIcon,
   Moon,
@@ -20,6 +21,7 @@ import { getCapturedRequest, listCapturedRequests } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
+import { PasteDialog } from './PasteDialog'
 import { RequestDetails } from './RequestDetails'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
@@ -44,6 +46,10 @@ export function App({ tabId }: { tabId: number }) {
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
+  const [pasting, setPasting] = useState(false)
+  // Settles the save in progress when the background replies.
+  const pasteReply = useRef<(message: BackgroundMessage) => void>(undefined)
+  const portRef = useRef<chrome.runtime.Port>(undefined)
   const savedIds = new Set(saved.map((request) => request.id))
   const requests: Row[] = [
     ...saved,
@@ -86,7 +92,8 @@ export function App({ tabId }: { tabId: number }) {
     let port: chrome.runtime.Port
     const handle = async (message: BackgroundMessage) => {
       if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
-      else if (message.type === 'REQUEST_CAPTURED') {
+      else if (message.type !== 'REQUEST_CAPTURED') pasteReply.current?.(message)
+      else {
         const request = await getCapturedRequest(message.id)
         if (request && request.recordingId === undefined)
           setSaved((current) => withSaved(current, request))
@@ -103,7 +110,10 @@ export function App({ tabId }: { tabId: number }) {
     }
     // The background only drops the port when its service worker stops; connecting wakes it.
     const connect = () => {
+      // The old port took any unanswered paste with it.
+      pasteReply.current?.({ type: 'MANUAL_PASTE_FAILED' })
       port = chrome.runtime.connect({ name: monitorPortName(tabId) })
+      portRef.current = port
       port.onMessage.addListener(onMessage)
       port.onDisconnect.addListener(connect)
       const list: PanelMessage = { type: 'LIST_IN_FLIGHT' }
@@ -129,6 +139,20 @@ export function App({ tabId }: { tabId: number }) {
     if (!wide) setSidebarOpen(false)
     setView(view === 'match-patterns' ? 'details' : 'match-patterns')
   }
+  const savePaste = (text: string) =>
+    new Promise<void>((resolve, reject) => {
+      pasteReply.current = (message) => {
+        pasteReply.current = undefined
+        if (message.type !== 'MANUAL_PASTE_SAVED') return reject()
+        setSelectedId(message.id)
+        setFollow(true)
+        setPasting(false)
+        if (!wide) setSidebarOpen(false)
+        resolve()
+      }
+      const save: PanelMessage = { type: 'SAVE_MANUAL_PASTE', text }
+      portRef.current?.postMessage(save)
+    })
   const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
 
   return (
@@ -184,6 +208,9 @@ export function App({ tabId }: { tabId: number }) {
               sidebarToggle.current?.focus()
             }}
           >
+            <div className="flex justify-end border-b px-1 py-0.5">
+              <PasteButton onClick={() => setPasting(true)} />
+            </div>
             <HistorySidebar
               rows={requests}
               selected={selected}
@@ -203,10 +230,12 @@ export function App({ tabId }: { tabId: number }) {
               stepping={!docked}
               capturing={patterns.length > 0}
               onOpenMatchPatterns={() => setView('match-patterns')}
+              onPaste={() => setPasting(true)}
             />
           )}
         </main>
       </div>
+      <PasteDialog open={pasting} onOpenChange={setPasting} onSave={savePaste} />
       <Toaster
         position="bottom-right"
         toastOptions={{ style: { borderRadius: 0, boxShadow: 'none' } }}
@@ -222,6 +251,7 @@ function Details({
   stepping,
   capturing,
   onOpenMatchPatterns,
+  onPaste,
 }: {
   request: Row | undefined
   onPrevious?: () => void
@@ -229,17 +259,26 @@ function Details({
   stepping: boolean
   capturing: boolean
   onOpenMatchPatterns: () => void
+  onPaste: () => void
 }) {
   if (!request)
     return capturing ? (
       <EmptyState icon={Activity} title="Waiting for a request">
         Requests that match your patterns on this tab show up here.
+        <Button variant="primary" className="mt-3" onClick={onPaste}>
+          <ClipboardPaste aria-hidden />
+          Paste payload
+        </Button>
       </EmptyState>
     ) : (
       <EmptyState icon={Filter} title="Tracer isn't capturing">
         Add a Match pattern to start capturing requests on this tab.
         <Button variant="primary" className="mt-3" onClick={onOpenMatchPatterns}>
           Open Match patterns
+        </Button>
+        <Button variant="outline" className="mt-2" onClick={onPaste}>
+          <ClipboardPaste aria-hidden />
+          Paste payload
         </Button>
       </EmptyState>
     )
@@ -251,6 +290,16 @@ function Details({
       onNext={onNext}
       stepping={stepping}
     />
+  )
+}
+
+function PasteButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Tooltip label="Paste payload">
+      <Button variant="icon" aria-label="Paste payload" onClick={onClick}>
+        <ClipboardPaste />
+      </Button>
+    </Tooltip>
   )
 }
 
