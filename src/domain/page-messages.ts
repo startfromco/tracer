@@ -2,7 +2,8 @@
 // Everything here comes from the page, so the bridge size-checks it and the background
 // type-checks it.
 
-export type PageChannel = 'sendBeacon' | 'fetch' | 'xhr'
+/** The browser API the page-hook saw the request through. */
+export type PageHookApi = 'sendBeacon' | 'fetch' | 'xhr'
 
 export interface PageResponse {
   status: number
@@ -17,7 +18,7 @@ export interface PageResponse {
 export interface PageRequestObserved {
   type: 'PAGE_REQUEST_OBSERVED'
   hookId: string
-  via: PageChannel
+  via: PageHookApi
   method: string
   url: string
   requestHeaders: Record<string, string>

@@ -2,7 +2,7 @@
 // hands it a private port, and must never throw, log or change a page request (ADR-0002).
 import {
   PAGE_HOOK_INIT,
-  type PageChannel,
+  type PageHookApi,
   type PageHookInit,
   type PageRequestObserved,
   type PageResponse,
@@ -41,7 +41,7 @@ export function installPageHook(page: Page): void {
     return patterns.some((pattern) => absolute.includes(pattern)) ? absolute : undefined
   }
 
-  function post(via: PageChannel, observation: Observation) {
+  function post(via: PageHookApi, observation: Observation) {
     port?.postMessage({
       type: 'PAGE_REQUEST_OBSERVED',
       hookId: `${via}-${observation.sentAt}-${nextId++}`,
