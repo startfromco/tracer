@@ -24,3 +24,14 @@ export function detectValueType(value: string): { type: ValueType; prettyValue?:
 export function splitHits(payload: string): string[] {
   return payload.split(/\r?\n/).filter((line) => line !== '')
 }
+
+/** Splits a Hit into raw (still encoded) key/value pairs, keeping their order. */
+export function hitPairs(hit: string): [string, string][] {
+  return hit
+    .split('&')
+    .filter((pair) => pair !== '')
+    .map((pair) => {
+      const at = pair.indexOf('=')
+      return at === -1 ? [pair, ''] : [pair.slice(0, at), pair.slice(at + 1)]
+    })
+}
