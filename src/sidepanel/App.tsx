@@ -156,7 +156,10 @@ export function App({ tabId }: { tabId: number }) {
           )}
         </main>
       </div>
-      <Toaster position="bottom-right" toastOptions={{ style: { borderRadius: 0 } }} />
+      <Toaster
+        position="bottom-right"
+        toastOptions={{ style: { borderRadius: 0, boxShadow: 'none' } }}
+      />
     </TooltipProvider>
   )
 }
