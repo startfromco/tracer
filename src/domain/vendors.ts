@@ -1,5 +1,5 @@
 import { adobeVendor } from './adobe'
-import { isJsonDocument } from './captured-request'
+import { type CapturedRequest, isJsonDocument, requestPayload } from './captured-request'
 import { ga4Vendor } from './ga4'
 import { splitHits } from './hit'
 import type { Vendor } from './vendor'
@@ -19,6 +19,16 @@ export function detectVendor(
   if (isJsonDocument(payload)) return undefined
   const vendor = VENDORS.find((v) => v.detect(url, payload))
   return vendor ?? (pasted ? detectVendorByKeys(payload) : undefined)
+}
+
+/** The Vendor of a Captured Request; a Manual Paste falls back to its keys (SOURCE.md §7.4). */
+export function requestVendor(request: CapturedRequest) {
+  const pasted = request.source === 'manual'
+  return detectVendor(
+    pasted && !request.url ? undefined : request.url,
+    requestPayload(request),
+    pasted,
+  )
 }
 
 /** The Vendor whose dictionary recognises at least 2, and at least half, of the first Hit's distinct keys. */

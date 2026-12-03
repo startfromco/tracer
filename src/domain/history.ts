@@ -1,8 +1,8 @@
 // History grouping (SOURCE.md §10.3): by day, then by Page Visit.
 
-import { type CapturedRequest, requestPayload } from './captured-request'
+import type { CapturedRequest } from './captured-request'
 import { pagePath } from './page-visits'
-import { detectVendor } from './vendors'
+import { requestVendor } from './vendors'
 
 export interface HistoryDay<T> {
   label: string
@@ -55,7 +55,7 @@ export function groupHistory<T extends CapturedRequest>(
     }
     if (shown(request)) section.requests.push(request)
     if (section.visit) {
-      if (detectVendor(request.url, requestPayload(request))) section.visit.analytics++
+      if (requestVendor(request)) section.visit.analytics++
       else section.visit.api++
     }
   }

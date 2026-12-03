@@ -1,5 +1,5 @@
 import { type CapturedRequest, isJsonDocument, requestPayload } from './captured-request'
-import { detectVendor } from './vendors'
+import { requestVendor } from './vendors'
 
 /**
  * The Captured Request a pasted text becomes (SOURCE.md §9): a bare query string or body,
@@ -24,16 +24,6 @@ export function manualPaste(
     matchedPattern: '',
     resourceType: '',
   }
-}
-
-/** The Vendor of a Captured Request; a Manual Paste falls back to its keys (SOURCE.md §7.4). */
-export function requestVendor(request: CapturedRequest) {
-  const pasted = request.source === 'manual'
-  return detectVendor(
-    pasted && !request.url ? undefined : request.url,
-    requestPayload(request),
-    pasted,
-  )
 }
 
 /** How Tracer will read a paste, announced live in the paste dialog. */

@@ -1,8 +1,8 @@
 // History search and kind filter (SOURCE.md §10.3).
 
 import { type CapturedRequest, requestPayload } from './captured-request'
-import { requestVendor } from './manual-paste'
 import { pagePath } from './page-visits'
+import { requestVendor } from './vendors'
 
 /** A filter chip's kind: a Vendor's short name, or API for an API Call. */
 export const requestKind = (request: CapturedRequest) => requestVendor(request)?.shortName ?? 'API'
