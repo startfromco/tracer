@@ -72,3 +72,11 @@ test('the filter narrows parameters by raw key, display key, value, pretty value
   expect(by('document LOC')).toEqual(['dl'])
   expect(by('')).toEqual(['en', 'page_type', 'items', 'dl'])
 })
+
+test('Copy All copies a 2-space JSON object keyed by display key, with JSON values embedded', () => {
+  show('en=page_view&ep.n=5&ep.items=%5B%7B%22id%22%3A1%7D%5D\nen=scroll')
+  fireEvent.click(screen.getByRole('button', { name: 'Copy all as JSON' }))
+  expect(writeText).toHaveBeenCalledWith(
+    '{\n  "en": "page_view",\n  "n": "5",\n  "items": [\n    {\n      "id": 1\n    }\n  ]\n}',
+  )
+})

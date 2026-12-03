@@ -2,6 +2,7 @@ import { Search } from 'lucide-react'
 import { useState } from 'react'
 import type { DecodedParam, Vendor } from '../domain/vendor'
 import { cn } from './ui/cn'
+import { CopyButton } from './ui/copy-button'
 
 /** A recognised analytics Hit, decoded into labelled parameters (SOURCE.md §8.5). */
 export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payload: string }) {
@@ -10,7 +11,8 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
   const [selected, setSelected] = useState({ payload, index: 0 })
   const index = selected.payload === payload ? selected.index : 0
   const [filter, setFilter] = useState('')
-  const params = (events[index]?.params ?? []).filter((param) => matches(param, filter))
+  const hitParams = events[index]?.params ?? []
+  const params = hitParams.filter((param) => matches(param, filter))
   return (
     <section className="flex flex-col gap-2">
       {events.length > 1 && (
@@ -44,10 +46,19 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
             className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
           />
         </label>
+        <CopyButton text={paramsToJson(hitParams)} label="Copy all as JSON" />
       </div>
       <ParamsTable params={params} />
     </section>
   )
+}
+
+function paramsToJson(params: DecodedParam[]) {
+  const entries = params.map((p) => [
+    p.displayKey,
+    p.valueType === 'json' ? JSON.parse(p.decodedValue) : p.decodedValue,
+  ])
+  return JSON.stringify(Object.fromEntries(entries), null, 2)
 }
 
 function matches(param: DecodedParam, filter: string) {
