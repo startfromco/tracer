@@ -96,7 +96,7 @@ export function RequestDetails({
         </p>
       )}
       <div className={cn('mt-2 flex-wrap gap-2 min-[35rem]:flex', moreInfo ? 'flex' : 'hidden')}>
-        <span className="border px-1.5 py-0.5 font-mono text-xs">{request.resourceType}</span>
+        <span className={CHIP}>{request.resourceType}</span>
         <span className={CHIP}>matched "{request.matchedPattern}"</span>
       </div>
       {/* SOURCE.md §8.4: keyed so a new selection opens on its own default tab. */}

@@ -1,4 +1,4 @@
-import { Filter, Moon, Sun } from 'lucide-react'
+import { Activity, Filter, type LucideIcon, Moon, Sun } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
@@ -179,11 +179,11 @@ function Details({
 }) {
   if (!request)
     return capturing ? (
-      <EmptyState title="Waiting for a request">
+      <EmptyState icon={Activity} title="Waiting for a request">
         Requests that match your patterns on this tab show up here.
       </EmptyState>
     ) : (
-      <EmptyState title="Tracer isn't capturing">
+      <EmptyState icon={Filter} title="Tracer isn't capturing">
         Add a Match pattern to start capturing requests on this tab.
         <Button variant="primary" className="mt-3" onClick={onOpenMatchPatterns}>
           Open Match patterns
@@ -200,9 +200,18 @@ function Details({
   )
 }
 
-function EmptyState({ title, children }: { title: string; children: ReactNode }) {
+function EmptyState({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  children: ReactNode
+}) {
   return (
     <div className="flex h-full flex-col items-center justify-center text-center">
+      <Icon aria-hidden className="mb-2 size-5 text-muted-foreground" />
       <p className="font-semibold">{title}</p>
       <p className="flex flex-col items-center text-muted-foreground">{children}</p>
     </div>

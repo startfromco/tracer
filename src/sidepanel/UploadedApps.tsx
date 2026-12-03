@@ -87,7 +87,12 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
   return (
     <section aria-label="Apps" className="mt-4">
       <header className="mb-2 flex items-center gap-1">
-        <h2 className="text-xs font-semibold">Apps</h2>
+        <h2 className="font-semibold">
+          Apps{' '}
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            {apps.length}
+          </span>
+        </h2>
         <span className="ml-auto" />
         <SampleDialog />
         <Button variant="primary" onClick={() => fileRef.current?.click()}>
@@ -106,7 +111,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
       {errors.length > 0 && (
         <div role="alert" className="mb-2 border border-destructive p-2 text-xs">
           <p className="font-semibold text-destructive">The file was not saved:</p>
-          <ul className="mt-1 font-mono">
+          <ul className="mt-1">
             {errors.map((error) => (
               <li key={error} className="break-all">
                 {error}
@@ -140,7 +145,7 @@ function SampleDialog() {
       <Dialog.Portal>
         <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border bg-background p-3 text-xs text-foreground">
           <div className="flex items-center">
-            <Dialog.Title className="text-sm font-semibold">Apps file format</Dialog.Title>
+            <Dialog.Title className="text-[13px] font-semibold">Apps file format</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="icon" className="ml-auto" aria-label="Close">
                 <X />
