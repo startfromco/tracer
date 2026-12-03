@@ -13,15 +13,26 @@ export function tabIdFromPortName(name: string): number | undefined {
 
 export const PING_INTERVAL_MS = 20_000
 
-/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `DELETE_CAPTURED_REQUESTS` clears the history. */
+/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `DELETE_CAPTURED_REQUESTS` clears the history; `SAVE_MANUAL_PASTE` asks for a `MANUAL_PASTE_*` reply. */
 export type PanelMessage =
   | { type: 'PING' }
   | { type: 'LIST_IN_FLIGHT' }
   | { type: 'DELETE_CAPTURED_REQUESTS' }
+  | SaveManualPaste
 
-/** Background → panel. `REQUEST_CAPTURED` and `REQUESTS_DELETED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab; `DELETE_FAILED` goes to the panel that asked. */
+export type SaveManualPaste = { type: 'SAVE_MANUAL_PASTE'; text: string }
+
+/** Manual Paste input is checked at runtime, unlike the rest of the protocol (#32). */
+export function isSaveManualPaste(message: unknown): message is SaveManualPaste {
+  const { type, text } = (message ?? {}) as Record<string, unknown>
+  return type === 'SAVE_MANUAL_PASTE' && typeof text === 'string' && text.trim() !== ''
+}
+
+/** Background → panel. `REQUEST_CAPTURED` and `REQUESTS_DELETED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab; `DELETE_FAILED` and `MANUAL_PASTE_*` go to the panel that asked. */
 export type BackgroundMessage =
   | { type: 'REQUEST_CAPTURED'; id: string }
   | { type: 'IN_FLIGHT_CHANGED'; requests: CapturedRequest[] }
   | { type: 'REQUESTS_DELETED'; ids: string[] }
   | { type: 'DELETE_FAILED' }
+  | { type: 'MANUAL_PASTE_SAVED'; id: string }
+  | { type: 'MANUAL_PASTE_FAILED' }

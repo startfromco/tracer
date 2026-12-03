@@ -676,3 +676,54 @@ test('a failed delete tells only the asking panel', async () => {
   await vi.waitFor(() => expect(panel.peer.sent).toContainEqual({ type: 'DELETE_FAILED' }))
   expect(other.peer.sent).not.toContainEqual({ type: 'DELETE_FAILED' })
 })
+
+describe('SAVE_MANUAL_PASTE', () => {
+  const replies = (panel: FakePort) =>
+    panel.peer.sent.filter((message) =>
+      (message as { type: string }).type.startsWith('MANUAL_PASTE_'),
+    )
+
+  test('saves the paste as a manual Captured Request of the panel tab and announces it', async () => {
+    const port = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    port.postMessage({ type: 'SAVE_MANUAL_PASTE', text: 'en=page_view&cid=1' })
+    const [reply] = await vi.waitFor(() => {
+      expect(replies(port)).toHaveLength(1)
+      return replies(port) as { type: string; id: string }[]
+    })
+    expect(reply).toEqual({ type: 'MANUAL_PASTE_SAVED', id: expect.any(String) })
+    expect(await getCapturedRequest(reply.id)).toMatchObject({
+      tabId: 5,
+      source: 'manual',
+      method: 'MANUAL',
+      requestBody: 'en=page_view&cid=1',
+    })
+    // Announced to every panel, before the reply, so the panel lists it before selecting it.
+    expect(captured(other)).toEqual([{ type: 'REQUEST_CAPTURED', id: reply.id }])
+    expect(port.peer.sent.slice(-2)).toEqual([{ type: 'REQUEST_CAPTURED', id: reply.id }, reply])
+  })
+
+  test.each([
+    { type: 'SAVE_MANUAL_PASTE', text: '  \n ' },
+    { type: 'SAVE_MANUAL_PASTE', text: 5 },
+    { type: 'SAVE_MANUAL_PASTE' },
+  ])('ignores a malformed or empty paste: %j', async (message) => {
+    const port = fake.connect(monitorPortName(5))
+    port.postMessage(message)
+    await settled()
+    expect(port.peer.sent).toEqual([])
+  })
+
+  test('a storage failure is reported back to the panel', async () => {
+    globalThis.indexedDB = {
+      open: () => {
+        throw new Error('quota')
+      },
+    } as unknown as IDBFactory
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const port = fake.connect(monitorPortName(5))
+    port.postMessage({ type: 'SAVE_MANUAL_PASTE', text: 'en=x' })
+    await vi.waitFor(() => expect(replies(port)).toEqual([{ type: 'MANUAL_PASTE_FAILED' }]))
+    expect(captured(port)).toEqual([])
+  })
+})

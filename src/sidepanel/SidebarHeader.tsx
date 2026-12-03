@@ -1,4 +1,4 @@
-import { Pin, PinOff, Trash2 } from 'lucide-react'
+import { ClipboardPaste, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import { describeRequest } from './RequestDetails'
@@ -8,7 +8,7 @@ import { Tooltip } from './ui/tooltip'
 
 /**
  * The sidebar header (SOURCE.md §10.2, without tabs): capture lamp, brand title, the Not capturing
- * notice and Clear history (§10.3), which is disabled while empty and confirms inline before `onClear`.
+ * notice, Paste payload and Clear history (§10.3), which is disabled while empty and confirms inline before `onClear`.
  */
 export function SidebarHeader({
   capturing,
@@ -18,6 +18,7 @@ export function SidebarHeader({
   onPin,
   clearCount = 0,
   onClear,
+  onPaste,
 }: {
   capturing: boolean
   /** The newest request from this tab, if any. */
@@ -29,6 +30,8 @@ export function SidebarHeader({
   /** Requests Clear history would remove; the button shows only when `onClear` is given. */
   clearCount?: number
   onClear?: () => void
+  /** Opens the Manual Paste dialog; the button shows only when given. */
+  onPaste?: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const status = !capturing
@@ -59,6 +62,13 @@ export function SidebarHeader({
             devvrat
           </a>
         </p>
+        {onPaste && (
+          <Tooltip label="Paste payload">
+            <Button variant="icon" aria-label="Paste payload" onClick={onPaste}>
+              <ClipboardPaste />
+            </Button>
+          </Tooltip>
+        )}
         {onClear && (
           <Tooltip label="Clear history">
             <Button

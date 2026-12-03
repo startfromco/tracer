@@ -9,12 +9,16 @@ export const VENDORS: Vendor[] = [ga4Vendor, adobeVendor]
 
 /**
  * The first Vendor that recognises the request; undefined means an API Call. A JSON Payload is always one.
- * A Payload with no URL falls back to its keys (SOURCE.md §7.4).
+ * A Payload with no URL, or a pasted one, falls back to its keys (SOURCE.md §7.4).
  */
-export function detectVendor(url: string | undefined, payload: string): Vendor | undefined {
+export function detectVendor(
+  url: string | undefined,
+  payload: string,
+  pasted = url === undefined,
+): Vendor | undefined {
   if (isJsonDocument(payload)) return undefined
   const vendor = VENDORS.find((v) => v.detect(url, payload))
-  return vendor ?? (url === undefined ? detectVendorByKeys(payload) : undefined)
+  return vendor ?? (pasted ? detectVendorByKeys(payload) : undefined)
 }
 
 /** The Vendor whose dictionary recognises at least 2, and at least half, of the first Hit's distinct keys. */

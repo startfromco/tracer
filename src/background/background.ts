@@ -1,7 +1,13 @@
 import type { CapturedRequest } from '../domain/captured-request'
 import { createCorrelator } from '../domain/correlator'
+import { manualPaste } from '../domain/manual-paste'
 import { firstMatch } from '../domain/match'
-import { type BackgroundMessage, type PanelMessage, tabIdFromPortName } from '../domain/messages'
+import {
+  type BackgroundMessage,
+  isSaveManualPaste,
+  type PanelMessage,
+  tabIdFromPortName,
+} from '../domain/messages'
 import {
   isPageRequestObserved,
   isRouteChanged,
@@ -156,6 +162,18 @@ export function startBackground(): void {
     tellAll({ type: 'REQUEST_CAPTURED', id: request.id })
     untrack(request)
   }
+  async function saveManualPaste(port: chrome.runtime.Port, tabId: number, text: string) {
+    const request = manualPaste(text, { id: crypto.randomUUID(), tabId, sentAt: Date.now() })
+    const reply = (message: BackgroundMessage) => port.postMessage(message)
+    try {
+      await putCapturedRequest(request)
+    } catch (err) {
+      console.error('saving a Manual Paste failed', err)
+      return reply({ type: 'MANUAL_PASTE_FAILED' })
+    }
+    tellAll({ type: 'REQUEST_CAPTURED', id: request.id })
+    reply({ type: 'MANUAL_PASTE_SAVED', id: request.id })
+  }
 
   // No `types` in the filter: every resource type and method is observed.
   const ALL = { urls: ['<all_urls>'] }
@@ -219,6 +237,7 @@ export function startBackground(): void {
             if (monitored.get(tabId)?.has(port)) port.postMessage(failed)
           },
         )
+      else if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
     })
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)

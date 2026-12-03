@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { manualPaste } from '../domain/manual-paste'
 import { getCapturedRequest, putCapturedRequest } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { App } from './App'
@@ -82,7 +83,9 @@ const panelPort = () => fake.chrome.runtime.connect.mock.results[0].value as Fak
 test('with no active patterns the main pane says Tracer is not capturing', async () => {
   render(<App tabId={3} />)
   expect(await screen.findByText("Tracer isn't capturing")).toBeDefined()
-  expect(screen.queryByRole('button', { name: /paste payload/i })).toBeNull()
+  expect(
+    within(screen.getByRole('main')).getByRole('button', { name: 'Paste payload' }).classList,
+  ).toContain('border')
   fireEvent.click(screen.getByRole('button', { name: 'Open Match patterns' }))
   expect(screen.getByRole('heading', { name: 'Match patterns' })).toBeDefined()
 })
@@ -91,7 +94,9 @@ test('with active patterns and no request the main pane is waiting for a request
   await fake.chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect'] } })
   render(<App tabId={3} />)
   expect(await screen.findByText('Waiting for a request')).toBeDefined()
-  expect(screen.queryByRole('button', { name: /paste payload/i })).toBeNull()
+  expect(
+    within(screen.getByRole('main')).getByRole('button', { name: 'Paste payload' }).classList,
+  ).toContain('bg-primary')
 })
 
 test('the empty state follows pattern changes', async () => {
@@ -601,6 +606,123 @@ test('a failed delete shows a toast and leaves the list unchanged', async () => 
   act(() => panelPort().peer.postMessage({ type: 'DELETE_FAILED' }))
   await vi.waitFor(() => expect(error).toHaveBeenCalledWith("Couldn't clear the history"))
   expect(optionTitles()).toEqual(['/one'])
+})
+
+describe('Manual Paste', () => {
+  const openDialog = () => {
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Paste payload' }))
+    return screen.getByRole('dialog', { name: 'Paste payload' })
+  }
+  const type = (text: string) =>
+    fireEvent.change(screen.getByLabelText('Payload'), { target: { value: text } })
+  const decode = () => screen.getByRole('button', { name: 'Decode' }) as HTMLButtonElement
+  /** Plays the background: saves the paste, announces it, then replies. */
+  async function backgroundSaves(text: string) {
+    const request = manualPaste(text, { id: 'p1', tabId: 3, sentAt: 5000 })
+    await putCapturedRequest(request)
+    act(() => {
+      panelPort().peer.postMessage({ type: 'REQUEST_CAPTURED', id: 'p1' })
+      panelPort().peer.postMessage({ type: 'MANUAL_PASTE_SAVED', id: 'p1' })
+    })
+  }
+
+  test('the sidebar toolbar has a Paste payload button that opens the dialog', () => {
+    render(<App tabId={3} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+    fireEvent.click(
+      within(screen.getByRole('complementary')).getByRole('button', { name: 'Paste payload' }),
+    )
+    expect(screen.getByRole('dialog', { name: 'Paste payload' })).toBeDefined()
+  })
+
+  test('a live preview says how the paste will be read', () => {
+    render(<App tabId={3} />)
+    openDialog()
+    type('https://a.test/g/collect?v=2&tid=G-1\nen=page_view\nen=scroll')
+    expect(screen.getByRole('status').textContent).toBe('GA4 · 2 hits')
+    type('{"a": 1}')
+    expect(screen.getByRole('status').textContent).toBe('JSON body, so it will be shown raw.')
+  })
+
+  test('empty input cannot be submitted', () => {
+    render(<App tabId={3} />)
+    openDialog()
+    expect(decode().disabled).toBe(true)
+    type('  \n ')
+    expect(decode().disabled).toBe(true)
+    fireEvent.keyDown(screen.getByLabelText('Payload'), { key: 'Enter', ctrlKey: true })
+    expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+  })
+
+  test('Decode sends SAVE_MANUAL_PASTE, then selects the new entry and closes the dialog', async () => {
+    render(<App tabId={3} />)
+    openDialog()
+    type('en=page_view&dl=x&cid=1')
+    fireEvent.click(decode())
+    expect(panelPort().sent.at(-1)).toEqual({
+      type: 'SAVE_MANUAL_PASTE',
+      text: 'en=page_view&dl=x&cid=1',
+    })
+    await backgroundSaves('en=page_view&dl=x&cid=1')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(title()).toBe('page_view')
+    expect(screen.getByText(/· Pasted$/)).toBeDefined()
+    // Reopening starts empty.
+    fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+    fireEvent.click(
+      within(screen.getByRole('complementary')).getByRole('button', { name: 'Paste payload' }),
+    )
+    expect((screen.getByLabelText('Payload') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  test.each([
+    ['Cmd', { metaKey: true }],
+    ['Ctrl', { ctrlKey: true }],
+  ])('%s+Enter submits', (_, keys) => {
+    render(<App tabId={3} />)
+    openDialog()
+    type('en=x')
+    fireEvent.keyDown(screen.getByLabelText('Payload'), { key: 'Enter', ...keys })
+    expect(panelPort().sent.at(-1)).toEqual({ type: 'SAVE_MANUAL_PASTE', text: 'en=x' })
+  })
+
+  test('a failed save keeps the dialog open with the text, an inline error and Retry', async () => {
+    render(<App tabId={3} />)
+    openDialog()
+    type('en=x')
+    fireEvent.click(decode())
+    act(() => panelPort().peer.postMessage({ type: 'MANUAL_PASTE_FAILED' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/couldn't save/i)
+    expect((screen.getByLabelText('Payload') as HTMLTextAreaElement).value).toBe('en=x')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(
+      panelPort().sent.filter((m) => (m as { type: string }).type === 'SAVE_MANUAL_PASTE'),
+    ).toHaveLength(2)
+    await backgroundSaves('en=x')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  test('a save cut off by a service worker restart fails, so it can be retried', async () => {
+    render(<App tabId={3} />)
+    openDialog()
+    type('en=x')
+    fireEvent.click(decode())
+    act(() => panelPort().peer.disconnect())
+    expect(await screen.findByRole('alert')).toBeDefined()
+  })
+
+  test('below 560px a save from the sidebar closes the overlay', async () => {
+    render(<App tabId={3} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+    fireEvent.click(
+      within(screen.getByRole('complementary')).getByRole('button', { name: 'Paste payload' }),
+    )
+    type('en=page_view&dl=x&cid=1')
+    fireEvent.click(decode())
+    await backgroundSaves('en=page_view&dl=x&cid=1')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('complementary')).toBeNull()
+  })
 })
 
 const onPage = (visitId: string, url: string) => ({ page: { visitId, url } })
