@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
+import { groupHistory, visibleRows } from '../domain/history'
 import {
   type BackgroundMessage,
   monitorPortName,
@@ -55,29 +56,35 @@ export function App({ tabId }: { tabId: number }) {
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
   const savedIds = new Set(saved.map((request) => request.id))
-  const requests: Row[] = [
+  const all: Row[] = [
     ...saved,
     ...inFlight
       .filter((request) => !savedIds.has(request.id))
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const days = groupHistory(all, Date.now())
+  // Stepping walks the grouped order and skips collapsed sections.
+  const requests = visibleRows(days, collapsed)
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
-  const newestOwn = requests.find((request) => request.tabId === tabId)?.id
+  const newestOwn = all.find((request) => request.tabId === tabId)?.id
   const [followed, setFollowed] = useState(newestOwn)
   if (newestOwn !== followed) {
     setFollowed(newestOwn)
     if (follow) setSelectedId(newestOwn)
   }
   // A selection that left the list (a dropped In-flight Request) falls back to this tab's newest.
-  const found = requests.findIndex((request) => request.id === selectedId)
-  const selected = found < 0 ? requests.findIndex((request) => request.id === newestOwn) : found
-  const select = (index: number) => {
-    setSelectedId(requests[index].id)
-    setFollow(index === 0)
+  const current =
+    all.find((request) => request.id === selectedId) ??
+    all.find((request) => request.id === newestOwn)
+  const selected = current ? requests.indexOf(current) : -1
+  const select = (row: Row) => {
+    setSelectedId(row.id)
+    setFollow(row === all[0])
   }
-  const onPrevious = selected > 0 ? () => select(selected - 1) : undefined
-  const onNext = selected < last ? () => select(selected + 1) : undefined
+  const onPrevious = selected > 0 ? () => select(requests[selected - 1]) : undefined
+  const onNext = selected >= 0 && selected < last ? () => select(requests[selected + 1]) : undefined
 
   useEffect(() => {
     if (view !== 'details') return
@@ -206,8 +213,16 @@ export function App({ tabId }: { tabId: number }) {
               onPin={wide ? () => pinTo(!pinned) : undefined}
             />
             <HistorySidebar
-              rows={requests}
-              selected={selected}
+              days={days}
+              collapsed={collapsed}
+              onToggle={(key) =>
+                setCollapsed((keys) => {
+                  const next = new Set(keys)
+                  if (!next.delete(key)) next.add(key)
+                  return next
+                })
+              }
+              selectedId={current?.id}
               onSelect={select}
               onPick={() => wide || setSidebarOpen(false)}
             />
@@ -219,7 +234,7 @@ export function App({ tabId }: { tabId: number }) {
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : (
             <Details
-              request={requests[selected]}
+              request={current}
               onPrevious={onPrevious}
               onNext={onNext}
               stepping={!docked}

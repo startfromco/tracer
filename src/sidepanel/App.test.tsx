@@ -511,3 +511,103 @@ test('ArrowDown and ArrowUp on a focused row select the next or previous request
   expect(title()).toBe('/three')
   expect(document.activeElement).toBe(three)
 })
+
+const onPage = (visitId: string, url: string) => ({ page: { visitId, url } })
+const DAY = 24 * 60 * 60 * 1000
+
+test('the history groups requests by day, then by Page Visit with its path, start time, hostname and counts', async () => {
+  setWide(true)
+  const now = Date.now()
+  const home = onPage('v1', 'https://shop.com/?utm=1')
+  await putCapturedRequest({ ...hit('a', 'page_view', now - 60_000), ...home })
+  await putCapturedRequest({
+    ...hit('b', 'x', now - 50_000),
+    url: 'https://api.shop.com/cart',
+    query: '',
+    ...home,
+  })
+  await putCapturedRequest({ ...hit('c', 'scroll', now - 40_000), ...home })
+  await putCapturedRequest({ ...hit('d', 'old', now - DAY) })
+  await putCapturedRequest({ ...hit('e', 'older', new Date(2026, 10, 19, 10).getTime()) })
+  render(<App tabId={3} />)
+  await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(5))
+  const list = screen.getByRole('listbox')
+  const text = list.textContent ?? ''
+  expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'))
+  expect(text.indexOf('Yesterday')).toBeLessThan(text.indexOf('Nov 19, 2026'))
+  const visit = screen.getByRole('button', { name: /^\// })
+  expect(visit.getAttribute('aria-expanded')).toBe('true')
+  expect(within(visit).getByText('/').classList).toContain('font-mono')
+  const started = new Date(now - 60_000).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+  expect(visit.textContent).toContain(`${started} · shop.com · 2 analytics · 1 API`)
+  const section = screen.getByRole('group', { name: '/' })
+  expect(within(section).getAllByRole('option')).toHaveLength(3)
+  fireEvent.click(visit)
+  expect(visit.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.getAllByRole('option')).toHaveLength(2)
+  // Requests without a Page Visit still sit under their day.
+  expect(optionTitles()).toEqual(['old', 'older'])
+})
+
+test('keyboard stepping follows the grouped order and skips collapsed sections', async () => {
+  setWide(true)
+  const pageA = onPage('va', 'https://a.com/a')
+  await putCapturedRequest({ ...hit('c', 'c0', 500), tabId: 9, ...onPage('vc', 'https://a.com/c') })
+  await putCapturedRequest({ ...hit('a1', 'a1', 1000), ...pageA })
+  await putCapturedRequest({
+    ...hit('b', 'b2', 2000),
+    tabId: 9,
+    ...onPage('vb', 'https://a.com/b'),
+  })
+  await putCapturedRequest({ ...hit('a3', 'a3', 3000), ...pageA })
+  render(<App tabId={3} />)
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['a3', 'a1', 'b2', 'c0']))
+  expect(title()).toBe('a3')
+  const [a3, a1] = screen.getAllByRole('option')
+  fireEvent.keyDown(a3, { key: 'ArrowDown' })
+  expect(title()).toBe('a1')
+  expect(document.activeElement).toBe(a1)
+  fireEvent.click(screen.getByRole('button', { name: /^\/b/ }))
+  fireEvent.keyDown(a1, { key: 'ArrowDown' })
+  expect(title()).toBe('c0')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('a1')
+})
+
+test('a row opens a tooltip with the full title, method and URL after a 400 ms hover', async () => {
+  setWide(true)
+  await putCapturedRequest(hit('g', 'page_view', 1000))
+  render(<App tabId={3} />)
+  const row = await screen.findByRole('option')
+  vi.useFakeTimers()
+  fireEvent.pointerMove(row, { pointerType: 'mouse' })
+  act(() => vi.advanceTimersByTime(399))
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  act(() => vi.advanceTimersByTime(1))
+  const tooltip = screen.getByRole('tooltip')
+  expect(tooltip.textContent).toContain('page_view')
+  expect(tooltip.textContent).toContain('POST')
+  expect(tooltip.textContent).toContain('https://a.com/g/collect?v=2&en=page_view')
+  fireEvent.pointerLeave(row, { pointerType: 'mouse' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('focusing a row opens its tooltip at once; Escape or scrolling dismisses it', async () => {
+  setWide(true)
+  await putCapturedRequest(hit('g', 'page_view', 1000))
+  render(<App tabId={3} />)
+  const row = await screen.findByRole('option')
+  fireEvent.focus(row)
+  expect(screen.getByRole('tooltip').textContent).toContain('page_view')
+  fireEvent.keyDown(row, { key: 'Escape' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.blur(row)
+  fireEvent.focus(row)
+  expect(screen.getByRole('tooltip')).toBeDefined()
+  fireEvent.scroll(sidebar())
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
