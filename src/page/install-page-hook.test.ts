@@ -55,3 +55,31 @@ test('a matching Blob sendBeacon is reported with its body; others are not', asy
     sourceUrl: PAGE_URL,
   })
 })
+
+test.each([
+  ['a string', 'a=1', 'a=1'],
+  ['URLSearchParams', new URLSearchParams({ a: '1', b: 'x y' }), 'a=1&b=x+y'],
+  ['an ArrayBuffer', new TextEncoder().encode('a=1').buffer, 'a=1'],
+  ['a typed array', new TextEncoder().encode('xa=1').subarray(1), 'a=1'],
+  ['a Document', new DOMParser().parseFromString('<a>1</a>', 'text/xml'), '<a>1</a>'],
+  ['a plain object, as JSON', { a: 1 }, '{"a":1}'],
+  ['a ReadableStream, unread', new ReadableStream(), undefined],
+])('a request body given as %s is turned to text', async (_, body, text) => {
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  page.navigator.sendBeacon('/collect', body as BodyInit)
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].requestBody).toBe(text)
+})
+
+test('FormData is turned to text with files as [file]', async () => {
+  const form = new FormData()
+  form.append('a', '1')
+  form.append('upload', new File(['secret'], 'f.txt'))
+  const page = fakePage()
+  const { received } = connect(page, ['collect'])
+  page.navigator.sendBeacon('/collect', form)
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(new URLSearchParams(received[0].requestBody).getAll('upload')).toEqual(['[file]'])
+  expect(new URLSearchParams(received[0].requestBody).get('a')).toBe('1')
+})

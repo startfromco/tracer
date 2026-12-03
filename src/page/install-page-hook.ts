@@ -68,9 +68,24 @@ function attempt(work: () => Promise<void>) {
   } catch {}
 }
 
-async function bodyToText(body: BodyInit | null | undefined): Promise<string | undefined> {
-  if (body == null) return
+async function bodyToText(body: unknown): Promise<string | undefined> {
+  if (body == null || body instanceof ReadableStream) return
   if (typeof body === 'string') return body
+  if (body instanceof URLSearchParams) return body.toString()
+  if (body instanceof FormData) {
+    const fields = [...body].map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : '[file]',
+    ])
+    return new URLSearchParams(fields).toString()
+  }
   if (body instanceof Blob) return body.text()
-  return
+  // Tag check, not instanceof: the buffer may come from another frame's realm.
+  if (Object.prototype.toString.call(body) === '[object ArrayBuffer]')
+    return new TextDecoder().decode(body as ArrayBuffer)
+  if (ArrayBuffer.isView(body)) {
+    return new TextDecoder().decode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength))
+  }
+  if (body instanceof Document) return new XMLSerializer().serializeToString(body)
+  return JSON.stringify(body)
 }
