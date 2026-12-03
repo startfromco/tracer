@@ -13,10 +13,15 @@ export function tabIdFromPortName(name: string): number | undefined {
 
 export const PING_INTERVAL_MS = 20_000
 
-/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port. */
-export type PanelMessage = { type: 'PING' } | { type: 'LIST_IN_FLIGHT' }
+/** Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `DELETE_CAPTURED_REQUESTS` clears the history. */
+export type PanelMessage =
+  | { type: 'PING' }
+  | { type: 'LIST_IN_FLIGHT' }
+  | { type: 'DELETE_CAPTURED_REQUESTS' }
 
-/** Background → panel. `REQUEST_CAPTURED` goes to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab. */
+/** Background → panel. `REQUEST_CAPTURED` and `REQUESTS_DELETED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab; `DELETE_FAILED` goes to the panel that asked. */
 export type BackgroundMessage =
   | { type: 'REQUEST_CAPTURED'; id: string }
   | { type: 'IN_FLIGHT_CHANGED'; requests: CapturedRequest[] }
+  | { type: 'REQUESTS_DELETED'; ids: string[] }
+  | { type: 'DELETE_FAILED' }

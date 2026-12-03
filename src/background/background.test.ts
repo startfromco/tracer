@@ -5,7 +5,7 @@ import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { getCapturedRequest } from '../storage/db'
+import { getCapturedRequest, putCapturedRequest } from '../storage/db'
 import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { startBackground } from './background'
 
@@ -637,4 +637,42 @@ describe('Page Visits', () => {
     await vi.waitFor(async () => expect((await landings())?.map(({ tabId }) => tabId)).toEqual([6]))
     other.disconnect()
   })
+})
+
+const stored = (id: string, recordingId?: string): CapturedRequest => ({
+  id,
+  tabId: 1,
+  method: 'GET',
+  url: `https://a.com/${id}`,
+  query: '',
+  sentAt: 1000,
+  matchedPattern: 'a.com',
+  resourceType: 'other',
+  ...(recordingId ? { recordingId } : {}),
+})
+
+test('DELETE_CAPTURED_REQUESTS deletes only requests outside a Recording and tells every panel', async () => {
+  await putCapturedRequest(stored('loose'))
+  await putCapturedRequest(stored('kept', 'rec'))
+  const panel = fake.connect(monitorPortName(1))
+  const other = fake.connect(monitorPortName(2))
+  panel.postMessage({ type: 'DELETE_CAPTURED_REQUESTS' })
+  const deleted = { type: 'REQUESTS_DELETED', ids: ['loose'] }
+  await vi.waitFor(() => expect(other.peer.sent).toContainEqual(deleted))
+  expect(panel.peer.sent).toContainEqual(deleted)
+  expect(await getCapturedRequest('loose')).toBeUndefined()
+  expect(await getCapturedRequest('kept')).toBeDefined()
+})
+
+test('a failed delete tells only the asking panel', async () => {
+  const panel = fake.connect(monitorPortName(1))
+  const other = fake.connect(monitorPortName(2))
+  globalThis.indexedDB = {
+    open: () => {
+      throw new Error('broken')
+    },
+  } as unknown as IDBFactory
+  panel.postMessage({ type: 'DELETE_CAPTURED_REQUESTS' })
+  await vi.waitFor(() => expect(panel.peer.sent).toContainEqual({ type: 'DELETE_FAILED' }))
+  expect(other.peer.sent).not.toContainEqual({ type: 'DELETE_FAILED' })
 })

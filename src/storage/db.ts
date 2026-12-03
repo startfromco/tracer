@@ -34,6 +34,21 @@ export async function putCapturedRequest(request: CapturedRequest): Promise<void
   db.close()
 }
 
+/** Only the background calls this (ADR-0007). Deletes every request outside a Recording and returns their ids. */
+export async function deleteHistory(): Promise<string[]> {
+  const db = await openTracerDb()
+  const tx = db.transaction('captured-requests', 'readwrite')
+  const ids: string[] = []
+  for await (const cursor of tx.store) {
+    if ((cursor.value as { recordingId?: unknown }).recordingId !== undefined) continue
+    ids.push(cursor.key)
+    await cursor.delete()
+  }
+  await tx.done
+  db.close()
+  return ids
+}
+
 /** A malformed record reads as missing, so the panel skips it instead of crashing. */
 export async function getCapturedRequest(id: string): Promise<CapturedRequest | undefined> {
   const db = await openTracerDb()

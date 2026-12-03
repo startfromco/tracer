@@ -11,7 +11,7 @@ import {
 import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { putCapturedRequest } from '../storage/db'
+import { deleteHistory, putCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 
@@ -90,6 +90,9 @@ export function startBackground(): void {
   const tell = (tabId: number, message: BackgroundMessage) => {
     for (const port of monitored.get(tabId) ?? []) port.postMessage(message)
   }
+  const tellAll = (message: BackgroundMessage) => {
+    for (const ports of monitored.values()) for (const port of ports) port.postMessage(message)
+  }
   const inFlightChanged = (tabId: number): BackgroundMessage => ({
     type: 'IN_FLIGHT_CHANGED',
     requests: [...inFlight.values()]
@@ -150,8 +153,7 @@ export function startBackground(): void {
       return untrack(request)
     }
     // Every panel lists every tab's history. Announced before the in-flight copy goes, so a panel swaps it in place.
-    const captured: BackgroundMessage = { type: 'REQUEST_CAPTURED', id: request.id }
-    for (const ports of monitored.values()) for (const port of ports) port.postMessage(captured)
+    tellAll({ type: 'REQUEST_CAPTURED', id: request.id })
     untrack(request)
   }
 
@@ -207,6 +209,16 @@ export function startBackground(): void {
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
     port.onMessage.addListener((message: PanelMessage) => {
       if (message.type === 'LIST_IN_FLIGHT') port.postMessage(inFlightChanged(tabId))
+      else if (message.type === 'DELETE_CAPTURED_REQUESTS')
+        deleteHistory().then(
+          (ids) => tellAll({ type: 'REQUESTS_DELETED', ids }),
+          (err) => {
+            console.error('clearing the history failed', err)
+            const failed: BackgroundMessage = { type: 'DELETE_FAILED' }
+            // The asking panel may have closed meanwhile.
+            if (monitored.get(tabId)?.has(port)) port.postMessage(failed)
+          },
+        )
     })
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)
