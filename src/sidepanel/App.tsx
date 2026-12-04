@@ -8,6 +8,7 @@ import {
   PanelLeftOpen,
   Sun,
 } from 'lucide-react'
+import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
@@ -18,12 +19,20 @@ import {
   monitorPortName,
   type PanelMessage,
   PING_INTERVAL_MS,
+  type RecordingCommand,
 } from '../domain/messages'
-import { getCapturedRequest, listCapturedRequests } from '../storage/db'
+import { type Recording, recordBlockedReason } from '../domain/recording'
+import {
+  getCapturedRequest,
+  getRecording,
+  listCapturedRequests,
+  listRecordings,
+} from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
+import { RecordingsPanel } from './RecordingsPanel'
 import { RequestDetails } from './RequestDetails'
 import { SidebarHeader } from './SidebarHeader'
 import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
@@ -64,13 +73,24 @@ export function App({ tabId }: { tabId: number }) {
   const [pasting, setPasting] = useState(false)
   // Settles the save in progress when the background replies.
   const pasteReply = useRef<(message: BackgroundMessage) => void>(undefined)
+  const [recordings, setRecordings] = useState<Recording[]>([])
+  const active = recordings.find((recording) => recording.tabId === tabId && !recording.stoppedAt)
+  // Requests saved into a Recording while this panel is open: the Recording stops when the panel closes.
+  const [recorded, setRecorded] = useState<CapturedRequest[]>([])
+  const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
+  const tabUrl = useTabUrl(tabId)
+  const sendCommand = (command: RecordingCommand) => {
+    setFailedCommand(undefined)
+    const message: PanelMessage = { type: command }
+    port.current?.postMessage(message)
+  }
   const savedIds = new Set(saved.map((request) => request.id))
   const [pinnedIds, setPinnedIds] = useState(readPinnedIds)
   useEffect(() => localStorage.setItem(PINNED_IDS_KEY, JSON.stringify(pinnedIds)), [pinnedIds])
   const all: Row[] = [
     ...saved,
     ...inFlight
-      .filter((request) => !savedIds.has(request.id))
+      .filter((request) => !savedIds.has(request.id) && request.recordingId === undefined)
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
@@ -143,14 +163,26 @@ export function App({ tabId }: { tabId: number }) {
         pasteReply.current?.(message)
       else if (message.type === 'REQUEST_CAPTURED') {
         const request = await getCapturedRequest(message.id)
-        if (request && request.recordingId === undefined)
-          setSaved((current) => withSaved(current, request))
-      }
+        if (!request) return
+        if (request.recordingId === undefined) setSaved((current) => withSaved(current, request))
+        else setRecorded((current) => withSaved(current, request))
+      } else if (message.type === 'RECORDING_CHANGED') {
+        const recording = await getRecording(message.id)
+        if (recording)
+          setRecordings((current) =>
+            [...current.filter(({ id }) => id !== recording.id), recording].sort(
+              (a, b) => b.startedAt - a.startedAt,
+            ),
+          )
+      } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
-    let queue = listCapturedRequests()
-      .then((history) => setSaved((current) => current.reduce(withSaved, history)))
-      .catch((err) => console.error('reading the history failed', err))
+    let queue = Promise.all([
+      listCapturedRequests().then((history) =>
+        setSaved((current) => current.reduce(withSaved, history)),
+      ),
+      listRecordings().then(setRecordings),
+    ]).catch((err) => console.error('reading the history failed', err))
     const onMessage = (message: BackgroundMessage) => {
       queue = queue
         .then(() => handle(message))
@@ -274,36 +306,64 @@ export function App({ tabId }: { tabId: number }) {
               }}
               onPaste={() => setPasting(true)}
             />
-            <HistoryFilters
-              search={search}
-              onSearch={setSearch}
-              visible={filtered.length}
-              total={all.length}
-              kinds={kinds}
-              kind={kind}
-              onKind={setKind}
-            />
-            <HistorySidebar
-              days={days}
-              collapsed={collapsed}
-              onToggle={(key) =>
-                setCollapsed((keys) => {
-                  const next = new Set(keys)
-                  if (!next.delete(key)) next.add(key)
-                  return next
-                })
-              }
-              selectedId={current?.id}
-              onSelect={select}
-              onPick={() => wide || setSidebarOpen(false)}
-              pinnedRows={pinnedRows}
-              order={requests}
-              onTogglePin={(id) =>
-                setPinnedIds(
-                  pinnedIds.includes(id) ? pinnedIds.filter((p) => p !== id) : [...pinnedIds, id],
-                )
-              }
-            />
+            <Tabs.Root defaultValue="requests">
+              <Tabs.List className="flex border-b">
+                {(['Requests', 'Recordings'] as const).map((label) => (
+                  <Tabs.Trigger
+                    key={label}
+                    value={label.toLowerCase()}
+                    className="h-8 flex-1 text-xs text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-accent data-[state=active]:text-primary"
+                  >
+                    {label}
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+              <Tabs.Content value="requests">
+                <HistoryFilters
+                  search={search}
+                  onSearch={setSearch}
+                  visible={filtered.length}
+                  total={all.length}
+                  kinds={kinds}
+                  kind={kind}
+                  onKind={setKind}
+                />
+                <HistorySidebar
+                  days={days}
+                  collapsed={collapsed}
+                  onToggle={(key) =>
+                    setCollapsed((keys) => {
+                      const next = new Set(keys)
+                      if (!next.delete(key)) next.add(key)
+                      return next
+                    })
+                  }
+                  selectedId={current?.id}
+                  onSelect={select}
+                  onPick={() => wide || setSidebarOpen(false)}
+                  pinnedRows={pinnedRows}
+                  order={requests}
+                  onTogglePin={(id) =>
+                    setPinnedIds(
+                      pinnedIds.includes(id)
+                        ? pinnedIds.filter((p) => p !== id)
+                        : [...pinnedIds, id],
+                    )
+                  }
+                />
+              </Tabs.Content>
+              <Tabs.Content value="recordings">
+                <RecordingsPanel
+                  recordings={recordings}
+                  active={active}
+                  count={recorded.filter((request) => request.recordingId === active?.id).length}
+                  blockedReason={recordBlockedReason(tabUrl)}
+                  failed={failedCommand}
+                  onCommand={sendCommand}
+                  onDismiss={() => setFailedCommand(undefined)}
+                />
+              </Tabs.Content>
+            </Tabs.Root>
           </aside>
         )}
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
@@ -391,6 +451,23 @@ function readPinnedIds(): string[] {
   } catch {
     return []
   }
+}
+
+/** The tab's top-level URL, following its navigations; undefined until read, or when Chrome gives none. */
+function useTabUrl(tabId: number) {
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    chrome.tabs.get(tabId).then(
+      (tab) => setUrl(tab.url),
+      () => setUrl(undefined),
+    )
+    const onUpdated = (id: number, change: { url?: string }) => {
+      if (id === tabId && change.url !== undefined) setUrl(change.url)
+    }
+    chrome.tabs.onUpdated.addListener(onUpdated)
+    return () => chrome.tabs.onUpdated.removeListener(onUpdated)
+  }, [tabId])
+  return url
 }
 
 const WIDE = '(min-width: 560px)'
