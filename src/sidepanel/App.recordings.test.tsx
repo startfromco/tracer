@@ -12,16 +12,18 @@ import { App } from './App'
 
 let fake: ReturnType<typeof installFakeChrome>
 
+let wide = true
 // jsdom has no matchMedia; a wide panel keeps the sidebar open.
 window.matchMedia = (query: string) =>
   ({
-    matches: query === '(min-width: 560px)',
+    matches: query === '(min-width: 560px)' && wide,
     addEventListener: () => {},
     removeEventListener: () => {},
   }) as unknown as MediaQueryList
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
+  wide = true
   fake = installFakeChrome()
   localStorage.clear()
 })
@@ -303,4 +305,18 @@ test('requests in a Recording, saved or in flight, stay out of the Requests tab'
     'option',
   )
   expect(rows.map((row) => row.getAttribute('data-id')).sort()).toEqual(['loose', 'open'])
+})
+
+test('in the narrow overlay Escape clears a Recordings search first, then closes the overlay', async () => {
+  wide = false
+  render(<App tabId={3} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  openRecordings()
+  const search = screen.getByRole('searchbox', { name: 'Search recordings' }) as HTMLInputElement
+  fireEvent.change(search, { target: { value: 'shop' } })
+  fireEvent.keyDown(search, { key: 'Escape' })
+  expect(search.value).toBe('')
+  expect(screen.getByRole('searchbox', { name: 'Search recordings' })).toBe(search)
+  fireEvent.keyDown(search, { key: 'Escape' })
+  expect(screen.queryByRole('searchbox', { name: 'Search recordings' })).toBeNull()
 })

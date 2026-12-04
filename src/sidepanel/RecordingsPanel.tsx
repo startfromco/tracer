@@ -107,6 +107,11 @@ export function RecordingsPanel({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => {
+                // Like the Requests search: Escape clears a search before it closes the overlay.
+                if (event.key === 'Escape' && search) {
+                  event.stopPropagation()
+                  return setSearch('')
+                }
                 if (event.key !== 'ArrowDown') return
                 event.preventDefault()
                 document.querySelector<HTMLElement>('[aria-label="Recordings"] [data-row]')?.focus()
