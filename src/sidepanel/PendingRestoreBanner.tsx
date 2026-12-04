@@ -82,8 +82,11 @@ export function PendingRestoreBanner({
 
   if (ids.length === 0) return null
   return (
-    <section aria-label="Pending Restore" className="flex flex-col gap-1 border-b px-2 py-1.5">
-      <p className="font-medium">Focus Mode left {plural(ids.length, 'extension')} off</p>
+    <section
+      aria-label="Pending Restore"
+      className="mb-4 flex flex-col gap-1 border-b-2 border-foreground pb-2"
+    >
+      <p className="font-bold">Focus Mode left {plural(ids.length, 'extension')} off</p>
       <ul>
         {ids.map((id) => (
           <li key={id} className="flex h-7 items-center gap-1">

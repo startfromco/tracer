@@ -12,10 +12,10 @@ export function EmptyState({
   children: ReactNode
 }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center text-center">
-      <Icon aria-hidden className="mb-2 size-5 text-muted-foreground" />
-      <p className="font-semibold">{title}</p>
-      <p className="flex flex-col items-center text-muted-foreground">{children}</p>
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <Icon aria-hidden className="mb-3 size-6 text-muted-foreground" />
+      <p className="text-base font-semibold">{title}</p>
+      <p className="mt-1 flex max-w-72 flex-col items-center text-muted-foreground">{children}</p>
     </div>
   )
 }

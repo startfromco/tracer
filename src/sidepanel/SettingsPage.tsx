@@ -8,6 +8,7 @@ import {
   saveRecordingSettings,
 } from '../storage/recording-settings'
 import { SecondaryView } from './SecondaryView'
+import { SECTION } from './ui/cn'
 
 /** The stored Recording settings, following changes from any panel; undefined until read. */
 export function useRecordingSettings(): RecordingSettings | undefined {
@@ -42,10 +43,12 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   return (
     <SecondaryView title="Settings" onBack={onBack}>
       <section aria-labelledby="settings-recording">
-        <h2 id="settings-recording" className="font-semibold">
+        <h2 id="settings-recording" className={SECTION}>
           Recording
         </h2>
-        <p className="text-muted-foreground">Changes apply to Recordings you start afterwards.</p>
+        <p className="mt-2 text-muted-foreground">
+          Changes apply to Recordings you start afterwards.
+        </p>
         <SettingSwitch
           id="settings-snapshots"
           name="Record Snapshots"
@@ -85,7 +88,7 @@ export function SettingSwitch(props: {
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
-    <div className="mt-2 flex items-center gap-2 border-t pt-2">
+    <div className="mt-3 flex items-center gap-3 border-t pt-3">
       <div className="flex-1">
         <p id={props.id} className="font-semibold">
           {props.name}
@@ -97,7 +100,7 @@ export function SettingSwitch(props: {
         disabled={props.disabled}
         onCheckedChange={props.onCheckedChange}
         aria-labelledby={props.id}
-        className="h-4 w-7 shrink-0 bg-input p-0.5 data-[state=checked]:bg-primary"
+        className="h-4 w-7 shrink-0 bg-muted-foreground p-0.5 data-[state=checked]:bg-primary"
       >
         <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
       </Switch.Root>
@@ -118,12 +121,12 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
   }, [])
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend can't sit in the row grid.
-    <div role="group" aria-labelledby="focus-mode-keep" className="mt-2 border-t pt-2">
+    <div role="group" aria-labelledby="focus-mode-keep" className="mt-3 border-t pt-3">
       <p id="focus-mode-keep" className="mb-1 font-semibold">
         Keep enabled during Focus Mode
       </p>
       {extensions.map((ext) => (
-        <label key={ext.id} className="flex items-center gap-2 py-0.5 pl-2">
+        <label key={ext.id} className="flex items-center gap-2 py-1">
           <span className="flex-1 truncate">{ext.name}</span>
           <input
             type="checkbox"

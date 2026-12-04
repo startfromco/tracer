@@ -17,7 +17,7 @@ import { EmptyState } from './EmptyState'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { cn } from './ui/cn'
+import { CHIP, cn, FIELD } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
 
@@ -64,7 +64,7 @@ export function ConsolePage({
         </Button>
       }
     >
-      <label className="mb-1 flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+      <label className={cn(FIELD, 'mb-2')}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
           type="search"
@@ -80,14 +80,14 @@ export function ConsolePage({
           </span>
         )}
       </label>
-      <div className="mb-2 flex flex-wrap text-xs">
+      <div className="mb-3 flex flex-wrap gap-1">
         {LEVELS.map(([level, label]) => (
           <button
             key={level}
             type="button"
             aria-pressed={levels.has(level)}
             onClick={() => toggleLevel(level)}
-            className="px-2 py-0.5 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+            className={CHIP}
           >
             {label}
             <span className="ml-1 tabular-nums">
@@ -121,7 +121,7 @@ export function ConsolePage({
           {visible.map((entry, i) => (
             <Fragment key={entry.id}>
               {i > 0 && visible[i - 1].pageUrl !== entry.pageUrl && (
-                <li className="flex gap-2 bg-muted px-1 py-0.5 text-xs text-muted-foreground">
+                <li className="flex gap-2 bg-muted px-2 py-1 text-xs text-muted-foreground">
                   <span className="min-w-0 flex-1 truncate">
                     Navigated to {pathOf(entry.pageUrl)}
                   </span>
@@ -158,7 +158,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
   const location = shortLocation(entry)
   const badge = SOURCE_BADGES[source]
   return (
-    <li className="group py-1">
+    <li className="group py-1.5">
       <div className="flex items-start gap-1.5">
         {isExpandable(entry) ? (
           <Button

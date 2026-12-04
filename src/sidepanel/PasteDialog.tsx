@@ -17,12 +17,12 @@ export function PasteDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         {/* DESIGN.md: flat, so the overlay only blocks clicks. */}
-        <Dialog.Overlay className="fixed inset-0 z-50" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/40" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border bg-background p-3"
+          className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border-2 border-foreground bg-background p-4"
         >
-          <Dialog.Title className="font-semibold">Paste payload</Dialog.Title>
+          <Dialog.Title className="text-base font-bold">Paste payload</Dialog.Title>
           {/* Inside Content, so closing the dialog resets it. */}
           <PasteForm onSave={onSave} />
         </Dialog.Content>

@@ -4,7 +4,7 @@ import { type ChangeEvent, useRef, useState } from 'react'
 import { parsePatternUpload, type UploadedApp } from '../domain/pattern-upload'
 import { type AppConfig, updateMatchPatternConfig } from '../storage/match-patterns'
 import { Button } from './ui/button'
-import { cn } from './ui/cn'
+import { cn, SECTION } from './ui/cn'
 
 const FILTER_THRESHOLD = 8
 const COLLAPSE_GROUPS_THRESHOLD = 12
@@ -79,9 +79,9 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
     .join(', ')
 
   return (
-    <section aria-label="Apps" className="mt-4">
-      <header className="mb-2 flex items-center gap-1">
-        <h2 className="font-semibold">
+    <section aria-label="Apps" className="mt-6">
+      <header className={cn(SECTION, 'mb-2 flex items-center gap-1')}>
+        <h2>
           Apps{' '}
           <span className="text-xs font-normal text-muted-foreground tabular-nums">
             {apps.length}
@@ -137,9 +137,9 @@ function SampleDialog() {
         <Button>Sample</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border bg-background p-3 text-xs text-foreground">
+        <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border-2 border-foreground bg-background p-4 text-xs text-foreground">
           <div className="flex items-center">
-            <Dialog.Title className="text-base font-semibold">Apps file format</Dialog.Title>
+            <Dialog.Title className="text-base font-bold">Apps file format</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="icon" className="ml-auto" aria-label="Close">
                 <X />
@@ -192,7 +192,7 @@ function AppRow({ app }: { app: AppConfig }) {
   const remove = () => void updateApps((apps) => apps.filter((a) => a.appName !== app.appName))
 
   return (
-    <section aria-label={`App ${app.appName}`} className="group border-t py-1">
+    <section aria-label={`App ${app.appName}`} className="group border-b py-1.5">
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -212,7 +212,7 @@ function AppRow({ app }: { app: AppConfig }) {
           checked={app.enabled}
           onCheckedChange={setEnabled}
           aria-label={`Enable ${app.appName}`}
-          className="h-4 w-7 shrink-0 bg-input p-0.5 data-[state=checked]:bg-primary"
+          className="h-4 w-7 shrink-0 bg-muted-foreground p-0.5 data-[state=checked]:bg-primary"
         >
           <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
         </Switch.Root>
