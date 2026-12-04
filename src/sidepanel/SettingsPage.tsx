@@ -28,6 +28,16 @@ export function useRecordingSettings(): RecordingSettings | undefined {
 /** Settings (SOURCE §14.1): the Recording card. */
 export function SettingsPage({ onBack }: { onBack: () => void }) {
   const settings = useRecordingSettings()
+  const [denied, setDenied] = useState(false)
+  const setFocusMode = (focusMode: boolean) => {
+    setDenied(false)
+    if (!focusMode) return void saveRecordingSettings({ focusMode })
+    // Requested before any await: Chrome only prompts inside the user gesture.
+    void chrome.permissions
+      .request({ permissions: ['management', 'contentSettings'] })
+      .catch(() => false)
+      .then((granted) => (granted ? saveRecordingSettings({ focusMode }) : setDenied(true)))
+  }
   return (
     <SecondaryView title="Settings" onBack={onBack}>
       <section aria-labelledby="settings-recording" className="border p-3">
@@ -49,8 +59,14 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           description="Turns off your other extensions and blocks site notifications while a Recording runs."
           checked={settings?.focusMode ?? false}
           disabled={!settings}
-          onCheckedChange={(focusMode) => void saveRecordingSettings({ focusMode })}
+          onCheckedChange={setFocusMode}
         />
+        {denied && (
+          <p role="alert" className="mt-2 border border-destructive p-2 text-xs">
+            Focus Mode needs permission to manage your extensions and site notifications. It stays
+            off until you allow it.
+          </p>
+        )}
       </section>
     </SecondaryView>
   )

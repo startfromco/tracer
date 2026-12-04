@@ -76,3 +76,32 @@ test('the Recording card has a Focus Mode switch, off by default', async () => {
   await vi.waitFor(() => expect(focusMode().hasAttribute('disabled')).toBe(false))
   expect(focusMode().getAttribute('aria-checked')).toBe('false')
 })
+
+const storedSettings = async () =>
+  (await chrome.storage.local.get('recordingSettings')).recordingSettings
+
+test('turning Focus Mode on asks for its permissions in the click, then stores it on', async () => {
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  await vi.waitFor(() => expect(focusMode().hasAttribute('disabled')).toBe(false))
+  fireEvent.click(focusMode())
+  // Called synchronously, inside the user gesture.
+  expect(chrome.permissions.request).toHaveBeenCalledWith({
+    permissions: ['management', 'contentSettings'],
+  })
+  await vi.waitFor(async () => expect(await storedSettings()).toEqual({ focusMode: true }))
+  expect(focusMode().getAttribute('aria-checked')).toBe('true')
+})
+
+test('denying the permissions explains why and leaves Focus Mode off', async () => {
+  vi.mocked(chrome.permissions.request).mockResolvedValue(false)
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  await vi.waitFor(() => expect(focusMode().hasAttribute('disabled')).toBe(false))
+  fireEvent.click(focusMode())
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Focus Mode needs permission to manage your extensions and site notifications.',
+  )
+  expect(focusMode().getAttribute('aria-checked')).toBe('false')
+  expect(await storedSettings()).toBeUndefined()
+})
