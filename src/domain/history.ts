@@ -66,7 +66,7 @@ export function groupHistory<T extends CapturedRequest>(
 
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
 
-function dayLabel(time: number, now: number): string {
+export function dayLabel(time: number, now: number): string {
   const today = startOfDay(now)
   const day = startOfDay(time)
   if (day === today) return 'Today'

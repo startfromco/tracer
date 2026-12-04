@@ -6,6 +6,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Radio,
   Sun,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
@@ -22,11 +23,14 @@ import {
   type RecordingCommand,
 } from '../domain/messages'
 import { type Recording, recordBlockedReason } from '../domain/recording'
+import type { SnapshotRef } from '../domain/recording-list'
 import {
   getCapturedRequest,
   getRecording,
   listCapturedRequests,
+  listRecordedRequests,
   listRecordings,
+  listSnapshotRefs,
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
@@ -75,8 +79,10 @@ export function App({ tabId }: { tabId: number }) {
   const pasteReply = useRef<(message: BackgroundMessage) => void>(undefined)
   const [recordings, setRecordings] = useState<Recording[]>([])
   const active = recordings.find((recording) => recording.tabId === tabId && !recording.stoppedAt)
-  // Requests saved into a Recording while this panel is open: the Recording stops when the panel closes.
+  // Every request saved into a Recording.
   const [recorded, setRecorded] = useState<CapturedRequest[]>([])
+  // shortcut: read once on open; refresh on SNAPSHOT_SAVED when #48 adds it.
+  const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const tabUrl = useTabUrl(tabId)
   const sendCommand = (command: RecordingCommand) => {
@@ -182,6 +188,10 @@ export function App({ tabId }: { tabId: number }) {
         setSaved((current) => current.reduce(withSaved, history)),
       ),
       listRecordings().then(setRecordings),
+      listRecordedRequests().then((stored) =>
+        setRecorded((current) => current.reduce(withSaved, stored)),
+      ),
+      listSnapshotRefs().then(setSnapshots),
     ]).catch((err) => console.error('reading the history failed', err))
     const onMessage = (message: BackgroundMessage) => {
       queue = queue
@@ -315,6 +325,9 @@ export function App({ tabId }: { tabId: number }) {
                     className="h-8 flex-1 text-xs text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-accent data-[state=active]:text-primary"
                   >
                     {label}
+                    {label === 'Recordings' && active && (
+                      <Radio aria-hidden className="ml-1 inline size-3 text-destructive" />
+                    )}
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
@@ -355,8 +368,9 @@ export function App({ tabId }: { tabId: number }) {
               <Tabs.Content value="recordings">
                 <RecordingsPanel
                   recordings={recordings}
+                  requests={recorded}
+                  snapshots={snapshots}
                   active={active}
-                  count={recorded.filter((request) => request.recordingId === active?.id).length}
                   blockedReason={recordBlockedReason(tabUrl)}
                   failed={failedCommand}
                   onCommand={sendCommand}

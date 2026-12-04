@@ -7,7 +7,9 @@ import {
   getCapturedRequest,
   getRecording,
   listCapturedRequests,
+  listRecordedRequests,
   listRecordings,
+  listSnapshotRefs,
   putCapturedRequest,
   putRecording,
 } from './db'
@@ -85,4 +87,28 @@ test('Recordings list newest start first, skipping malformed records', async () 
   db.close()
   expect((await listRecordings()).map(({ id }) => id)).toEqual(['rec2', 'rec1'])
   expect(await getRecording('broken')).toBeUndefined()
+})
+
+test('recorded requests list only those with a Recording, skipping malformed ones', async () => {
+  await putCapturedRequest({ ...request, id: 'loose-r' })
+  await putCapturedRequest({ ...request, id: 'in-rec', recordingId: 'rec9' })
+  const db = await openDB('tracer')
+  await db.put('captured-requests', { id: 'broken-r', recordingId: 'rec9' })
+  db.close()
+  const ids = (await listRecordedRequests()).map(({ id }) => id)
+  expect(ids).toContain('in-rec')
+  expect(ids).not.toContain('loose-r')
+  expect(ids).not.toContain('broken-r')
+})
+
+test('Snapshots read back as their Recording id and URL, skipping records without a Recording id', async () => {
+  const db = await openDB('tracer')
+  await db.put('snapshots', { id: 's1', recordingId: 'rec9', url: 'https://a.com/x', png: 'blob' })
+  await db.put('snapshots', { id: 's2', recordingId: 'rec9', url: 42 })
+  await db.put('snapshots', { id: 's3' })
+  db.close()
+  expect(await listSnapshotRefs()).toEqual([
+    { recordingId: 'rec9', url: 'https://a.com/x' },
+    { recordingId: 'rec9' },
+  ])
 })
