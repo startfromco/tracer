@@ -4,7 +4,9 @@ import { recordingOffset } from '../domain/recording-list'
 import type { Snapshot } from '../domain/snapshot'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
+import { Button } from './ui/button'
 import { CopyButton } from './ui/copy-button'
+import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
 
 /** The Snapshot viewer (SOURCE.md §11.3): the PNG at full width in the main pane. */
@@ -19,11 +21,16 @@ export function SnapshotView({
   onBack: () => void
 }) {
   const [src, setSrc] = useState<string>()
+  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading')
+  // Each Retry makes a fresh object URL; the old one is revoked, as is the last when the viewer closes.
+  const [attempt, setAttempt] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is what a Retry changes.
   useEffect(() => {
     const url = URL.createObjectURL(snapshot.png)
     setSrc(url)
+    setState('loading')
     return () => URL.revokeObjectURL(url)
-  }, [snapshot.png])
+  }, [snapshot.png, attempt])
   if (!recording)
     return (
       <SecondaryView title="Snapshot" onBack={onBack}>
@@ -58,7 +65,29 @@ export function SnapshotView({
         )}
         <CopyButton text={snapshot.url} label="Copy URL" />
       </div>
-      {src && <img src={src} alt="Snapshot" className="w-full" />}
+      {state === 'loading' && (
+        <p role="status" className="flex items-center gap-2 text-muted-foreground">
+          <Spinner />
+          Loading snapshot…
+        </p>
+      )}
+      {state === 'failed' && (
+        <div role="alert" className="flex items-center gap-2 border px-2 py-1">
+          <p className="flex-1">Couldn't load the snapshot.</p>
+          <Button onClick={() => setAttempt(attempt + 1)}>Retry</Button>
+        </div>
+      )}
+      {src && state !== 'failed' && (
+        <img
+          key={src}
+          src={src}
+          alt="Snapshot"
+          hidden={state === 'loading'}
+          onLoad={() => setState('loaded')}
+          onError={() => setState('failed')}
+          className="w-full"
+        />
+      )}
     </SecondaryView>
   )
 }

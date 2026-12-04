@@ -125,6 +125,8 @@ test('the timeline warns when Snapshots became unavailable, naming the cause and
 })
 
 const viewer = () => screen.getByRole('region', { name: 'Snapshot' })
+// Hidden while it loads, so found by its alt text.
+const image = () => within(viewer()).getByAltText('Snapshot')
 const openSnapshot = async (stored = snapshot('s1', 5_000, 'home')) => {
   await putRecording(recording)
   await putSnapshot(stored)
@@ -135,9 +137,11 @@ const openSnapshot = async (stored = snapshot('s1', 5_000, 'home')) => {
 
 test('opening a Snapshot shows its PNG at full width with its offset, Recording name, URL and Copy URL; Back closes it', async () => {
   await openSnapshot()
-  const image = within(viewer()).getByRole('img', { name: 'Snapshot' })
-  expect(image.getAttribute('src')).toBe('blob:png1')
-  expect(image.classList).toContain('w-full')
+  fireEvent.load(image())
+  expect(within(viewer()).getByRole('img', { name: 'Snapshot' }).getAttribute('src')).toBe(
+    'blob:png1',
+  )
+  expect(image().classList).toContain('w-full')
   expect(viewer().textContent).toContain('+00:05.0')
   expect(viewer().textContent).toContain(recording.name)
   const url = within(viewer()).getByText('https://shop.example.com/home?q=1')
@@ -160,4 +164,50 @@ test('a visible-area Snapshot shows a Visible area only badge with a tooltip', a
 test('a full-page Snapshot has no Visible area only badge', async () => {
   await openSnapshot()
   expect(within(viewer()).queryByText('Visible area only')).toBeNull()
+})
+
+test('the viewer shows Loading until the PNG loads', async () => {
+  await openSnapshot()
+  expect(within(viewer()).getByRole('status').textContent).toContain('Loading')
+  fireEvent.load(image())
+  expect(within(viewer()).queryByRole('status')).toBeNull()
+})
+
+test("a PNG that won't load shows an error with Retry, which loads it again", async () => {
+  await openSnapshot()
+  fireEvent.error(image())
+  const alert = within(viewer()).getByRole('alert')
+  expect(alert.textContent).toContain("Couldn't load")
+  fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+  expect(within(viewer()).queryByRole('alert')).toBeNull()
+  expect(within(viewer()).getByRole('status').textContent).toContain('Loading')
+  expect(image().getAttribute('src')).toBe('blob:png2')
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:png1')
+})
+
+test('a Snapshot whose Recording is deleted while open shows the missing state', async () => {
+  await openSnapshot()
+  globalThis.indexedDB = new IDBFactory()
+  await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
+  expect(viewer().textContent).toContain('recording was deleted')
+  expect(within(viewer()).queryByAltText('Snapshot')).toBeNull()
+})
+
+test('closing the viewer revokes its object URL', async () => {
+  await openSnapshot()
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+  fireEvent.click(within(viewer()).getByRole('button', { name: 'Back' }))
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:png1')
+})
+
+test('on a narrow panel, opening a Snapshot closes the sidebar overlay', async () => {
+  wide = false
+  await putRecording(recording)
+  await putSnapshot(snapshot('s1', 5_000, 'home'))
+  render(<App tabId={3} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  await openTimeline()
+  fireEvent.click(await within(timelineList()).findByRole('option'))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(viewer()).toBeDefined()
 })
