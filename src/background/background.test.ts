@@ -1065,6 +1065,29 @@ describe('Recordings', () => {
       expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
     })
 
+    const refuse = (message: string) => new Error(message)
+
+    test('a refused attach is retried after 250, 500 and 750 ms', async () => {
+      await snapshotsOn(true)
+      const { attach } = fake.chrome.debugger
+      for (let i = 0; i < 3; i++) attach.mockRejectedValueOnce(refuse('Cannot attach'))
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      expect(attach).toHaveBeenCalledTimes(1)
+      for (const [wait, calls] of [
+        [250, 2],
+        [500, 3],
+        [750, 4],
+      ]) {
+        await vi.advanceTimersByTimeAsync(wait - 1)
+        expect(attach).toHaveBeenCalledTimes(calls - 1)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(attach).toHaveBeenCalledTimes(calls)
+      }
+      await vi.advanceTimersByTimeAsync(500)
+      expect(await snapshotsSaved(panel, id, 1)).toHaveLength(1)
+    })
+
     test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
       const panel = fake.connect(monitorPortName(5))
       await send(panel, START)

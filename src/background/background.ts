@@ -221,7 +221,7 @@ export function startBackground(): void {
     }
     await putRecording(recording)
     recordings.push(recording)
-    await snapshots.start(recording)
+    void snapshots.start(recording) // never throws; attach retries must not hold up Start
     return recording.id
   }
   async function stopRecording(tabId: number, stoppedAt = Date.now()) {

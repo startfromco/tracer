@@ -7,6 +7,8 @@ import { putSnapshot } from '../storage/db'
 import { readRecordingSettings } from '../storage/recording-settings'
 
 const PROTOCOL_VERSION = '1.3'
+/** Waits before each retry when Chrome refuses an attach, e.g. while a password-manager overlay is up. */
+const ATTACH_RETRY_MS = [250, 500, 750]
 
 /** The top-level URL a Snapshot waits to take, and when it was reported. */
 type Route = { url: string; reportedAt: number }
@@ -25,6 +27,20 @@ export function createSnapshots(
   const timers = {
     setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
     clearTimeout: (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle),
+  }
+
+  const delay = (ms: number) => new Promise<void>((resolve) => timers.setTimeout(resolve, ms))
+
+  /** Attaches, retrying a refusal; rethrows the last refusal. */
+  async function attach(tabId: number) {
+    for (const wait of ATTACH_RETRY_MS) {
+      try {
+        return await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
+      } catch {
+        await delay(wait)
+      }
+    }
+    await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
   }
 
   async function capture(tabId: number, recordingId: string, { url, reportedAt }: Route) {
@@ -58,7 +74,7 @@ export function createSnapshots(
       const { tabId, id: recordingId } = recording
       try {
         if (!(await readRecordingSettings()).snapshots) return
-        await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
+        await attach(tabId)
       } catch (err) {
         return console.error('Snapshots unavailable', err)
       }
