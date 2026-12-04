@@ -38,6 +38,10 @@ export interface Recording {
   snapshotsUnavailable?: SnapshotsUnavailable
 }
 
+/** Matches the tab's active Recording, for find, some and findIndex. */
+export const activeOnTab = (tabId: number) => (recording: Recording) =>
+  recording.tabId === tabId && !recording.stoppedAt
+
 const WEB_STORE = /^https:\/\/(chromewebstore\.google\.com\/|chrome\.google\.com\/webstore)/
 
 /** Why Record is disabled on a tab at `url` (SOURCE.md §11.1), or undefined when it can record. */

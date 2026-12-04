@@ -16,7 +16,13 @@ import {
   type TabMonitoringMessage,
 } from '../domain/page-messages'
 import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
-import { isRecorded, type Recording, recordBlockedReason, recordingName } from '../domain/recording'
+import {
+  activeOnTab,
+  isRecorded,
+  type Recording,
+  recordBlockedReason,
+  recordingName,
+} from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
 import {
@@ -227,8 +233,7 @@ export function startBackground(): void {
     return recording ? { ...request, recordingId: recording.id } : request
   }
   async function startRecording(tabId: number) {
-    if (recordings.some((recording) => recording.tabId === tabId && !recording.stoppedAt))
-      throw new Error('this tab is already recording')
+    if (recordings.some(activeOnTab(tabId))) throw new Error('this tab is already recording')
     const { url } = await chrome.tabs.get(tabId)
     const blocked = recordBlockedReason(url)
     if (blocked || !url) throw new Error(blocked)
@@ -252,9 +257,7 @@ export function startBackground(): void {
     return recording.id
   }
   async function stopRecording(tabId: number, stoppedAt = Date.now()) {
-    const at = recordings.findIndex(
-      (recording) => recording.tabId === tabId && !recording.stoppedAt,
-    )
+    const at = recordings.findIndex(activeOnTab(tabId))
     if (at < 0) throw new Error('this tab is not recording')
     // Marked before the write, so a second stop of the same tab (panel and tab closing together) finds nothing.
     const stopped = { ...recordings[at], stoppedAt }
@@ -265,7 +268,7 @@ export function startBackground(): void {
   }
   /** Stops the tab's active Recording, if any, without an asking panel. */
   function autoStop(tabId: number, stoppedAt = Date.now()) {
-    if (!recordings.some((recording) => recording.tabId === tabId && !recording.stoppedAt)) return
+    if (!recordings.some(activeOnTab(tabId))) return
     stopRecording(tabId, stoppedAt).then(
       (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
       (err) => console.error('auto-stopping a Recording failed', err),

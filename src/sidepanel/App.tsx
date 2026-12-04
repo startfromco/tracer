@@ -29,7 +29,7 @@ import {
   PING_INTERVAL_MS,
   type RecordingCommand,
 } from '../domain/messages'
-import { type Recording, recordBlockedReason } from '../domain/recording'
+import { activeOnTab, type Recording, recordBlockedReason } from '../domain/recording'
 import type { Snapshot, SnapshotRef } from '../domain/snapshot'
 import {
   getCapturedRequest,
@@ -89,7 +89,7 @@ export function App({ tabId }: { tabId: number }) {
   // Settles the save in progress when the background replies.
   const pasteReply = useRef<(message: BackgroundMessage) => void>(undefined)
   const [recordings, setRecordings] = useState<Recording[]>([])
-  const active = recordings.find((recording) => recording.tabId === tabId && !recording.stoppedAt)
+  const active = recordings.find(activeOnTab(tabId))
   // Every request saved into a Recording.
   const [recorded, setRecorded] = useState<CapturedRequest[]>([])
   // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
