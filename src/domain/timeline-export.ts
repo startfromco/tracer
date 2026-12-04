@@ -1,7 +1,9 @@
 // The Timeline Export (SOURCE.md §12.1, §12.2): a Recording as one offline HTML file.
 
+import type { CapturedRequest } from './captured-request'
 import { type Recording, twoDigits } from './recording'
-import { recordingHost } from './recording-list'
+import { recordingHost, recordingLength } from './recording-list'
+import type { Snapshot } from './snapshot'
 
 /** `tracer-<host>-<YYYY-MM-DD>-<HHMM><suffix>`, from the Recording's local start time (SOURCE.md §12.1). */
 export function exportFilename(recording: Recording, suffix = '.html'): string {
@@ -10,3 +12,91 @@ export function exportFilename(recording: Recording, suffix = '.html'): string {
   const date = `${at.getFullYear()}-${twoDigits(at.getMonth() + 1)}-${twoDigits(at.getDate())}`
   return `tracer-${host}-${date}-${twoDigits(at.getHours())}${twoDigits(at.getMinutes())}${suffix}`
 }
+
+export interface TimelineExportInput {
+  recording: Recording
+  /** Saved Captured Requests only: In-flight Requests are never exported. */
+  requests: CapturedRequest[]
+  snapshots: Snapshot[]
+  /** Each Snapshot's PNG, base64-encoded, by Snapshot id. */
+  pngBase64: Record<string, string>
+  /** Lower-cased display keys, as the Payload view pins them. */
+  pinnedKeys: readonly string[]
+  includeCredentials: boolean
+  exportedAt: number
+}
+
+/** The Timeline Export: no script, no external resource, every interpolated value escaped. */
+export function timelineHtml(input: TimelineExportInput): string {
+  const { recording, requests, snapshots, includeCredentials, exportedAt } = input
+  const host = recordingHost(recording)
+  const facts = [
+    new Date(recording.startedAt).toLocaleString(),
+    recordingLength(recording),
+    plural(requests.length, 'request'),
+    plural(snapshots.length, 'Snapshot'),
+    `Exported ${new Date(exportedAt).toLocaleString()}`,
+  ]
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(`Tracer – ${recording.name}`)}</title>
+<style>${STYLES}</style>
+</head>
+<body>
+<header>
+<h1>${esc(host)}</h1>
+<p class="muted">${facts.map(esc).join(' · ')}</p>
+<p class="notice">${
+    includeCredentials
+      ? 'Credentials are included: cookie, auth, token and session headers are shown as captured.'
+      : 'Credentials are hidden: cookie, auth, token and session header values read [hidden].'
+  }</p>
+</header>
+</body>
+</html>
+`
+}
+
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ESCAPES[c])
+
+// The panel's DESIGN.md tokens (src/sidepanel/index.css), following the system scheme.
+const STYLES = `
+:root{color-scheme:light dark;--primary:#1a73e8;--primary-tint:#e8f0fe;--destructive:#d93025;--surface:#fff;--surface-sunken:#f1f3f4;--border:#dadce0;--text:#202124;--text-muted:#5f6368}
+@media (prefers-color-scheme: dark){:root{--primary:#8ab4f8;--primary-tint:#28354a;--destructive:#f28b82;--surface:#202124;--surface-sunken:#292a2d;--border:#3c4043;--text:#e8eaed;--text-muted:#9aa0a6}}
+@media (prefers-contrast: more){:root{--text-muted:var(--text);--border:var(--text-muted)}}
+*{box-sizing:border-box;border-radius:0}
+body{margin:0 auto;max-width:960px;padding:12px;background:var(--surface);color:var(--text);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+pre{margin:0;padding:6px;overflow:auto;background:var(--surface-sunken);white-space:pre-wrap;word-break:break-all}
+h1{margin:0;font-size:16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.muted{color:var(--text-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.notice{margin:6px 0 0;padding:4px 6px;background:var(--surface-sunken);font-size:12px}
+header{padding-bottom:8px;border-bottom:1px solid var(--border)}
+details{border:1px solid var(--border);margin-top:8px}
+details details{margin:6px}
+summary{padding:4px 8px;cursor:default}
+details.visit>summary{background:var(--surface-sunken);font-weight:600}
+.badge{padding:0 4px;font-size:12px;background:var(--primary-tint);color:var(--primary);font-variant-numeric:tabular-nums}
+.badge.grey{background:var(--surface-sunken);color:var(--text)}
+.badge.error{background:var(--destructive);color:var(--surface)}
+dl{margin:0;padding:4px 8px}
+dl>div{display:flex;gap:8px;border-top:1px solid var(--border);padding:2px 0}
+dt{width:40%;flex-shrink:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+dd{margin:0;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+.pinned{background:var(--primary-tint)}
+figure{margin:6px 8px}
+img{max-width:100%;border:1px solid var(--border)}
+`
