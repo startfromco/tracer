@@ -1,4 +1,4 @@
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, Search, Terminal } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import {
   type ConsoleBuffer,
@@ -11,8 +11,9 @@ import {
   shortLocation,
   sourceLocation,
 } from '../domain/console'
+import { timeWithSeconds } from '../domain/format'
 import { pagePath } from '../domain/page-visits'
-import { timeWithSeconds } from './HistorySidebar'
+import { EmptyState } from './EmptyState'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -97,16 +98,19 @@ export function ConsolePage({
       </div>
       {blocked && (
         <p className="mb-2 border px-2 py-1 text-xs">
-          Tracer can't observe this tab, so no console messages will show here.
+          Tracer can't observe this tab, so no Console Entries will show here.
         </p>
       )}
       {truncated && (
         <p role="status" className="mb-2 text-xs text-muted-foreground">
-          Older entries were dropped. The Console keeps the latest {MAX_CONSOLE_ENTRIES}.
+          Older Console Entries were dropped. The Console keeps the latest {MAX_CONSOLE_ENTRIES}.
         </p>
       )}
       {entries.length === 0 ? (
-        <p className="text-muted-foreground">No console messages yet</p>
+        <EmptyState icon={Terminal} title="No Console Entries yet">
+          Console messages, uncaught exceptions and unhandled rejections from this tab show up here
+          while the panel is open.
+        </EmptyState>
       ) : (
         // shortcut: the height leaves room for the header, search and chips; measure it if notices grow.
         <ol

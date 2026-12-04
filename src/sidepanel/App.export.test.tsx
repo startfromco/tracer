@@ -75,7 +75,7 @@ const openTimeline = async (row: RegExp = /saved-hit/) => {
 const openExport = () => {
   const header = screen.getByRole('region', { name: 'Recording' })
   fireEvent.click(within(header).getByRole('button', { name: 'Export' }))
-  return screen.getByRole('dialog', { name: 'Export recording' })
+  return screen.getByRole('dialog', { name: 'Export Recording' })
 }
 
 test('Export opens a dialog offering the Timeline, with Include credentials off', async () => {
@@ -200,4 +200,18 @@ test('the Analytics Comparison puts the parameters pinned in the panel on top', 
   const first = page.querySelector('tbody tr[data-key]')
   expect(first?.getAttribute('data-key')).toBe('pageName')
   expect(first?.querySelector('th')?.textContent).toContain('Pinned')
+})
+
+test('Include credentials shows only while the Timeline is chosen', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('saved-hit', 1_000))
+  render(<App tabId={3} />)
+  await openTimeline()
+  const dialog = openExport()
+  for (const format of [/Analytics Data/, /Analytics Comparison/]) {
+    fireEvent.click(within(dialog).getByRole('radio', { name: format }))
+    expect(within(dialog).queryByRole('switch', { name: 'Include credentials' })).toBeNull()
+  }
+  fireEvent.click(within(dialog).getByRole('radio', { name: /Timeline/ }))
+  within(dialog).getByRole('switch', { name: 'Include credentials' })
 })

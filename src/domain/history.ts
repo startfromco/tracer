@@ -1,7 +1,7 @@
 // History grouping (SOURCE.md §10.3): by day, then by Page Visit.
 
 import type { CapturedRequest } from './captured-request'
-import { type PageVisitRef, pagePath } from './page-visits'
+import { type PageVisitRef, pagePath, urlHost } from './page-visits'
 import type { Snapshot } from './snapshot'
 import { requestVendor } from './vendors'
 
@@ -62,7 +62,7 @@ export function groupHistory<T extends CapturedRequest | SnapshotItem>(
       if (request.page) {
         const { url, visitId } = request.page
         const visit = { analytics: 0, api: 0, startedAt: started.get(visitId) ?? request.sentAt }
-        section.visit = { path: pagePath(url), hostname: new URL(url).hostname, ...visit }
+        section.visit = { path: pagePath(url), hostname: urlHost(url), ...visit }
       }
       day.sections.push(section)
     }

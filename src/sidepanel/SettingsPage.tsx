@@ -1,5 +1,6 @@
 import { Switch } from 'radix-ui'
 import { useEffect, useState } from 'react'
+import { FOCUS_MODE_PERMISSIONS, isFocusModeTarget } from '../domain/focus-mode'
 import {
   onRecordingSettingsChanged,
   type RecordingSettings,
@@ -34,7 +35,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     if (!focusMode) return void saveRecordingSettings({ focusMode })
     // Requested before any await: Chrome only prompts inside the user gesture.
     void chrome.permissions
-      .request({ permissions: ['management', 'contentSettings'] })
+      .request(FOCUS_MODE_PERMISSIONS)
       .catch(() => false)
       .then((granted) => (granted ? saveRecordingSettings({ focusMode }) : setDenied(true)))
   }
@@ -75,12 +76,12 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   )
 }
 
-function SettingSwitch(props: {
+export function SettingSwitch(props: {
   id: string
   name: string
   description: string
   checked: boolean
-  disabled: boolean
+  disabled?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
@@ -111,17 +112,7 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
     void chrome.management
       .getAll()
       .then((all) =>
-        setExtensions(
-          all
-            .filter(
-              (ext) =>
-                ext.type === 'extension' &&
-                ext.enabled &&
-                ext.mayDisable &&
-                ext.id !== chrome.runtime.id,
-            )
-            .sort((a, b) => a.name.localeCompare(b.name)),
-        ),
+        setExtensions(all.filter(isFocusModeTarget).sort((a, b) => a.name.localeCompare(b.name))),
       )
       .catch(() => setExtensions([]))
   }, [])

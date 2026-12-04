@@ -1,6 +1,7 @@
 import { Radio, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
+import { plural } from '../domain/format'
 import type { RecordingCommand } from '../domain/messages'
 import type { Recording } from '../domain/recording'
 import {
@@ -23,6 +24,7 @@ export function RecordingsPanel({
   blockedReason,
   recordSnapshots,
   focusMode,
+  focusModePermitted,
   failed,
   onCommand,
   onDismiss,
@@ -40,8 +42,9 @@ export function RecordingsPanel({
   blockedReason?: string
   /** Whether Record Snapshots is on. */
   recordSnapshots: boolean
-  /** Whether Focus Mode is on. */
+  /** Whether Focus Mode is on, and whether its permissions are still granted. */
   focusMode: boolean
+  focusModePermitted: boolean
   /** The command that last failed, until retried or dismissed. */
   failed?: RecordingCommand
   onCommand: (command: RecordingCommand) => void
@@ -71,9 +74,11 @@ export function RecordingsPanel({
                 ? 'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.'
                 : 'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.'
             } ${
-              focusMode
-                ? 'Focus Mode turns off your other extensions and blocks site notifications until the last Recording stops.'
-                : 'Focus Mode is off.'
+              !focusMode
+                ? 'Focus Mode is off.'
+                : focusModePermitted
+                  ? 'Focus Mode turns off your other extensions and blocks site notifications until the last Recording stops.'
+                  : "Focus Mode is on but needs permission again in Settings, so it won't engage."
             }`
           }
         >
@@ -178,8 +183,6 @@ function ActiveControl({
     </div>
   )
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** DESIGN.md Recording row: start time, then the host over duration and counts; it opens the timeline. */
 function RecordingRow({

@@ -125,6 +125,8 @@ export function installFakeChrome() {
     permissions: {
       contains: vi.fn(async (_: chrome.permissions.Permissions) => true),
       request: vi.fn(async (_: chrome.permissions.Permissions) => true),
+      onAdded: new FakeEvent<(permissions: chrome.permissions.Permissions) => void>(),
+      onRemoved: new FakeEvent<(permissions: chrome.permissions.Permissions) => void>(),
     },
     sidePanel: {
       setPanelBehavior: vi.fn(async (_: chrome.sidePanel.PanelBehavior) => {}),

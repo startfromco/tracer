@@ -1,15 +1,12 @@
 // The Analytics Comparison export (SOURCE.md §12.1, §12.3): every Adobe Hit side by side.
 
-import { adobeGroup } from './analytics-export'
+import { adobeGroup, type RecordedHit, recordedHits } from './analytics-export'
 import type { CapturedRequest } from './captured-request'
-import { requestPayload } from './captured-request'
+import { esc, exportPage, pinnedFirst } from './export-html'
 import { detectValueType, safeDecode } from './hit'
-import { pagePath } from './page-visits'
+import { pagePath, urlHost } from './page-visits'
 import type { Recording } from './recording'
 import { recordingHost, recordingOffset } from './recording-list'
-import { esc, STYLES } from './timeline-export'
-import type { DecodedEvent } from './vendor'
-import { requestVendor } from './vendors'
 
 export interface AnalyticsComparisonInput {
   recording: Recording
@@ -20,12 +17,7 @@ export interface AnalyticsComparisonInput {
   pinnedKeys?: readonly string[]
 }
 
-interface Column {
-  request: CapturedRequest
-  event: DecodedEvent
-  /** 1-based position in the Request's batch of Hits, and the batch size. */
-  hit: number
-  of: number
+interface Column extends RecordedHit {
   /** Lower-cased, sorted report suites joined by commas; undefined when unknown. */
   suite?: string
 }
@@ -37,37 +29,25 @@ export function analyticsComparisonHtml({
   exportedAt,
   pinnedKeys = [],
 }: AnalyticsComparisonInput): string {
-  const columns: Column[] = [...requests]
-    .sort((a, b) => a.sentAt - b.sentAt)
-    .flatMap((request) => {
-      const vendor = requestVendor(request)
-      if (vendor?.id !== 'adobe') return []
-      const pathSuite = /\/b\/ss\/([^/]+)\//.exec(request.url)?.[1]
-      const events = vendor.decode(requestPayload(request))
-      return events.map((event, i) => {
-        const raw = pathSuite ?? event.params.find((p) => p.key === 'rsid')?.decodedValue
-        return { request, event, hit: i + 1, of: events.length, suite: raw && suiteKey(raw) }
-      })
+  const columns: Column[] = recordedHits(requests)
+    .filter(({ vendor }) => vendor.id === 'adobe')
+    .map((hit) => {
+      const raw =
+        /\/b\/ss\/([^/]+)\//.exec(hit.request.url)?.[1] ??
+        hit.event.params.find((p) => p.key === 'rsid')?.decodedValue
+      return { ...hit, suite: raw && suiteKey(raw) }
     })
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(`Tracer – ${recording.name} – Analytics`)}</title>
-<style>${STYLES}${COMPARISON_STYLES}</style>
-</head>
-<body>
-<header>
-<h1>${esc(recordingHost(recording))}</h1>
-<p class="muted">${esc(`Adobe Hits compared · Exported ${new Date(exportedAt).toLocaleString()}`)}</p>
-<p class="notice">GA4 comparison is not yet supported.</p>
-</header>
-${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : comparisonHtml(columns, pinnedKeys, recording)}
-</body>
-</html>
-`
+  return exportPage({
+    title: `Tracer – ${recording.name} – Analytics`,
+    styles: COMPARISON_STYLES,
+    host: recordingHost(recording),
+    facts: ['Adobe Hits compared', `Exported ${new Date(exportedAt).toLocaleString()}`],
+    notice: 'GA4 comparison is not yet supported.',
+    body:
+      columns.length === 0
+        ? '<p class="card">No Adobe Hits in this Recording.</p>'
+        : comparisonHtml(columns, pinnedKeys, recording),
+  })
 }
 
 /** `B,a` and `a,b` are the same suites. */
@@ -168,8 +148,11 @@ function comparisonHtml(columns: Column[], pinnedKeys: readonly string[], record
   for (const { event } of columns)
     for (const { displayKey, key } of event.params)
       if (!categories.has(displayKey)) categories.set(displayKey, CATEGORIES[adobeGroup(key)])
+  const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
+  // Pinned rows show under every filter, so each count includes them.
   const count = (id: string) =>
-    [...categories.values()].filter((category) => id === 'all' || category === id).length
+    [...categories].filter(([key, category]) => id === 'all' || category === id || pinned(key))
+      .length
   const radios = FILTERS.map(
     ({ id }, i) =>
       `<input type="radio" name="filter" id="filter-${id}" class="visually-hidden"${i === 0 ? ' checked' : ''}>`,
@@ -190,8 +173,10 @@ function tableHtml(
 ) {
   const previous = previousOf(columns)
   const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
-  const sorted = [...categories.keys()].sort()
-  const keys = [...sorted.filter(pinned), ...sorted.filter((key) => !pinned(key))]
+  const sorted = [...categories.keys()].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+  )
+  const keys = pinnedFirst(sorted, pinnedKeys, (key) => key)
   const details = hitDetailsHtml(columns)
   const head = columns
     .map((column, i) => headerHtml(column, i, columns, previous[i], keys, recording))
@@ -222,7 +207,7 @@ function headerHtml(
   keys: string[],
   { startedAt }: Recording,
 ) {
-  const { request, hit, of } = column
+  const { request, index, size } = column
   const url = request.page?.url
   const newPage = i > 0 && request.page?.visitId !== columns[i - 1].request.page?.visitId
   const states = keys.map((key) =>
@@ -236,10 +221,10 @@ function headerHtml(
     newPage ? ' <span class="tag">New page</span>' : ''
   } <span class="muted line">${esc(new Date(request.sentAt).toLocaleTimeString())} ${esc(
     recordingOffset(request.sentAt - startedAt),
-  )} · hit ${hit} of ${of}</span> <span class="muted line">${esc(versus)}</span></th>`
+  )} · Hit ${index} of ${size}</span> <span class="muted line">${esc(versus)}</span></th>`
 }
 
-const pageHost = ({ request }: Column) => request.page && new URL(request.page.url).hostname
+const pageHost = ({ request }: Column) => request.page && urlHost(request.page.url)
 
 /** Event, Suite and (when Hits come from several hosts) Host, each marked where it changed from the column before. */
 function hitDetailsHtml(columns: Column[]) {

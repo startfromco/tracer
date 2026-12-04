@@ -40,7 +40,7 @@ export function CodeBlock({
         {pretty === undefined ? shown : <JsonTokens json={shown} />}
       </pre>
       <div className="absolute top-1 right-1">
-        <CopyButton text={pretty ?? text} label={label} />
+        <CopyButton text={shown} label={label} />
       </div>
     </div>
   )
@@ -91,7 +91,10 @@ function Parameters({ payload }: { payload: string }) {
     <section>
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Parameters</h2>
-        <CopyButton text={payload} label="Copy raw payload" />
+        <CopyButton
+          text={filter ? pairs.map((pair) => pair.join('=')).join('&') : payload}
+          label="Copy raw payload"
+        />
       </div>
       <dl className="border">
         {pairs.map(([key, value], index) => (

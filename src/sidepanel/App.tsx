@@ -2,7 +2,6 @@ import {
   Activity,
   ClipboardPaste,
   Filter,
-  type LucideIcon,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -12,11 +11,13 @@ import {
   Terminal,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
-import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
-import { focusModeMessage } from '../domain/focus-mode'
+import { type ConsoleBuffer, EMPTY_CONSOLE, mergeConsoleEntry } from '../domain/console'
+import { FOCUS_MODE_PERMISSIONS, focusModeMessage } from '../domain/focus-mode'
+import { plural } from '../domain/format'
+import { stringItems } from '../domain/guards'
 import {
   groupHistory,
   isSnapshotItem,
@@ -32,7 +33,7 @@ import {
   PING_INTERVAL_MS,
   type RecordingCommand,
 } from '../domain/messages'
-import { activeOnTab, type Recording, recordBlockedReason } from '../domain/recording'
+import { activeOnTab, isActive, type Recording, recordBlockedReason } from '../domain/recording'
 import type { Snapshot, SnapshotRef } from '../domain/snapshot'
 import {
   getCapturedRequest,
@@ -45,7 +46,13 @@ import {
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { ConsolePage } from './ConsolePage'
-import { exportAnalyticsComparison, exportAnalyticsData, exportTimeline } from './ExportDialog'
+import { EmptyState } from './EmptyState'
+import {
+  type ExportFormat,
+  exportAnalyticsComparison,
+  exportAnalyticsData,
+  exportTimeline,
+} from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
@@ -60,6 +67,7 @@ import { SnapshotView } from './SnapshotView'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
+import { usePermission } from './usePermission'
 
 type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot'
 
@@ -101,10 +109,7 @@ export function App({ tabId }: { tabId: number }) {
   // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
-  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>({
-    entries: [],
-    truncated: false,
-  })
+  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>(EMPTY_CONSOLE)
   const errorCount = consoleBuffer.entries.filter(({ level }) => level === 'error').length
   const tabUrl = useTabUrl(tabId)
   const [sidebarTab, setSidebarTab] = useState('requests')
@@ -284,13 +289,7 @@ export function App({ tabId }: { tabId: number }) {
       } else if (message.type === 'CONSOLE_LISTED') setConsoleBuffer(message)
       else if (message.type === 'CONSOLE_ENTRY_ADDED') {
         const { entry, truncated } = message
-        // A counted duplicate keeps its id, so it replaces its entry in place.
-        setConsoleBuffer(({ entries }) => ({
-          entries: entries.some(({ id }) => id === entry.id)
-            ? entries.map((old) => (old.id === entry.id ? entry : old))
-            : [...entries, entry].slice(-MAX_CONSOLE_ENTRIES),
-          truncated,
-        }))
+        setConsoleBuffer((buffer) => mergeConsoleEntry(buffer, entry, truncated))
       }
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
@@ -352,6 +351,7 @@ export function App({ tabId }: { tabId: number }) {
     toggleView('console')
   }
   const recordingSettings = useRecordingSettings()
+  const focusModePermitted = usePermission(FOCUS_MODE_PERMISSIONS)
   const savePaste = (text: string) =>
     new Promise<void>((resolve, reject) => {
       pasteReply.current = (message) => {
@@ -366,6 +366,10 @@ export function App({ tabId }: { tabId: number }) {
       const save: PanelMessage = { type: 'SAVE_MANUAL_PASTE', text }
       port.current?.postMessage(save)
     })
+  const showsDetails =
+    !['console', 'match-patterns', 'settings'].includes(view) && !(view === 'snapshot' && viewed)
+  // Match patterns has Upload, and empty Request Details its own call to action.
+  const viewHasPrimary = view === 'match-patterns' || (showsDetails && !current)
   const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
 
   return (
@@ -390,13 +394,7 @@ export function App({ tabId }: { tabId: number }) {
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
             </Button>
           </Tooltip>
-          <Tooltip
-            label={
-              errorCount > 0
-                ? `Console · ${errorCount} error${errorCount === 1 ? '' : 's'}`
-                : 'Console'
-            }
-          >
+          <Tooltip label={errorCount > 0 ? `Console · ${plural(errorCount, 'error')}` : 'Console'}>
             <Button
               variant="icon"
               aria-label="Console"
@@ -535,6 +533,7 @@ export function App({ tabId }: { tabId: number }) {
                   blockedReason={tabUrl === undefined ? undefined : recordBlockedReason(tabUrl)}
                   recordSnapshots={recordingSettings?.snapshots ?? false}
                   focusMode={recordingSettings?.focusMode ?? false}
+                  focusModePermitted={focusModePermitted}
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}
@@ -554,26 +553,22 @@ export function App({ tabId }: { tabId: number }) {
                           const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
                           port.current?.postMessage(remove)
                         }}
-                        onExport={async ({ format, includeCredentials }) =>
-                          format === 'analytics-data'
-                            ? exportAnalyticsData({
-                                recording: timeline,
-                                requests: timelineRows ?? [],
-                              })
-                            : format === 'analytics-comparison'
-                              ? exportAnalyticsComparison({
-                                  recording: timeline,
-                                  requests: timelineRows ?? [],
-                                })
-                              : exportTimeline({
-                                  recording: timeline,
-                                  requests: timelineRows ?? [],
-                                  snapshots: timelineSnapshots.filter(
-                                    ({ recordingId }) => recordingId === timeline.id,
-                                  ),
-                                  includeCredentials,
-                                })
-                        }
+                        onExport={async ({ format, includeCredentials }) => {
+                          const input = { recording: timeline, requests: timelineRows ?? [] }
+                          const exporters: Record<ExportFormat, () => unknown> = {
+                            timeline: () =>
+                              exportTimeline({
+                                ...input,
+                                snapshots: timelineSnapshots.filter(
+                                  ({ recordingId }) => recordingId === timeline.id,
+                                ),
+                                includeCredentials,
+                              }),
+                            'analytics-data': () => exportAnalyticsData(input),
+                            'analytics-comparison': () => exportAnalyticsComparison(input),
+                          }
+                          await exporters[format]()
+                        }}
                         sections={sections ?? []}
                         collapsed={collapsed}
                         onToggle={toggleSection}
@@ -592,7 +587,15 @@ export function App({ tabId }: { tabId: number }) {
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
-          {!recordings.some(({ stoppedAt }) => !stoppedAt) && <PendingRestoreBanner />}
+          {!recordings.some(isActive) && (
+            <PendingRestoreBanner
+              primary={!viewHasPrimary}
+              onForget={(ids) => {
+                const forget: PanelMessage = { type: 'FORGET_PENDING_RESTORE', ids }
+                port.current?.postMessage(forget)
+              }}
+            />
+          )}
           {view === 'console' ? (
             <ConsolePage
               buffer={consoleBuffer}
@@ -689,8 +692,7 @@ const PINNED_IDS_KEY = 'tracer:pinned-entries'
 /** Saved request pins; anything but an array of ids reads as none. */
 function readPinnedIds(): string[] {
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(PINNED_IDS_KEY) ?? '[]')
-    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
+    return stringItems(JSON.parse(localStorage.getItem(PINNED_IDS_KEY) ?? '[]'))
   } catch {
     return []
   }
@@ -725,22 +727,4 @@ function useWide() {
     return () => query.removeEventListener('change', onChange)
   }, [])
   return wide
-}
-
-function EmptyState({
-  icon: Icon,
-  title,
-  children,
-}: {
-  icon: LucideIcon
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center text-center">
-      <Icon aria-hidden className="mb-2 size-5 text-muted-foreground" />
-      <p className="font-semibold">{title}</p>
-      <p className="flex flex-col items-center text-muted-foreground">{children}</p>
-    </div>
-  )
 }

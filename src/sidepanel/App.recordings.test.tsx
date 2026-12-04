@@ -103,6 +103,24 @@ test('with Focus Mode on, the Record tooltip says it will turn off other extensi
   )
 })
 
+test('with Focus Mode on but its permissions removed, the Record tooltip says it will not engage', async () => {
+  await chrome.storage.local.set({ recordingSettings: { focusMode: true } })
+  fake.chrome.permissions.contains.mockResolvedValue(false)
+  render(<App tabId={3} />)
+  openRecordings()
+  fireEvent.focus(record())
+  await vi.waitFor(() =>
+    expect(screen.getByRole('tooltip').textContent).toContain(
+      "Focus Mode is on but needs permission again in Settings, so it won't engage.",
+    ),
+  )
+  fake.chrome.permissions.contains.mockResolvedValue(true)
+  act(() => void fake.chrome.permissions.onAdded.dispatch({ permissions: ['management'] }))
+  await vi.waitFor(() =>
+    expect(screen.getByRole('tooltip').textContent).toContain('Focus Mode turns off'),
+  )
+})
+
 test('when Focus Mode engages, a toast says what it turned off', async () => {
   render(<App tabId={3} />)
   await fromBackground({

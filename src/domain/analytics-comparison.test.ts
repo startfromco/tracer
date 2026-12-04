@@ -235,6 +235,20 @@ test('pinned parameters sit on top with a Pinned tag and stay visible under ever
   // Category rules only reach rows with a category.
   expect(rows[1].hasAttribute('data-category')).toBe(false)
   expect(rows[2].getAttribute('data-category')).toBe('evar')
+  // Each count is the rows its filter shows, pinned rows included.
+  expect([...page.querySelectorAll('nav label')].map(text)).toEqual([
+    'All 4',
+    'eVar 3',
+    'prop 3',
+    'Others 2',
+  ])
+})
+
+test('rows sort naturally and case-insensitively by display key', () => {
+  const page = doc(html([adobe('v10=a&v2=b&pageName=Home&c1=x')]))
+  expect(
+    [...page.querySelectorAll('tbody tr[data-key]')].map((row) => row.getAttribute('data-key')),
+  ).toEqual(['eVar2', 'eVar10', 'pageName', 'prop1'])
 })
 
 const on = (url: string, visitId: string, request: CapturedRequest): CapturedRequest => ({
@@ -304,8 +318,8 @@ test('each column header shows #N, the Page Path, time, offset, batch position a
   )
   const headers = [...page.querySelectorAll('thead th')].slice(1)
   expect(headers.map(text)).toEqual([
-    `#1 / ${new Date(START + 1_500).toLocaleTimeString()} +00:01.5 · hit 1 of 1 Baseline`,
-    `#2 /cart New page ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · hit 1 of 2 vs #1 · +1 ~1 −1`,
-    `#3 /cart ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · hit 2 of 2 vs #2 · +0 ~1 −0`,
+    `#1 / ${new Date(START + 1_500).toLocaleTimeString()} +00:01.5 · Hit 1 of 1 Baseline`,
+    `#2 /cart New page ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · Hit 1 of 2 vs #1 · +1 ~1 −1`,
+    `#3 /cart ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · Hit 2 of 2 vs #2 · +0 ~1 −0`,
   ])
 })

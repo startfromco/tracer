@@ -1,5 +1,5 @@
 import type { CapturedRequest } from '../domain/captured-request'
-import { addConsoleEntry, type ConsoleBuffer } from '../domain/console'
+import { addConsoleEntry, type ConsoleBuffer, EMPTY_CONSOLE } from '../domain/console'
 import { createCorrelator } from '../domain/correlator'
 import { manualPaste } from '../domain/manual-paste'
 import { firstMatch } from '../domain/match'
@@ -20,6 +20,7 @@ import {
 import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
 import {
   activeOnTab,
+  isActive,
   isRecorded,
   type Recording,
   recordBlockedReason,
@@ -34,11 +35,11 @@ import {
   putCapturedRequest,
   putRecording,
 } from '../storage/db'
-import { FOCUS_MODE_KEY, readFocusModeState } from '../storage/focus-mode'
+import { readFocusModeState } from '../storage/focus-mode'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 import { readRecordingSettings } from '../storage/recording-settings'
-import { engageFocusMode, releaseFocusMode } from './focus-mode'
+import { engageFocusMode, forgetPendingRestore, releaseFocusMode } from './focus-mode'
 import { createSnapshots } from './snapshots'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
@@ -105,7 +106,7 @@ export function startBackground(): void {
   const consoles = new Map<number, ConsoleBuffer>()
   const consoleListed = (tabId: number): BackgroundMessage => ({
     type: 'CONSOLE_LISTED',
-    ...(consoles.get(tabId) ?? { entries: [], truncated: false }),
+    ...(consoles.get(tabId) ?? EMPTY_CONSOLE),
   })
 
   // Timers are looked up per call so tests can swap in fake time after start.
@@ -222,20 +223,18 @@ export function startBackground(): void {
   const restored = listRecordings()
     .then((stored) =>
       Promise.all(
-        stored
-          .filter((recording) => !recording.stoppedAt)
-          .map(async (recording) => {
-            recordings.push(recording)
-            const tabExists = await chrome.tabs.get(recording.tabId).then(
-              () => true,
-              () => false,
-            )
-            if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
-            snapshots.start(recording, true)
-            setTimeout(() => {
-              if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
-            }, PANEL_RECONNECT_GRACE_MS)
-          }),
+        stored.filter(isActive).map(async (recording) => {
+          recordings.push(recording)
+          const tabExists = await chrome.tabs.get(recording.tabId).then(
+            () => true,
+            () => false,
+          )
+          if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
+          snapshots.start(recording, true)
+          setTimeout(() => {
+            if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
+          }, PANEL_RECONNECT_GRACE_MS)
+        }),
       ),
     )
     .catch((err) => console.error('resuming Recordings failed', err))
@@ -246,7 +245,7 @@ export function startBackground(): void {
     focusModeQueue = next
     return next
   }
-  const live = () => recordings.some((recording) => !recording.stoppedAt)
+  const live = () => recordings.some(isActive)
   /** The toolbar badge says "!" while a Pending Restore exists (#9). */
   async function showPendingRestore() {
     try {
@@ -257,10 +256,6 @@ export function startBackground(): void {
       console.error('updating the badge failed', err)
     }
   }
-  // The panel shrinks the saved state itself ("Turn all on", "Leave them off").
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && FOCUS_MODE_KEY in changes) void showPendingRestore()
-  })
   // A Pending Restore exists only while no Recording is live; checked when its turn comes.
   const restoreUnlessLive = () =>
     focusMode(async () => {
@@ -268,7 +263,7 @@ export function startBackground(): void {
     })
   void restored.then(restoreUnlessLive)
   const activeOnOtherTab = (tabId: number) => (recording: Recording) =>
-    !recording.stoppedAt && recording.tabId !== tabId
+    isActive(recording) && recording.tabId !== tabId
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
@@ -326,7 +321,7 @@ export function startBackground(): void {
   chrome.tabs.onRemoved.addListener((tabId) => autoStop(tabId))
   async function removeRecording(id: string) {
     await restored
-    if (recordings.some((recording) => recording.id === id && !recording.stoppedAt))
+    if (recordings.some((recording) => recording.id === id && isActive(recording)))
       throw new Error('stop the Recording before deleting it')
     await deleteRecording(id)
     // A late-completing request must not be tagged with a Recording that is gone.
@@ -438,6 +433,8 @@ export function startBackground(): void {
             replyIfOpen(port, tabId, { type: 'DELETE_FAILED', recordingId: message.id })
           },
         )
+      else if (message.type === 'FORGET_PENDING_RESTORE')
+        void focusMode(() => forgetPendingRestore(message.ids))
       else if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
       else if (message.type === 'START_RECORDING' || message.type === 'STOP_RECORDING')
         runRecordingCommand(port, tabId, message.type)
@@ -470,7 +467,7 @@ export function startBackground(): void {
       snapshots.routeChanged(tabId, message.url, message.at)
     } else if (monitored.has(tabId) && isConsoleObserved(message)) {
       const { type: _, ...entry } = message
-      const buffer = addConsoleEntry(consoles.get(tabId) ?? { entries: [], truncated: false }, {
+      const buffer = addConsoleEntry(consoles.get(tabId) ?? EMPTY_CONSOLE, {
         ...entry,
         id: crypto.randomUUID(),
       })

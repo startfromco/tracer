@@ -3,6 +3,7 @@
 import type { CapturedRequest } from './captured-request'
 import { dayLabel } from './history'
 import { filterHistory } from './history-search'
+import { urlHost } from './page-visits'
 import { type Recording, twoDigits } from './recording'
 import type { SnapshotRef } from './snapshot'
 
@@ -36,7 +37,7 @@ export function filterRecordings(
 }
 
 /** The Recording's hostname at Start. */
-export const recordingHost = ({ url }: Recording) => new URL(url).hostname
+export const recordingHost = ({ url }: Recording) => urlHost(url)
 
 /** How long the Recording ran, or `Recording…` while it is active. */
 export const recordingLength = ({ startedAt, stoppedAt }: Recording) =>

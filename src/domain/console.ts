@@ -1,5 +1,7 @@
 // Console Entries (SOURCE §13.1, §13.2): how the page-hook writes console arguments down.
 
+import { anyMatches } from './find'
+
 const KB = 1024
 
 /** Each serialised argument is clipped to this in the page-hook (SOURCE §4.2). */
@@ -123,6 +125,22 @@ export interface ConsoleBuffer {
 
 export const MAX_CONSOLE_ENTRIES = 500
 
+export const EMPTY_CONSOLE: ConsoleBuffer = { entries: [], truncated: false }
+
+/** The panel's copy with an entry the background sent: a counted duplicate keeps its id, so it replaces its entry in place. */
+export function mergeConsoleEntry(
+  { entries }: ConsoleBuffer,
+  entry: ConsoleEntry,
+  truncated: boolean,
+): ConsoleBuffer {
+  return {
+    entries: entries.some(({ id }) => id === entry.id)
+      ? entries.map((old) => (old.id === entry.id ? entry : old))
+      : [...entries, entry].slice(-MAX_CONSOLE_ENTRIES),
+    truncated,
+  }
+}
+
 const SAME_KEYS = [
   'level',
   'source',
@@ -150,12 +168,9 @@ export function addConsoleEntry(buffer: ConsoleBuffer, entry: NewConsoleEntry): 
 
 /** True when `query` appears, ignoring case, in the entry's message, stack, URLs or arguments (SOURCE §13.3). */
 export function consoleEntryMatches(entry: ConsoleEntry, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return true
+  const needle = query.trim()
   const { message, stack, sourceUrl, pageUrl, args } = entry
-  return [message, stack, sourceUrl, pageUrl, ...args].some((text) =>
-    text?.toLowerCase().includes(needle),
-  )
+  return !needle || anyMatches([message, stack, sourceUrl, pageUrl, ...args], needle)
 }
 
 /** `url:line:col`, with what is known of it. */

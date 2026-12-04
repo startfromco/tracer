@@ -1,3 +1,5 @@
+import { urlHost } from './page-visits'
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const twoDigits = (n: number) => String(n).padStart(2, '0')
 
@@ -6,7 +8,7 @@ export function recordingName(url: string, startedAt: number): string {
   const at = new Date(startedAt)
   const date = `${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()}`
   const time = `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`
-  return `${new URL(url).hostname} – ${date}, ${time}`
+  return `${urlHost(url)} – ${date}, ${time}`
 }
 
 /** Why Snapshots stopped for the rest of a Recording (SOURCE §11.3). */
@@ -40,7 +42,10 @@ export interface Recording {
 
 /** Matches the tab's active Recording, for find, some and findIndex. */
 export const activeOnTab = (tabId: number) => (recording: Recording) =>
-  recording.tabId === tabId && !recording.stoppedAt
+  recording.tabId === tabId && isActive(recording)
+
+/** Whether `recording` is still running. */
+export const isActive = (recording: Recording) => !recording.stoppedAt
 
 const WEB_STORE = /^https:\/\/(chromewebstore\.google\.com\/|chrome\.google\.com\/webstore)/
 

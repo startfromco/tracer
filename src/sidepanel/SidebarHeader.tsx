@@ -1,7 +1,7 @@
 import { ClipboardPaste, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
-import { timeWithSeconds } from './HistorySidebar'
+import { timeWithSeconds } from '../domain/format'
 import { describeRequest } from './RequestDetails'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'

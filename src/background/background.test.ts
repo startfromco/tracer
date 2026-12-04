@@ -1255,8 +1255,31 @@ describe('Recordings', () => {
       await vi.waitFor(() => expect(badge()).toBe(''))
       await command(panel, STOP)
       await vi.waitFor(() => expect(badge()).toBe('!'))
-      // The panel's "Leave them off" clears the saved state.
-      await chrome.storage.local.remove('focusMode')
+      // The panel's "Leave them off" forgets them through the background.
+      panel.postMessage({ type: 'FORGET_PENDING_RESTORE', ids: ['a'] })
+      await vi.waitFor(() => expect(badge()).toBe(''))
+    })
+
+    test('the panel names the ids it turned on, and the background drops only those, in turn', async () => {
+      const panel = await engaged('a', 'b')
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      await command(panel, STOP)
+      await vi.waitFor(async () =>
+        expect(await storedState()).toEqual({
+          disabledExtensionIds: ['a', 'b'],
+          notificationsBlocked: false,
+        }),
+      )
+      panel.postMessage({ type: 'FORGET_PENDING_RESTORE', ids: ['a'] })
+      await vi.waitFor(async () =>
+        expect(await storedState()).toEqual({
+          disabledExtensionIds: ['b'],
+          notificationsBlocked: false,
+        }),
+      )
+      expect(badge()).toBe('!')
+      panel.postMessage({ type: 'FORGET_PENDING_RESTORE', ids: ['b'] })
+      await vi.waitFor(async () => expect(await storedState()).toBeUndefined())
       await vi.waitFor(() => expect(badge()).toBe(''))
     })
 
