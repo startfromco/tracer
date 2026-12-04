@@ -51,7 +51,7 @@ The points below come from the spec (`SOURCE.md` §1). The user has not yet conf
 ## Brand Commitments
 
 - The name is **Tracer**.
-- **Native-Chrome visual system is binding** (confirmed; `SOURCE.md` §3.3). Every corner radius is 0, including square status dots. Surfaces are opaque, with no translucency and no `backdrop-filter`. There is one Google-Blue primary colour and a semantic destructive red. The UI font is the system sans, and mono is used for every wire or machine value. The minimum text size is 12px, and counts and timestamps use `tabular-nums`. The panel has light and dark themes. Toasts are square and sit bottom-right.
+- **The Quiet Timetable visual system** (confirmed 2026-12-04; it replaces the Native-Chrome system of `SOURCE.md` §3.3). Time leads every list row in a fixed column. Neutral greys carry the structure, with one blue accent for selection, live state and the single primary action, and a semantic destructive red. The UI font is Albert Sans, and Spline Sans Mono is used for every wire or machine value; both are bundled. Corners are square and nothing casts a shadow. The minimum text size is 12px, and counts and timestamps use `tabular-nums`. The panel has light and dark themes. Toasts are square and sit bottom-right.
 
 ## Evidence on Hand
 
@@ -71,7 +71,7 @@ The points below come from the spec (`SOURCE.md` §1). The user has not yet conf
 From the spec (`SOURCE.md` §3.3):
 
 - Every icon-only button has an `aria-label`. Toggles use `aria-pressed`, `aria-expanded` or `role="switch"`.
-- Focus uses Chrome's solid focus ring.
+- Focus uses a solid 2px ring in the accent blue.
 - The panel respects `prefers-reduced-motion`: no layout or transform transitions, and animations fall back to plain fades.
 - The panel respects `prefers-contrast: more`.
 - Every keyboard path in §17 is required, including the resizable sidebar's separator controls.

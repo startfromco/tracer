@@ -3,3 +3,7 @@ dist
 *.zip
 .DS_Store
 .requirements.artifacts
+
+.impeccable/mocks
+.impeccable/review
+.impeccable/preview
