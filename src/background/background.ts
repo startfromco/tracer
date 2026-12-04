@@ -112,6 +112,10 @@ export function startBackground(): void {
   const tellAll = (message: BackgroundMessage) => {
     for (const ports of monitored.values()) for (const port of ports) port.postMessage(message)
   }
+  /** Answers the asking panel, unless it closed meanwhile. */
+  const replyIfOpen = (port: chrome.runtime.Port, tabId: number, message: BackgroundMessage) => {
+    if (monitored.get(tabId)?.has(port)) port.postMessage(message)
+  }
   const inFlightChanged = (tabId: number): BackgroundMessage => ({
     type: 'IN_FLIGHT_CHANGED',
     requests: [...inFlight.values()]
@@ -289,8 +293,7 @@ export function startBackground(): void {
         (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
         (err) => {
           console.error(`${command} failed`, err)
-          if (monitored.get(tabId)?.has(port))
-            port.postMessage({ type: 'RECORDING_FAILED', command })
+          replyIfOpen(port, tabId, { type: 'RECORDING_FAILED', command })
         },
       )
   }
@@ -364,9 +367,7 @@ export function startBackground(): void {
           (ids) => tellAll({ type: 'REQUESTS_DELETED', ids }),
           (err) => {
             console.error('clearing the history failed', err)
-            const failed: BackgroundMessage = { type: 'DELETE_FAILED' }
-            // The asking panel may have closed meanwhile.
-            if (monitored.get(tabId)?.has(port)) port.postMessage(failed)
+            replyIfOpen(port, tabId, { type: 'DELETE_FAILED' })
           },
         )
       else if (message.type === 'DELETE_RECORDING')
@@ -374,8 +375,7 @@ export function startBackground(): void {
           () => tellAll({ type: 'RECORDING_CHANGED', id: message.id }),
           (err) => {
             console.error('deleting a Recording failed', err)
-            const failed: BackgroundMessage = { type: 'DELETE_FAILED', recordingId: message.id }
-            if (monitored.get(tabId)?.has(port)) port.postMessage(failed)
+            replyIfOpen(port, tabId, { type: 'DELETE_FAILED', recordingId: message.id })
           },
         )
       else if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
