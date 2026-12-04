@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T12:00:00Z",
+  "generatedAt": "2026-12-04T12:00:00Z",
   "title": "Design System: Tracer",
   "extensions": {
     "colorMeta": {
@@ -19,7 +19,11 @@
           "#e8f0fe"
         ]
       },
-      "primary-tint": { "role": "primary", "displayName": "Blue Wash", "canonical": "#e8f0fe" },
+      "primary-tint": {
+        "role": "primary",
+        "displayName": "Blue Wash",
+        "canonical": "#e8f0fe"
+      },
       "destructive": {
         "role": "error",
         "displayName": "Signal Red",
@@ -35,7 +39,11 @@
           "#fce8e6"
         ]
       },
-      "surface": { "role": "neutral", "displayName": "Panel White", "canonical": "#ffffff" },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "canonical": "#ffffff"
+      },
       "surface-dark": {
         "role": "neutral",
         "displayName": "Chrome Charcoal",
@@ -46,7 +54,11 @@
         "displayName": "Toolbar Grey",
         "canonical": "#f1f3f4"
       },
-      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "#dadce0" },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#dadce0"
+      },
       "text": {
         "role": "neutral",
         "displayName": "Ink",
@@ -62,7 +74,11 @@
           "#f1f3f4"
         ]
       },
-      "text-muted": { "role": "neutral", "displayName": "Secondary Ink", "canonical": "#5f6368" }
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#5f6368"
+      }
     },
     "typographyMeta": {
       "title-mono": {
@@ -77,7 +93,10 @@
         "displayName": "Section",
         "purpose": "Card and section headings, history day headers, setting names."
       },
-      "body": { "displayName": "Body", "purpose": "List titles, help text, empty-state copy." },
+      "body": {
+        "displayName": "Body",
+        "purpose": "List titles, help text, empty-state copy."
+      },
       "label": {
         "displayName": "Label",
         "purpose": "Metadata lines, tabs, badges, counts, timestamps; tabular numbers."
@@ -95,7 +114,12 @@
         "purpose": "The only transition allowed under prefers-reduced-motion; the default for hover and reveal."
       }
     ],
-    "breakpoints": [{ "name": "docked", "value": "560px" }]
+    "breakpoints": [
+      {
+        "name": "docked",
+        "value": "560px"
+      }
+    ]
   },
   "components": [
     {
@@ -113,6 +137,22 @@
       "description": "Secondary actions such as Sample and Clear.",
       "html": "<button class=\"ds-btn-ghost\">Sample</button>",
       "css": ".ds-btn-ghost { background: transparent; color: #5f6368; font: 400 12px system-ui, sans-serif; padding: 4px 8px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-ghost:hover { color: #202124; } .ds-btn-ghost:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action beside or under the primary one; also the Record journey button.",
+      "html": "<button class=\"ds-btn-outline\">Paste payload</button>",
+      "css": ".ds-btn-outline { background: transparent; color: var(--text, #202124); font: 400 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid var(--border, #dadce0); border-radius: 0; cursor: pointer; } .ds-btn-outline:hover { background: var(--surface-sunken, #f1f3f4); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary, #1a73e8); outline-offset: -2px; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Ends or erases something: Stop recording, confirm Clear history.",
+      "html": "<button class=\"ds-btn-destructive\">Stop recording</button>",
+      "css": ".ds-btn-destructive { background: var(--destructive, #d93025); color: var(--surface, #fff); font: 400 12px system-ui, sans-serif; padding: 4px 10px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-destructive:focus-visible { outline: 2px solid var(--primary, #1a73e8); outline-offset: 2px; }"
     },
     {
       "name": "Search Input",
@@ -144,7 +184,7 @@
       "refersTo": "list-item-selected",
       "description": "A history row: title, time metadata, vendor badge on the right; selected rows get the Blue Wash fill.",
       "html": "<div class=\"ds-row ds-row-selected\"><div><div class=\"ds-row-title\">Retail-Platform-Home</div><div class=\"ds-row-meta\">11:43:37 AM</div></div><span class=\"ds-badge-vendor\">Adobe</span></div>",
-      "css": ".ds-row { display: flex; align-items: center; justify-content: space-between; width: 260px; padding: 6px 8px 6px 20px; border-bottom: 1px solid #dadce0; cursor: pointer; } .ds-row:hover { background: #f1f3f4; } .ds-row-selected, .ds-row-selected:hover { background: #e8f0fe; } .ds-row-title { color: #202124; font: 400 13px system-ui, sans-serif; } .ds-row-meta { color: #5f6368; font: 400 12px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-badge-vendor { background: #e8f0fe; color: #1a73e8; font: 400 12px system-ui, sans-serif; padding: 0 4px; }"
+      "css": ".ds-row { display: flex; align-items: center; justify-content: space-between; width: 260px; padding: 6px 8px 6px 20px; cursor: pointer; } .ds-row:hover { background: #f1f3f4; } .ds-row-selected, .ds-row-selected:hover { background: #e8f0fe; } .ds-row-title { color: #202124; font: 400 13px system-ui, sans-serif; } .ds-row-meta { color: #5f6368; font: 400 12px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-badge-vendor { background: #e8f0fe; color: #1a73e8; font: 400 12px system-ui, sans-serif; padding: 0 4px; }"
     },
     {
       "name": "Payload Table",
@@ -169,7 +209,7 @@
       "Every corner is square, every surface is opaque and nothing has a shadow.",
       "Sans is for the interface and mono is for anything that came off the wire.",
       "Layout: a 32px rail, a resizable list sidebar, and one main pane that shows one thing at a time.",
-      "Rows are dense, one or two lines each, separated by hairline dividers.",
+      "Rows are dense, one or two lines each. Hairlines divide regions and the rows of data tables; they never box something a pane, tint or header already bounds.",
       "Light and dark themes follow Chrome's own palette."
     ],
     "rules": [
@@ -180,7 +220,7 @@
       },
       {
         "name": "The One Filled Button Rule",
-        "body": "A view has at most one filled blue button (Upload under Apps is the example). Every other action is a ghost button, an icon button or a text link.",
+        "body": "A view has at most one filled blue button (Upload under Apps is the example). Every other action is an outline, ghost or icon button, or a text link. A destructive action (Stop recording, a confirmed Clear) may be filled red instead.",
         "section": "colors"
       },
       {
