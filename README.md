@@ -16,7 +16,7 @@ Load it: `chrome://extensions` → enable Developer mode → **Load unpacked** �
 ## Layout
 
 - `manifest.config.ts` — manifest source (version comes from `package.json`)
-- `public/icons/` — toolbar and Chrome Web Store icons (16, 32, 48, 128)
+- `public/icons/` — toolbar and Chrome Web Store icons (16, 32, 48, 128), rasterised from `icon.svg`
 - `src/background/` — service worker
 - `src/sidepanel/` — React side panel UI
 
