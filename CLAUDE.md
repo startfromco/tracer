@@ -15,3 +15,7 @@ Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/d
 ## Commits
 
 Commit incrementally: one small, working commit per logical step, not one large commit at the end of a task.
+
+## Standards
+
+Review against `CODING_STANDARDS.md`. Writing or fixing tests: `docs/agents/testing.md`.
