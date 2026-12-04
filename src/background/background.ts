@@ -19,7 +19,7 @@ import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
 import { isRecorded, type Recording, recordBlockedReason, recordingName } from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { deleteHistory, putCapturedRequest, putRecording } from '../storage/db'
+import { deleteHistory, listRecordings, putCapturedRequest, putRecording } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 
@@ -164,9 +164,26 @@ export function startBackground(): void {
     tellAll({ type: 'REQUEST_CAPTURED', id: request.id })
     untrack(request)
   }
-  // Every Recording this worker started, so a request sent before Stop that completes later is still tagged.
-  // shortcut: lost when the service worker restarts; recovery is #44.
+  // Recordings this worker started or resumed, so a request sent before Stop that completes later is still tagged.
   const recordings: Recording[] = []
+  const workerStartedAt = Date.now()
+  // A restarted worker resumes open Recordings whose tab still exists (SOURCE.md §11.1).
+  const restored = listRecordings()
+    .then((stored) =>
+      Promise.all(
+        stored
+          .filter((recording) => !recording.stoppedAt)
+          .map(async (recording) => {
+            recordings.push(recording)
+            const tabExists = await chrome.tabs.get(recording.tabId).then(
+              () => true,
+              () => false,
+            )
+            if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
+          }),
+      ),
+    )
+    .catch((err) => console.error('resuming Recordings failed', err))
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
@@ -189,26 +206,26 @@ export function startBackground(): void {
     recordings.push(recording)
     return recording.id
   }
-  async function stopRecording(tabId: number) {
+  async function stopRecording(tabId: number, stoppedAt = Date.now()) {
     const at = recordings.findIndex(
       (recording) => recording.tabId === tabId && !recording.stoppedAt,
     )
     if (at < 0) throw new Error('this tab is not recording')
     // Marked before the write, so a second stop of the same tab (panel and tab closing together) finds nothing.
-    const stopped = { ...recordings[at], stoppedAt: Date.now() }
+    const stopped = { ...recordings[at], stoppedAt }
     recordings[at] = stopped
     await putRecording(stopped)
     return stopped.id
   }
   /** Stops the tab's active Recording, if any, without an asking panel. */
-  function autoStop(tabId: number) {
+  function autoStop(tabId: number, stoppedAt = Date.now()) {
     if (!recordings.some((recording) => recording.tabId === tabId && !recording.stoppedAt)) return
-    stopRecording(tabId).then(
+    stopRecording(tabId, stoppedAt).then(
       (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
       (err) => console.error('auto-stopping a Recording failed', err),
     )
   }
-  chrome.tabs.onRemoved.addListener(autoStop)
+  chrome.tabs.onRemoved.addListener((tabId) => autoStop(tabId))
   function runRecordingCommand(
     port: chrome.runtime.Port,
     tabId: number,

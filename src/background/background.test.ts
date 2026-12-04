@@ -5,7 +5,13 @@ import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { getCapturedRequest, getRecording, listRecordings, putCapturedRequest } from '../storage/db'
+import {
+  getCapturedRequest,
+  getRecording,
+  listRecordings,
+  putCapturedRequest,
+  putRecording,
+} from '../storage/db'
 import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { startBackground } from './background'
 
@@ -841,6 +847,27 @@ describe('Recordings', () => {
     await vi.waitFor(() => expect(changes(other)).toHaveLength(2))
     expect(changes(other)[1]).toEqual({ type: 'RECORDING_CHANGED', id })
     expect(await getRecording(id)).toMatchObject({ stoppedAt: 3000 })
+  })
+
+  describe('after a service-worker restart', () => {
+    const open = { id: 'rec', tabId: 5, url: 'https://a.com/', name: 'a.com', startedAt: 1000 }
+    /** Starts a fresh worker at `now` with `open` left active in storage; a panel on tab 6 listens. */
+    async function restart(now: number, tabGone = false) {
+      await putRecording(open)
+      fake = installFakeChrome()
+      if (tabGone) fake.chrome.tabs.get.mockRejectedValue(new Error('No tab with id: 5'))
+      vi.spyOn(Date, 'now').mockReturnValue(now)
+      startBackground()
+      return fake.connect(monitorPortName(6))
+    }
+
+    test('an open Recording whose tab is gone stops at the time the worker started', async () => {
+      const listener = await restart(50_000, true)
+      await vi.waitFor(() =>
+        expect(changes(listener)).toEqual([{ type: 'RECORDING_CHANGED', id: 'rec' }]),
+      )
+      expect(await getRecording('rec')).toMatchObject({ stoppedAt: 50_000 })
+    })
   })
 
   const sentAt = (timeStamp: number) => ({
