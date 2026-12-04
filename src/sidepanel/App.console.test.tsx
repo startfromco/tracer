@@ -114,7 +114,7 @@ test('like the background, the list keeps only the latest 500 entries', async ()
   await vi.waitFor(() => expect(within(consoleView()).getByText('m500')).toBeDefined())
   expect(within(consoleView()).queryByText('m0')).toBeNull()
   expect(within(consoleView()).getAllByRole('listitem')).toHaveLength(500)
-})
+}, 15_000) // 500 full rows take a few seconds when the whole suite runs in parallel.
 
 const errorDot = () => consoleButton().querySelector('.bg-destructive')
 
