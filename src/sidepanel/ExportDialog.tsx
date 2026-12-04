@@ -116,13 +116,16 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
         ))}
       </RadioGroup.Root>
       {format === 'timeline' && (
-        <SettingSwitch
-          id="export-credentials"
-          name="Include credentials"
-          description="Off hides cookie, auth, token and session header values."
-          checked={includeCredentials}
-          onCheckedChange={setIncludeCredentials}
-        />
+        // Its rule spans the options' width, and it sits one gap under the last option.
+        <div className="-mx-2 [&>div]:mt-0 [&>div]:px-2">
+          <SettingSwitch
+            id="export-credentials"
+            name="Include credentials"
+            description="Off hides cookie, auth, token and session header values."
+            checked={includeCredentials}
+            onCheckedChange={setIncludeCredentials}
+          />
+        </div>
       )}
       {failed && (
         <p role="alert" className="text-xs text-destructive">

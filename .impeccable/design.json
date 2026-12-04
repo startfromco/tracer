@@ -1,123 +1,154 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T12:34:58Z",
+  "generatedAt": "2026-12-04T13:30:16Z",
   "title": "Design System: Tracer",
   "extensions": {
     "colorMeta": {
       "primary": {
         "role": "primary",
-        "displayName": "Google Blue",
-        "canonical": "#1a73e8",
+        "displayName": "Timetable Blue",
+        "canonical": "#2457d6",
         "tonalRamp": [
-          "#174ea6",
-          "#185abc",
-          "#1967d2",
-          "#1a73e8",
-          "#4285f4",
-          "#8ab4f8",
-          "#d2e3fc",
-          "#e8f0fe"
+          "#0f2a6e",
+          "#173c9c",
+          "#2457d6",
+          "#4a78e6",
+          "#8fb0ff",
+          "#bcd0fb",
+          "#e7eefc",
+          "#f4f7fe"
         ]
       },
       "primary-tint": {
         "role": "primary",
-        "displayName": "Blue Wash",
-        "canonical": "#e8f0fe"
+        "displayName": "Blue Tint",
+        "canonical": "#e7eefc"
       },
       "destructive": {
         "role": "error",
-        "displayName": "Signal Red",
-        "canonical": "#d93025",
+        "displayName": "Stop Red",
+        "canonical": "#c5221f",
         "tonalRamp": [
-          "#a50e0e",
-          "#b31412",
+          "#5f0f0d",
+          "#8f1815",
           "#c5221f",
-          "#d93025",
-          "#ea4335",
-          "#f28b82",
-          "#fad2cf",
-          "#fce8e6"
+          "#e04a45",
+          "#ff8a80",
+          "#fbbdb8",
+          "#fce4e2",
+          "#fef4f3"
         ]
+      },
+      "record": {
+        "role": "error",
+        "displayName": "Record Red",
+        "canonical": "#c5221f"
       },
       "surface": {
         "role": "neutral",
-        "displayName": "Panel White",
+        "displayName": "Sheet",
         "canonical": "#ffffff"
-      },
-      "surface-dark": {
-        "role": "neutral",
-        "displayName": "Chrome Charcoal",
-        "canonical": "#202124"
       },
       "surface-sunken": {
         "role": "neutral",
-        "displayName": "Toolbar Grey",
-        "canonical": "#f1f3f4"
+        "displayName": "Band Grey",
+        "canonical": "#f1f2f4"
       },
       "border": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#dadce0"
+        "canonical": "#dde0e4"
       },
       "text": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#202124",
+        "canonical": "#1b1f24",
         "tonalRamp": [
-          "#202124",
-          "#3c4043",
-          "#5f6368",
-          "#80868b",
-          "#9aa0a6",
-          "#bdc1c6",
-          "#dadce0",
-          "#f1f3f4"
+          "#16181c",
+          "#1b1f24",
+          "#33373e",
+          "#5c636c",
+          "#9aa1ab",
+          "#dde0e4",
+          "#f1f2f4",
+          "#ffffff"
         ]
       },
       "text-muted": {
         "role": "neutral",
         "displayName": "Secondary Ink",
-        "canonical": "#5f6368"
+        "canonical": "#5c636c"
+      },
+      "code-string": {
+        "role": "tertiary",
+        "displayName": "Code Green",
+        "canonical": "#18794e"
+      },
+      "code-number": {
+        "role": "tertiary",
+        "displayName": "Code Purple",
+        "canonical": "#8e4ec6"
       }
     },
     "typographyMeta": {
-      "title-mono": {
-        "displayName": "Title Mono",
-        "purpose": "Main-pane title when it is wire data (decoded event or page name)."
-      },
       "title": {
         "displayName": "Title",
+        "purpose": "The request name at the top of Request Details."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "\"Tracer\" in the sidebar header."
+      },
+      "view-title": {
+        "displayName": "View title",
         "purpose": "Titles of app views: Console, Match patterns, Settings."
       },
       "section": {
         "displayName": "Section",
-        "purpose": "Card and section headings, history day headers, setting names."
+        "purpose": "Section headings over a 2px ink rule."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "List titles, help text, empty-state copy."
+        "purpose": "Row names, help text, setting descriptions."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Metadata lines, tabs, badges, counts, timestamps; tabular numbers."
+        "purpose": "Metadata lines, tabs, chips, buttons, badges, counts; tabular numbers."
       },
       "mono": {
         "displayName": "Mono",
-        "purpose": "Every wire value: keys, values, URLs, paths, patterns, hosts, methods, headers."
+        "purpose": "Wire values: keys, values, URLs, patterns, hosts."
+      },
+      "mono-time": {
+        "displayName": "Mono time",
+        "purpose": "The time that leads a row, and the method and transport chips."
       }
     },
     "shadows": [],
     "motion": [
       {
-        "name": "fade",
-        "value": "opacity 120ms ease-out",
-        "purpose": "The only transition allowed under prefers-reduced-motion; the default for hover and reveal."
+        "name": "colors",
+        "value": "color, background-color, border-color 150ms",
+        "purpose": "Hover and pressed changes on buttons."
+      },
+      {
+        "name": "reduced",
+        "value": "transition-property: opacity, color, background-color, border-color",
+        "purpose": "The only transitions left under prefers-reduced-motion; the spinner and switch knob hold still."
       }
     ],
     "breakpoints": [
       {
         "name": "docked",
         "value": "560px"
+      },
+      {
+        "name": "params-two-column (container)",
+        "value": "20rem"
+      },
+      {
+        "name": "request-info-inline",
+        "value": "35rem"
       }
     ]
   },
@@ -128,137 +159,171 @@
       "refersTo": "button-primary",
       "description": "The single filled action in a view (for example Upload).",
       "html": "<button class=\"ds-btn-primary\">Upload</button>",
-      "css": ".ds-btn-primary { background: #1a73e8; color: #fff; font: 400 12px system-ui, sans-serif; padding: 4px 10px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-primary:hover { background: #1967d2; } .ds-btn-primary:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
-    },
-    {
-      "name": "Ghost Button",
-      "kind": "button",
-      "refersTo": "button-ghost",
-      "description": "Secondary actions such as Sample and Clear.",
-      "html": "<button class=\"ds-btn-ghost\">Sample</button>",
-      "css": ".ds-btn-ghost { background: transparent; color: #5f6368; font: 400 12px system-ui, sans-serif; padding: 4px 8px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-ghost:hover { color: #202124; } .ds-btn-ghost:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
+      "css": ".ds-btn-primary { height: 28px; font: 500 12px 'Albert Sans', system-ui, sans-serif; border: 0; border-radius: 0; cursor: pointer; transition: color .15s, background-color .15s; background: var(--primary, #2457d6); color: var(--surface, #ffffff); padding: 0 12px; } .ds-btn-primary:focus-visible { outline: 2px solid var(--text, #1b1f24); outline-offset: -2px; }"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Secondary action beside or under the primary one; also the Record journey button.",
+      "description": "Secondary action beside the primary one; ink border, grey on hover.",
       "html": "<button class=\"ds-btn-outline\">Paste payload</button>",
-      "css": ".ds-btn-outline { background: transparent; color: var(--text, #202124); font: 400 12px system-ui, sans-serif; padding: 4px 10px; border: 1px solid var(--border, #dadce0); border-radius: 0; cursor: pointer; } .ds-btn-outline:hover { background: var(--surface-sunken, #f1f3f4); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary, #1a73e8); outline-offset: -2px; }"
+      "css": ".ds-btn-outline { height: 28px; font: 500 12px 'Albert Sans', system-ui, sans-serif; border: 0; border-radius: 0; cursor: pointer; transition: color .15s, background-color .15s; background: transparent; color: var(--text, #1b1f24); padding: 0 12px; border: 1px solid var(--text, #1b1f24); } .ds-btn-outline:hover { background: var(--surface-sunken, #f1f2f4); } .ds-btn-outline:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
     },
     {
       "name": "Destructive Button",
       "kind": "button",
       "refersTo": "button-destructive",
-      "description": "Ends or erases something: Stop recording, confirm Clear history.",
-      "html": "<button class=\"ds-btn-destructive\">Stop recording</button>",
-      "css": ".ds-btn-destructive { background: var(--destructive, #d93025); color: var(--surface, #fff); font: 400 12px system-ui, sans-serif; padding: 4px 10px; border: 0; border-radius: 0; cursor: pointer; } .ds-btn-destructive:focus-visible { outline: 2px solid var(--primary, #1a73e8); outline-offset: 2px; }"
+      "description": "Ends or erases something: Clear history, stopping a recording.",
+      "html": "<button class=\"ds-btn-destructive\">Clear</button>",
+      "css": ".ds-btn-destructive { height: 28px; font: 500 12px 'Albert Sans', system-ui, sans-serif; border: 0; border-radius: 0; cursor: pointer; transition: color .15s, background-color .15s; background: var(--destructive, #c5221f); color: var(--surface, #ffffff); padding: 0 12px; } .ds-btn-destructive:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
     },
     {
-      "name": "Search Input",
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-weight actions such as Cancel, Sample and Retry.",
+      "html": "<button class=\"ds-btn-ghost\">Cancel</button>",
+      "css": ".ds-btn-ghost { height: 28px; font: 500 12px 'Albert Sans', system-ui, sans-serif; border: 0; border-radius: 0; cursor: pointer; transition: color .15s, background-color .15s; background: transparent; color: var(--text-muted, #5c636c); padding: 0 8px; } .ds-btn-ghost:hover { color: var(--text, #1b1f24); } .ds-btn-ghost:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "A 24px square icon button; the pressed one is ink-filled.",
+      "html": "<button class=\"ds-btn-icon\" aria-label=\"Pin\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/></svg></button> <button class=\"ds-btn-icon\" aria-label=\"Unpin\" aria-pressed=\"true\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/></svg></button>",
+      "css": ".ds-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; background: transparent; color: var(--text-muted, #5c636c); border: 0; border-radius: 0; cursor: pointer; transition: color .15s, background-color .15s; } .ds-btn-icon:hover { background: var(--surface-sunken, #f1f2f4); color: var(--text, #1b1f24); } .ds-btn-icon[aria-pressed=true] { background: var(--text, #1b1f24); color: var(--surface, #ffffff); } .ds-btn-icon:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
+    },
+    {
+      "name": "Search Field",
       "kind": "input",
       "refersTo": "input-search",
-      "description": "Sunken search field whose placeholder states the scope and count.",
-      "html": "<input class=\"ds-input-search\" placeholder=\"Search 32 requests…\">",
-      "css": ".ds-input-search { background: #f1f3f4; color: #202124; font: 400 13px system-ui, sans-serif; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 0; width: 240px; } .ds-input-search::placeholder { color: #5f6368; } .ds-input-search:focus-visible { outline: 2px solid #1a73e8; outline-offset: 0; }"
+      "description": "Sunken 28px field whose placeholder states the scope and count.",
+      "html": "<input class=\"ds-input-search\" type=\"search\" aria-label=\"Search requests\" placeholder=\"Search 32 requests…\">",
+      "css": ".ds-input-search { width: 240px; height: 28px; padding: 0 8px; background: var(--surface-sunken, #f1f2f4); color: var(--text, #1b1f24); font: 400 13px 'Albert Sans', system-ui, sans-serif; border: 0; border-radius: 0; caret-color: var(--primary, #2457d6); } .ds-input-search::placeholder { color: var(--text-muted, #5c636c); } .ds-input-search:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
     },
     {
       "name": "Tabs",
       "kind": "nav",
       "refersTo": "tab-active",
-      "description": "Tabs share the full width equally; the active tab has a blue label, a 2px underline and the Blue Wash fill.",
-      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Payload</button><button class=\"ds-tab\">Headers</button><button class=\"ds-tab\">Response</button></div>",
-      "css": ".ds-tabs { display: flex; border-bottom: 1px solid #dadce0; width: 360px; } .ds-tab { flex: 1; height: 32px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #5f6368; font: 400 12px system-ui, sans-serif; cursor: pointer; } .ds-tab:hover { color: #202124; } .ds-tab-active { color: #1a73e8; background: #e8f0fe; border-bottom-color: #1a73e8; } .ds-tab:focus-visible { outline: 2px solid #1a73e8; outline-offset: -2px; }"
+      "description": "Tabs share the width equally; the active tab is bold ink over a 3px ink rule.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab ds-tab-active\" role=\"tab\" aria-selected=\"true\">Payload</button><button class=\"ds-tab\" role=\"tab\">Headers</button><button class=\"ds-tab\" role=\"tab\">Response</button></div>",
+      "css": ".ds-tabs { display: flex; width: 360px; border-bottom: 1px solid var(--border, #dde0e4); } .ds-tab { flex: 1; height: 32px; margin-bottom: -1px; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--text-muted, #5c636c); font: 500 12px 'Albert Sans', system-ui, sans-serif; cursor: pointer; } .ds-tab:hover { color: var(--text, #1b1f24); } .ds-tab-active { color: var(--text, #1b1f24); font-weight: 700; border-bottom-color: var(--text, #1b1f24); } .ds-tab:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
+    },
+    {
+      "name": "Chips",
+      "kind": "chip",
+      "refersTo": "chip-pressed",
+      "description": "Filter chips (the chosen one is ink-filled) and a static mono chip for wire values.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">All</button><button class=\"ds-chip\" aria-pressed=\"false\">Adobe</button><button class=\"ds-chip\" aria-pressed=\"false\">API</button> <span class=\"ds-chip-mono\">POST</span>",
+      "css": ".ds-chip { height: 24px; padding: 0 8px; margin-right: 4px; background: transparent; color: var(--text, #1b1f24); font: 500 12px 'Albert Sans', system-ui, sans-serif; border: 0; border-radius: 0; cursor: pointer; } .ds-chip:hover { background: var(--surface-sunken, #f1f2f4); } .ds-chip[aria-pressed=true] { background: var(--text, #1b1f24); color: var(--surface, #ffffff); } .ds-chip:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; } .ds-chip-mono { padding: 2px 6px; background: var(--surface-sunken, #f1f2f4); color: var(--text, #1b1f24); font: 600 12px 'Spline Sans Mono', ui-monospace, monospace; }"
     },
     {
       "name": "Badges",
       "kind": "chip",
-      "refersTo": "badge-vendor",
-      "description": "Vendor badge, API badge and mono wire chip.",
-      "html": "<span class=\"ds-badge-vendor\">Adobe</span> <span class=\"ds-badge-api\">API</span> <span class=\"ds-chip-mono\">POST</span>",
-      "css": ".ds-badge-vendor { background: #e8f0fe; color: #1a73e8; font: 400 12px system-ui, sans-serif; padding: 0 4px; } .ds-badge-api { color: #5f6368; font: 400 12px system-ui, sans-serif; padding: 0 4px; border: 1px solid #dadce0; } .ds-chip-mono { background: #f1f3f4; color: #202124; font: 400 12px ui-monospace, Menlo, monospace; padding: 2px 6px; }"
+      "refersTo": "badge",
+      "description": "Default is an ink outline, secondary is grey, destructive is red; no badge is blue.",
+      "html": "<span class=\"ds-badge\">200</span> <span class=\"ds-badge ds-badge-secondary\">warn</span> <span class=\"ds-badge ds-badge-destructive\">Failed</span>",
+      "css": ".ds-badge { padding: 0 6px; border: 1px solid var(--text, #1b1f24); color: var(--text, #1b1f24); font: 500 12px/1.33 'Albert Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-badge-secondary { border-color: transparent; background: var(--surface-sunken, #f1f2f4); } .ds-badge-destructive { border-color: transparent; background: var(--destructive, #c5221f); color: var(--surface, #ffffff); }"
     },
     {
-      "name": "Request Row",
+      "name": "History List",
       "kind": "custom",
-      "refersTo": "list-item-selected",
-      "description": "A history row: title, time metadata, vendor badge on the right; selected rows get the Blue Wash fill.",
-      "html": "<div class=\"ds-row ds-row-selected\"><div><div class=\"ds-row-title\">Retail-Platform-Home</div><div class=\"ds-row-meta\">11:43:37 AM</div></div><span class=\"ds-badge-vendor\">Adobe</span></div>",
-      "css": ".ds-row { display: flex; align-items: center; justify-content: space-between; width: 260px; padding: 6px 8px 6px 20px; cursor: pointer; } .ds-row:hover { background: #f1f3f4; } .ds-row-selected, .ds-row-selected:hover { background: #e8f0fe; } .ds-row-title { color: #202124; font: 400 13px system-ui, sans-serif; } .ds-row-meta { color: #5f6368; font: 400 12px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-badge-vendor { background: #e8f0fe; color: #1a73e8; font: 400 12px system-ui, sans-serif; padding: 0 4px; }"
+      "refersTo": "list-row-selected",
+      "description": "Signature component: a Page Visit header over a 2px ink rule, then 32px rows that lead with the time; the name is first in the DOM.",
+      "html": "<div class=\"ds-list\"><div class=\"ds-visit\"><span class=\"ds-visit-path\">/product-selector</span><span class=\"ds-visit-meta\">11:36:07 AM · localhost · 2 analytics · 0 API</span></div><div class=\"ds-row ds-row-selected\" tabindex=\"0\"><p class=\"ds-row-name\">Retail-Platform-Home</p><p class=\"ds-row-time\">11:43:37 AM</p><span class=\"ds-row-vendor\">Adobe</span></div><div class=\"ds-row\" tabindex=\"-1\"><p class=\"ds-row-name\">page_view</p><p class=\"ds-row-time\">11:43:38 AM</p><span class=\"ds-row-vendor\">GA4</span></div></div>",
+      "css": ".ds-list { width: 300px; font: 400 13px/1.4 'Albert Sans', system-ui, sans-serif; color: var(--text, #1b1f24); } .ds-visit { padding: 12px 12px 4px; border-bottom: 2px solid var(--text, #1b1f24); } .ds-visit-path { display: block; font: 700 13px 'Spline Sans Mono', ui-monospace, monospace; } .ds-visit-meta { display: block; font-size: 12px; color: var(--text-muted, #5c636c); } .ds-row { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 9px; border-bottom: 1px solid var(--border, #dde0e4); border-left: 3px solid transparent; cursor: default; } .ds-row p { margin: 0; } .ds-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-row-time { order: -1; flex-shrink: 0; font: 600 12px 'Spline Sans Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; } .ds-row-vendor { font-size: 12px; color: var(--text-muted, #5c636c); } .ds-row-selected { background: var(--primary-tint, #e7eefc); border-left-color: var(--primary, #2457d6); } .ds-row-selected .ds-row-name { font-weight: 700; } .ds-row-selected .ds-row-time { color: var(--primary, #2457d6); } .ds-row:focus-visible { outline: 2px solid var(--primary, #2457d6); outline-offset: -2px; }"
     },
     {
-      "name": "Payload Table",
+      "name": "Parameter Section",
       "kind": "custom",
-      "refersTo": "table-row-pinned",
-      "description": "Signature component: mono key/value rows, pinned rows float to the top on Blue Wash.",
-      "html": "<table class=\"ds-table\"><thead><tr><th>Key ⇅</th><th>Value</th></tr></thead><tbody><tr class=\"ds-pinned\"><td>pageName<span>Page Name</span></td><td>Retail-Platform-Home</td></tr><tr><td>prop4</td><td>12</td></tr></tbody></table>",
-      "css": ".ds-table { border-collapse: collapse; width: 420px; font: 400 12px ui-monospace, Menlo, monospace; color: #202124; } .ds-table th { background: #f1f3f4; text-align: left; font: 600 12px system-ui, sans-serif; height: 28px; padding: 0 8px; } .ds-table td { padding: 6px 8px; border-bottom: 1px solid #dadce0; vertical-align: top; } .ds-table td span { display: block; color: #5f6368; font: 400 12px system-ui, sans-serif; } .ds-table tr:hover td { background: #f1f3f4; } .ds-table tr.ds-pinned td { background: #e8f0fe; }"
+      "refersTo": "chip-mono",
+      "description": "Signature component: a section heading with its count over a 2px ink rule, then key and value rows with a fixed 2/5 regular mono key column and hairlines.",
+      "html": "<section class=\"ds-params\"><h3 class=\"ds-section\">Page <span>2</span></h3><div class=\"ds-kv\"><span class=\"ds-kv-key\">pageName</span><span class=\"ds-kv-value\">Retail-Platform-Home</span></div><div class=\"ds-kv\"><span class=\"ds-kv-key\">g</span><span class=\"ds-kv-value\">https://example.com/product-selector</span></div></section>",
+      "css": ".ds-params { width: 420px; color: var(--text, #1b1f24); } .ds-section { margin: 0; padding-bottom: 4px; border-bottom: 2px solid var(--text, #1b1f24); font: 700 13px/1.4 'Albert Sans', system-ui, sans-serif; } .ds-section span { font-weight: 400; font-size: 12px; color: var(--text-muted, #5c636c); font-variant-numeric: tabular-nums; } .ds-kv { display: flex; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border, #dde0e4); } .ds-kv-key { width: 40%; flex-shrink: 0; padding-right: 12px; box-sizing: border-box; font: 400 12px 'Spline Sans Mono', ui-monospace, monospace; word-break: break-all; } .ds-kv-value { flex: 1; min-width: 0; font: 400 12px 'Spline Sans Mono', ui-monospace, monospace; word-break: break-all; }"
     },
     {
       "name": "Switch",
       "kind": "custom",
-      "description": "Square switch with a square knob; blue when on.",
-      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Record Snapshots\"></button>",
-      "css": ".ds-switch { width: 24px; height: 14px; border: 1px solid #1a73e8; background: #1a73e8; border-radius: 0; position: relative; cursor: pointer; padding: 0; } .ds-switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; background: #fff; } .ds-switch[aria-checked=false] { background: #fff; border-color: #80868b; } .ds-switch[aria-checked=false]::after { right: auto; left: 2px; background: #80868b; } .ds-switch:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }"
+      "description": "Square track with a square knob; blue when on, muted grey when off.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Record Snapshots\"><span></span></button>",
+      "css": ".ds-switch { width: 28px; height: 16px; padding: 2px; background: var(--primary, #2457d6); border: 0; border-radius: 0; cursor: pointer; } .ds-switch span { display: block; width: 12px; height: 12px; background: var(--surface, #ffffff); transform: translateX(12px); transition: transform .15s; } .ds-switch[aria-checked=false] { background: var(--text-muted, #5c636c); } .ds-switch[aria-checked=false] span { transform: none; } .ds-switch:focus-visible { outline: 2px solid var(--text, #1b1f24); outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-switch span { transition: none; } }"
     }
   ],
   "narrative": {
-    "northStar": "Chrome, Extended",
-    "overview": "Tracer should look like a part of Chrome, as if DevTools gained a docked side panel, not like a third-party product. Chrome's own UI supplies everything: system fonts, Google Blue, flat opaque surfaces, hairline dividers, and Chrome's solid focus ring. The panel is dense and made for scanning. Sans is for the interface and mono is for wire data. Colour marks state, nothing else.",
+    "northStar": "Quiet Timetable",
+    "overview": "Tracer reads like a printed departure sheet. Time leads every row in one fixed column, so the history is the order things fired. The palette is neutral greys on a white ground, near-black ink, and one blue accent. The layout is a grey rail, a list sidebar under a grey header band, and one main pane.\n\nTwo typefaces split the work. Albert Sans is for the interface: labels, metadata, help text. Spline Sans Mono is for wire data: keys, values, URLs, paths, patterns, methods, hosts, and every time in a list. A user can tell at a glance which text the tool wrote and which text the network sent.\n\nWeight and rules carry the hierarchy, not colour. A 2px ink rule sits under each Page Visit and each section heading, and a hairline sits under each row. Blue is kept for state.",
     "keyCharacteristics": [
-      "Every corner is square, every surface is opaque and nothing has a shadow.",
-      "Sans is for the interface and mono is for anything that came off the wire.",
-      "Layout: a 32px rail, a resizable list sidebar, and one main pane that shows one thing at a time.",
-      "Rows are dense, one or two lines each. Hairlines divide regions and the rows of data tables; they never box something a pane, tint or header already bounds.",
-      "Light and dark themes follow Chrome's own palette."
+      "Time leads every list row in a fixed mono column.",
+      "2px ink rules under Page Visit headers and section headings; 1px hairlines between rows.",
+      "One blue accent, used for selection, live or on state, focus, links and the single primary action.",
+      "Pressed icon buttons and chosen chips are filled with ink.",
+      "Every corner is square and nothing has a shadow.",
+      "Light and dark themes share the same roles; the `.dark` class swaps every token."
     ],
     "rules": [
       {
         "name": "The Blue Means State Rule",
-        "body": "Blue appears only where something is active, selected, pinned, on, or the single primary action in view. Blue on decoration or a heading is a bug.",
+        "body": "Blue appears only for selection, a live or on state, the focus ring, links and the single primary action in view. Blue on decoration or a heading is a bug.",
         "section": "colors"
       },
       {
         "name": "The One Filled Button Rule",
-        "body": "A view has at most one filled blue button (Upload under Apps is the example). Every other action is an outline, ghost or icon button, or a text link. A destructive action (Stop recording, a confirmed Clear) may be filled red instead.",
+        "body": "A view has at most one filled blue button (Upload in Match patterns, the call to action of an empty Request Details, Restore in the Pending Restore banner when the view has no other). Every other action is an outline, ghost or icon button. A destructive action may be filled red instead.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Press Rule",
+        "body": "A pressed icon button (`aria-pressed`) or a chosen chip (`aria-checked` or `aria-pressed`) is filled with Ink and its content takes the Sheet colour. Blue is never a pressed state.",
         "section": "colors"
       },
       {
         "name": "The Wire Is Mono Rule",
-        "body": "If the value came from the network or the page (a key, value, URL, path, pattern, host, method or header), set it in mono. If the tool wrote it (a label, metadata, help, a count), set it in sans. A key's human description sits below the key, in sans, muted (\"pageName\" over \"Page Name\").",
+        "body": "If the value came from the network or the page (a key, value, URL, path, pattern, host, method or header), set it in Spline Sans Mono. If the tool wrote it (a label, metadata, help, a count), set it in Albert Sans. A key's human description sits under the key in Albert Sans, muted.",
         "section": "typography"
       },
       {
         "name": "The 12px Floor Rule",
-        "body": "No text goes below 12px. Get density from tight line height and row padding, not from smaller type.",
+        "body": "No text goes below 12px. The scale is 12, 13, 16, 17, 18 and 22px.",
         "section": "typography"
       },
       {
         "name": "The Dot Separator Rule",
-        "body": "Join metadata into one line with \" · \" (for example \"1m 8s · 118 requests · 22 snapshots\"). Don't stack metadata into extra rows.",
+        "body": "Join metadata into one line with \" · \" (\"Adobe · 88 parameters · 11:43:37 AM · localhost\"). Don't stack metadata into extra rows.",
         "section": "typography"
       },
       {
+        "name": "The Time Leads Rule",
+        "body": "Every list row starts with its time in one fixed mono column, semibold with tabular numbers. In history and timeline rows the name is first in the DOM and the time is moved with CSS order; recording rows and Console entries have the time first in the DOM too.",
+        "section": "layout"
+      },
+      {
+        "name": "The Two Rules Rule",
+        "body": "A 2px ink rule sits under Page Visit headers, section headings, the parameter table header and the Pending Restore banner. A 1px hairline sits under each row. In the sidebar both run the full width, edge to edge; the text is inset 12px. Nothing else draws a line, except the outline button, the default badge, the dialog and error alerts.",
+        "section": "layout"
+      },
+      {
         "name": "The Opaque Rule",
-        "body": "Every surface is solid. If something needs to stand out, give it a tint or a border, never a shadow or blur.",
+        "body": "No shadows, radius, blur, gradients or translucent fills. If something must stand out, give it a tint, an ink fill or a rule. `scripts/design-rules.test.ts` enforces this: it fails on any `shadow`, `rounded`, `blur`, `backdrop-*`, `bg-gradient-*` or `bg-*/N` class in `src`.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do keep every corner at 0px and every surface opaque. Use Toolbar Grey and Hairlines for depth.",
-      "Do set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in mono, and interface text in the system sans.",
-      "Do put the scope and count in placeholders and headings (\"Search 9 recordings…\", \"Custom 5\", \"74 active\").",
-      "Do join metadata with \" · \" and use tabular-nums for times and counts.",
-      "Do keep blue for state and the single primary action. Use Blue Wash for selection and pinning.",
-      "Do explain empty or limited data in one plain sentence (\"The body wasn't text, or the page couldn't read it\").",
-      "Do match Chrome in dark mode: charcoal surfaces, light-blue primary, outlined badges."
+      "Do keep every corner at 0px; the record dot is the one round shape.",
+      "Do lead list rows and Console entries with the time in mono, semibold, tabular numbers.",
+      "Do set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in Spline Sans Mono, and interface text in Albert Sans.",
+      "Do put a 2px ink rule under section headings and a hairline under each row.",
+      "Do put the scope and count in placeholders and headings (\"Search 9 recordings…\", \"Response headers 6\").",
+      "Do join metadata with \" · \" and use `tabular-nums` for times and counts.",
+      "Do mark selection with the blue tint, a 3px blue leading edge, blue time and a bold name.",
+      "Do explain empty or limited data in one plain sentence."
     ],
     "donts": [
-      "Don't use any border radius, shadow, gradient, blur or translucency (SOURCE.md §3.3; binding per PRODUCT.md).",
-      "Don't add a brand palette, illustrations or decorative colour. Tracer should look like part of Chrome.",
-      "Don't set text below 12px, or truncate payload values.",
-      "Don't open new pages, tabs, windows or modals for content that belongs in the main pane (ADR-0005).",
-      "Don't put more than one filled button in a view."
+      "Don't use any border radius, shadow, gradient, blur or translucent fill; a dialog sits over an opaque grey field, not a scrim.",
+      "Don't use blue for decoration, headings or a pressed state.",
+      "Don't put more than one filled button in a view.",
+      "Don't set text below 12px.",
+      "Don't add a second accent colour, illustrations or decorative colour.",
+      "Don't open new pages, tabs or windows for content that belongs in the main pane (ADR-0005)."
     ]
   }
 }

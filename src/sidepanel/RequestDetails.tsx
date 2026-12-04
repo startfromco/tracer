@@ -195,7 +195,7 @@ const TABS = [
   ['response', 'Response'],
 ] as const
 
-/** DESIGN.md mono chip: Toolbar Grey fill, mono text. */
+/** DESIGN.md mono chip: sunken grey fill, semibold mono text. */
 const CHIP = 'bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold'
 
 function StepButton({

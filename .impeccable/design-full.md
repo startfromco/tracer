@@ -1,61 +1,70 @@
 ---
 name: Tracer
-description: A Chrome side panel for analytics QA that looks and behaves like part of Chrome.
+description: A Chrome side panel for analytics QA that reads like a printed timetable, with time leading every row.
 colors:
-  primary: "#1a73e8"
-  primary-dark: "#8ab4f8"
-  primary-tint: "#e8f0fe"
-  primary-tint-dark: "#28354a"
-  destructive: "#d93025"
-  destructive-dark: "#f28b82"
-  record: "#d93025"
-  record-dark: "#f28b55"
+  primary: "#2457d6"
+  primary-dark: "#8fb0ff"
+  primary-tint: "#e7eefc"
+  primary-tint-dark: "#1e2b4d"
+  destructive: "#c5221f"
+  destructive-dark: "#ff8a80"
+  record: "#c5221f"
+  record-dark: "#ff8a80"
   surface: "#ffffff"
-  surface-dark: "#202124"
-  surface-sunken: "#f1f3f4"
-  surface-sunken-dark: "#292a2d"
-  border: "#dadce0"
-  border-dark: "#3c4043"
-  text: "#202124"
-  text-dark: "#e8eaed"
-  text-muted: "#5f6368"
-  text-muted-dark: "#9aa0a6"
-  code-string: "#188038"
-  code-string-dark: "#81c995"
-  code-number: "#a142f4"
-  code-number-dark: "#d7aefb"
+  surface-dark: "#16181c"
+  surface-sunken: "#f1f2f4"
+  surface-sunken-dark: "#202329"
+  border: "#dde0e4"
+  border-dark: "#33373e"
+  text: "#1b1f24"
+  text-dark: "#e6e8eb"
+  text-muted: "#5c636c"
+  text-muted-dark: "#9aa1ab"
+  code-string: "#18794e"
+  code-string-dark: "#7fd1a3"
+  code-number: "#8e4ec6"
+  code-number-dark: "#c9a4f5"
 typography:
-  title-mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "18px"
-    fontWeight: 700
-    lineHeight: 1.3
   title:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "16px"
+    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.25
+  brand:
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
+  view-title:
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "18px"
     fontWeight: 600
-    lineHeight: 1.3
   section:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "13px"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.4
   body:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.4
   label:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.35
+    lineHeight: 1.33
     fontFeature: "'tnum'"
   mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.33
+  mono-time:
+    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontSize: "12px"
+    fontWeight: 600
+    lineHeight: 1.33
+    fontFeature: "'tnum'"
 rounded:
   none: "0px"
 spacing:
@@ -69,242 +78,315 @@ components:
     textColor: "{colors.surface}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    padding: "4px 10px"
-  button-ghost:
-    backgroundColor: "transparent"
-    textColor: "{colors.text-muted}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "4px 8px"
-  button-outline:
-    backgroundColor: "transparent"
-    textColor: "{colors.text}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "4px 10px"
+    height: "28px"
+    padding: "0 12px"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.surface}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    padding: "4px 10px"
-  button-record:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.primary}"
-    typography: "{typography.body}"
+    height: "28px"
+    padding: "0 12px"
+  button-outline:
+    backgroundColor: "transparent"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
     rounded: "{rounded.none}"
     height: "28px"
+    padding: "0 12px"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-muted}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    height: "28px"
+    padding: "0 8px"
+  button-icon:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-muted}"
+    rounded: "{rounded.none}"
+    size: "24px"
+  button-icon-pressed:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.surface}"
   input-search:
     backgroundColor: "{colors.surface-sunken}"
     textColor: "{colors.text}"
     typography: "{typography.body}"
     rounded: "{rounded.none}"
     height: "28px"
+    padding: "0 8px"
   tab:
     textColor: "{colors.text-muted}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
     height: "32px"
   tab-active:
-    backgroundColor: "{colors.primary-tint}"
-    textColor: "{colors.primary}"
-  badge-vendor:
-    backgroundColor: "{colors.primary-tint}"
-    textColor: "{colors.primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "0 4px"
-  badge-api:
+    textColor: "{colors.text}"
+  chip:
     backgroundColor: "transparent"
-    textColor: "{colors.text-muted}"
+    textColor: "{colors.text}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    padding: "0 4px"
-  badge-destructive:
-    backgroundColor: "{colors.destructive}"
+    height: "24px"
+    padding: "0 8px"
+  chip-pressed:
+    backgroundColor: "{colors.text}"
     textColor: "{colors.surface}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "0 4px"
   chip-mono:
     backgroundColor: "{colors.surface-sunken}"
     textColor: "{colors.text}"
-    typography: "{typography.mono}"
+    typography: "{typography.mono-time}"
     rounded: "{rounded.none}"
     padding: "2px 6px"
-  list-item-selected:
-    backgroundColor: "{colors.primary-tint}"
-  table-header:
-    backgroundColor: "{colors.surface-sunken}"
+  badge:
+    backgroundColor: "transparent"
     textColor: "{colors.text}"
     typography: "{typography.label}"
-    height: "28px"
-  table-row-pinned:
+    rounded: "{rounded.none}"
+    padding: "0 6px"
+  badge-secondary:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.text}"
+  badge-destructive:
+    backgroundColor: "{colors.destructive}"
+    textColor: "{colors.surface}"
+  list-row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    height: "32px"
+  list-row-selected:
     backgroundColor: "{colors.primary-tint}"
+  rail:
+    backgroundColor: "{colors.surface-sunken}"
+    width: "40px"
+  sidebar-header:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.text}"
+    typography: "{typography.brand}"
+    padding: "8px 12px"
+  tooltip:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.surface}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "4px 8px"
+  dialog:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    padding: "16px"
 ---
 
-<!-- Tokens mirror src/sidepanel/index.css (light :root, dark .dark); hex values are Chrome's own light and dark palette. -->
+<!-- Tokens mirror src/sidepanel/index.css (light :root, dark .dark). Recorded from the built side panel. -->
 
 # Design System: Tracer
 
 ## Overview
 
-**Creative North Star: "Chrome, Extended"**
+**Creative North Star: "Quiet Timetable"**
 
-Tracer should look like a part of Chrome, as if DevTools gained a docked side panel, not like a third-party product. Chrome's own UI supplies everything: system fonts, Google Blue, flat opaque surfaces, hairline dividers, and Chrome's solid focus ring. There is no brand colour of its own, no illustration, no gradients and no decoration. Apart from the small square mark and the "Tracer by devvrat" header line, all of its identity comes from precision.
+Tracer reads like a printed departure sheet. Time leads every row in one fixed column, so the history is the order things fired. The palette is neutral greys on a white ground, near-black ink, and one blue accent. The layout is a grey rail, a list sidebar under a grey header band, and one main pane.
 
-The panel is dense and made for scanning, because the user reads it beside a live site, often at narrow widths. Two typefaces split the work. Sans is for the interface: labels, metadata, help text. Mono is for wire data: keys, values, URLs, paths, patterns, methods, hosts. A user should be able to tell at a glance which text the tool wrote and which text the network sent.
+Two typefaces split the work. Albert Sans is for the interface: labels, metadata, help text. Spline Sans Mono is for wire data: keys, values, URLs, paths, patterns, methods, hosts, and every time in a list. A user can tell at a glance which text the tool wrote and which text the network sent.
 
-Colour marks state, nothing else: the active tab, the selected row, pinned keys, vendor badges, the one primary action. The rest is greyscale.
+Weight and rules carry the hierarchy, not colour. A 2px ink rule sits under each Page Visit and each section heading, and a hairline sits under each row. Blue is kept for state.
 
 **Key Characteristics:**
-- Every corner is square, every surface is opaque and nothing has a shadow.
-- Sans is for the interface and mono is for anything that came off the wire.
-- Layout: a 32px rail, a resizable list sidebar, and one main pane that shows one thing at a time.
-- Rows are dense, one or two lines each. Hairlines divide regions and the rows of data tables; they never box something a pane, tint or header already bounds.
-- Light and dark themes follow Chrome's own palette.
+- Time leads every list row in a fixed mono column.
+- 2px ink rules under Page Visit headers and section headings; 1px hairlines between rows.
+- One blue accent, used for selection, live or on state, focus, links and the single primary action.
+- Pressed icon buttons and chosen chips are filled with ink.
+- Every corner is square and nothing has a shadow.
+- Light and dark themes share the same roles; the `.dark` class swaps every token.
 
 ## Colors
 
-The palette is greyscale plus one Google Blue. Red appears only for errors, destructive actions and the record dot.
+Neutral greys, near-black ink and one blue. Red appears only for errors, destructive actions and recording.
 
 ### Primary
-- **Google Blue** (light `primary`, dark `primary-dark`) is used for the active tab label and underline, the active rail icon, the text of the Record journey button, the Upload button fill, the "on" state of switches, pin icons on pinned rows, and the author link.
-- **Blue Wash** (`primary-tint` / `primary-tint-dark`) is a quiet background for selection: the selected history row, pinned payload rows, the active tab and filter chip, vendor badges and the status code chip.
+- **Timetable Blue** (`primary` / `primary-dark`) is used for the focus ring, the selected row's leading edge and time, the capture lamp while capturing, the "on" switch, the single filled primary button, text links, the text selection colour, the active find match, and the sidebar resize handle on hover.
+- **Blue Tint** (`primary-tint` / `primary-tint-dark`) is the selection background: the selected history row, the chosen export format, a focused recording row and find matches.
 
 ### Neutral
-- **Panel White / Chrome Charcoal** (`surface` / `surface-dark`) is the base canvas of both panes.
-- **Toolbar Grey** (`surface-sunken` / `surface-sunken-dark`) is used for search inputs, table header rows, method and transport chips, and nested setting groups such as the Focus Mode allowlist.
-- **Hairline** (`border` / `border-dark`) is used for the rail and sidebar/main splits, tab-strip baselines, data-table and log row dividers, the edge under each history group, and the outline of anything that floats (tooltips, dialogs).
-- **Ink** (`text` / `text-dark`) is used for titles, keys, values and list titles.
-- **Secondary Ink** (`text-muted` / `text-muted-dark`) is used for metadata lines, timestamps, counts, help text, placeholders and inactive tabs.
+- **Sheet** (`surface` / `surface-dark`) is the ground of the sidebar list and the main pane, and the text colour on ink and blue fills.
+- **Band Grey** (`surface-sunken` / `surface-sunken-dark`) fills the rail, the sidebar header band, search and filter fields, mono chips, code blocks, neutral notices, the field behind an open dialog, and the hover state of rows and icon buttons.
+- **Hairline** (`border` / `border-dark`) is the 1px rule under every row, under tab strips, and between the rail, sidebar and main pane.
+- **Ink** (`text` / `text-dark`) is text, the 2px rules, the 3px active-tab rule, the border of the outline button, the default badge and the dialog, tooltips, and the fill of pressed icon buttons and chosen chips.
+- **Secondary Ink** (`text-muted` / `text-muted-dark`) is metadata, day labels, counts, placeholders, inactive tabs, resting icon buttons, the Vendor name in a row, the "off" switch track and the capture lamp while not capturing.
 
 ### Semantic
-- **Signal Red** (`destructive`, `record`) marks the record dot, the red dot on the rail Console icon when there are errors, error counts and destructive confirmations. In dark mode the record dot shifts to a warmer orange-red (`record-dark`).
+- **Stop Red** (`destructive`, and `record` with the same values) marks the record dot, the live-recording icon, the error dot on the rail's Console button, the error badge, destructive buttons and the border of error alerts.
 
 ### Code
-- **Code Green** (`code-string` / `code-string-dark`) and **Code Purple** (`code-number` / `code-number-dark`) colour strings and numbers, booleans and `null` in highlighted JSON. Keys use Google Blue (SOURCE.md §8.6), the one exception to the Blue Means State Rule.
+- **Code Green** (`code-string`) and **Code Purple** (`code-number`) colour strings, and numbers, booleans and `null`, in highlighted JSON. JSON keys use Timetable Blue (SOURCE.md §8.6), the one decorative use of blue.
+
+### Contrast
+Under `prefers-contrast: more`, Secondary Ink becomes Ink and Hairline becomes Secondary Ink.
 
 ### Named Rules
-**The Blue Means State Rule.** Blue appears only where something is active, selected, pinned, on, or the single primary action in view. Blue on decoration or a heading is a bug.
+**The Blue Means State Rule.** Blue appears only for selection, a live or on state, the focus ring, links and the single primary action in view. Blue on decoration or a heading is a bug.
 
-**The One Filled Button Rule.** A view has at most one filled blue button (Upload under Apps is the example). Every other action is an outline, ghost or icon button, or a text link. A destructive action (Stop recording, a confirmed Clear) may be filled red instead.
+**The One Filled Button Rule.** A view has at most one filled blue button (Upload in Match patterns, the call to action of an empty Request Details, Restore in the Pending Restore banner when the view has no other). Every other action is an outline, ghost or icon button. A destructive action may be filled red instead.
+
+**The Ink Press Rule.** A pressed icon button (`aria-pressed`) or a chosen chip (`aria-checked` or `aria-pressed`) is filled with Ink and its content takes the Sheet colour. Blue is never a pressed state.
 
 ## Typography
 
-**UI Font:** the system sans (`system-ui`, which is SF on macOS and Segoe UI on Windows).
-**Data Font:** the system mono (`ui-monospace`, SF Mono / Menlo / Consolas).
+**Interface Font:** Albert Sans (with system-ui, -apple-system, Segoe UI, Roboto, sans-serif)
+**Wire Font:** Spline Sans Mono (with ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)
 
-**Character:** the same fonts Chrome itself uses. Neither font is a statement. Which one a piece of text uses tells the user what kind of text it is.
+Both are bundled as variable woff2 files (weights 400 to 700, latin and latin-ext) in `src/sidepanel/fonts/`.
+
+**Character:** a plain grotesque for what the tool says and a wide, even mono for what the wire said. The mono also sets every time, so times align down the list.
 
 ### Hierarchy
-- **Title Mono** (700, 18px): the main-pane title when it is wire data, such as the decoded event or page name ("Retail-Platform-Home").
-- **Title** (600, 16px): titles of app views: "Console", "Match patterns", "Settings".
-- **Section** (600, 13px): card and section headings ("Recording", "Request headers", "Custom 5", "Apps 1"), day headers in the history ("Today", "Nov 19, 2026"), and setting names.
-- **Body** (400, 13px): list item titles, help text, empty-state copy, setting descriptions.
-- **Label** (400, 12px, tabular numbers): metadata lines ("Adobe Analytics · 88 parameters · 11:43:37 AM · localhost"), tabs, badges, counts, timestamps. Never smaller than 12px.
-- **Mono** (400, 12px): keys, values, URLs, Page Paths, Match Patterns, hosts, HTTP methods, header names and values.
+- **Title** (Spline Sans Mono 700, 22px, line height 1.25): the request name at the top of Request Details. It breaks anywhere and is never truncated. A request with no name ("Pasted payload") uses Albert Sans at the same size and weight.
+- **View title** (Albert Sans 600, 18px): "Console", "Match patterns", "Settings".
+- **Brand** (Albert Sans 700, 17px): "Tracer" in the sidebar header.
+- **Sub-title** (700, 16px): dialog titles in Albert Sans; the host of an open recording in Spline Sans Mono. The empty-state headline is Albert Sans 600 at 16px.
+- **Section** (Albert Sans 700, 13px): section headings over a 2px ink rule, each with a muted regular count beside it ("Response headers 6"). A Page Visit path is the same size in Spline Sans Mono 700.
+- **Body** (Albert Sans 400, 13px, line height 1.4): row names, help text, setting descriptions. A selected row's name is 700.
+- **Label** (Albert Sans 400 or 500, 12px, tabular numbers): metadata lines, tabs, chips, buttons, badges, counts, day labels (700, muted).
+- **Mono** (Spline Sans Mono 400, 12px): keys, values, URLs, patterns, hosts.
+- **Mono time** (Spline Sans Mono 600, 12px, tabular numbers): the time that leads a row, and the method and transport chips.
 
 ### Named Rules
-**The Wire Is Mono Rule.** If the value came from the network or the page (a key, value, URL, path, pattern, host, method or header), set it in mono. If the tool wrote it (a label, metadata, help, a count), set it in sans. A key's human description sits below the key, in sans, muted ("pageName" over "Page Name").
+**The Wire Is Mono Rule.** If the value came from the network or the page (a key, value, URL, path, pattern, host, method or header), set it in Spline Sans Mono. If the tool wrote it (a label, metadata, help, a count), set it in Albert Sans. A key's human description sits under the key in Albert Sans, muted.
 
-**The 12px Floor Rule.** No text goes below 12px. Get density from tight line height and row padding, not from smaller type.
+**The 12px Floor Rule.** No text goes below 12px. The scale is 12, 13, 16, 17, 18 and 22px.
 
-**The Dot Separator Rule.** Join metadata into one line with " · " (for example "1m 8s · 118 requests · 22 snapshots"). Don't stack metadata into extra rows.
+**The Dot Separator Rule.** Join metadata into one line with " · " ("Adobe · 88 parameters · 11:43:37 AM · localhost"). Don't stack metadata into extra rows.
 
 ## Layout
 
-Everything lives in one surface, the side panel, divided into three columns:
+One surface, the side panel, in three columns:
 
-1. **Rail** (32px, fixed, left edge). A collapse chevron at the top. At the bottom, from top to bottom: Console (terminal icon), Match patterns (funnel), Settings (sliders), Theme (moon/sun). Icons are muted, and the active one is blue.
-2. **Sidebar** (default 256px, resizable from 200 to 640px). It starts with a brand header ("■ Tracer by devvrat" and a pin toggle), then the Requests / Recordings tabs, then a search input with icon actions, then filter chips, then a scrolling list grouped by day.
-3. **Main pane** (fills the rest). It shows one thing at a time: Request Details, Console, Match patterns or Settings. App views open with a back chevron and a title, with the view's metadata or action aligned right.
+1. **Rail** (40px, fixed, Band Grey, hairline on its right). The sidebar toggle sits at the top. Console, Match patterns, Settings and Theme sit at the bottom. Each is a 28px icon button; the button of the open view is ink-filled.
+2. **Sidebar** (256px by default, resizable from 200px to 640px). A Band Grey header band (capture lamp, "Tracer by devvrat", icon actions), then the Requests / Recordings tabs, then a search field and filter chips with 12px side padding, then the list.
+3. **Main pane** (fills the rest). It shows one thing at a time: Request Details, a Snapshot, Console, Match patterns or Settings. Padding is 12px, and 12px top and bottom with 16px at the sides from 560px up.
 
-Below 560px the sidebar turns into a full-width overlay to the right of the rail, and main-pane padding drops from 12px to 8px.
+Below 560px the sidebar is a full-width opaque overlay to the right of the rail, and Escape closes it. From 560px up it docks beside the main pane with a hairline, and a 4px resize handle appears when it is pinned open.
 
-Rhythm: a 4px base unit, 8px between related controls, 12px main-pane padding, and 16px between sections. Lists are flat rows; history and recording rows are separated by space and their hover/selection tint, with one hairline closing each group. Group rows (Page Visits) indent the requests under them by about 12px.
+**The list row.** A history or timeline row is 32px tall with a hairline under it and a 3px leading edge that is transparent until selected. Its contents sit 8px apart: time, name, Vendor. The time is a fixed-width mono column and comes first visually through CSS `order: -1`; the name is first in the DOM so a screen reader hears it first. The name truncates with an ellipsis. Rows in a recording timeline show the offset from the start of the recording in place of the clock time.
+
+**Parameters.** The parameter table is a container. Under 20rem of container width each parameter stacks, key over value, and the Value column header is hidden. From 20rem up it is two columns: keys take 2/5 and values 3/5. Header rows and raw key and value rows keep the same fixed 2/5 key column at every width, with 12px between key and value.
+
+Rhythm: a 4px base. 4px between chips and between adjacent buttons, 8px between related controls, 12px between a header and its content and as the pane padding, 16px between sections of the payload, 24px between header sections. Rows have 6px above and below their text.
+
+### Named Rules
+**The Time Leads Rule.** Every list row starts with its time in one fixed mono column, semibold with tabular numbers. In history and timeline rows the name is first in the DOM and the time is moved with CSS order; recording rows and Console entries have the time first in the DOM too.
+
+**The Two Rules Rule.** A 2px ink rule sits under Page Visit headers, section headings, the parameter table header and the Pending Restore banner. A 1px hairline sits under each row. In the sidebar both run the full width, edge to edge; the text is inset 12px. Nothing else draws a line, except the outline button, the default badge, the dialog and error alerts.
 
 ## Elevation & Depth
 
-The system is flat. There are no shadows, translucency or `backdrop-filter` anywhere. Depth comes from tone instead: Toolbar Grey marks sunken areas (inputs, table headers, nested groups), and 1px Hairlines mark split panes and data rows. Content is never framed inside a pane that already frames it. Only the tooltip floats, and it is an opaque box with a hairline border and no shadow.
+The system is flat and opaque. There are no shadows, no blur, no gradients and no translucent fills; toasts have their shadow removed. Depth comes from tone and rules: Band Grey for the rail, header band, fields and code blocks, hairlines for splits. Things that float are told apart by ink: the tooltip is an ink-filled box, and a dialog is a Sheet-coloured box with a 2px ink border.
+
+All three dialogs (Paste, Export, Sample) sit over an opaque Band Grey field that covers the panel. There is no translucent scrim. The stylesheet contains no `rgba()`, `opacity` or `backdrop-filter`. Disabled controls and hidden row actions use opacity utilities, which is the one use of opacity.
 
 ### Named Rules
-**The Opaque Rule.** Every surface is solid. If something needs to stand out, give it a tint or a border, never a shadow or blur.
+**The Opaque Rule.** No shadows, radius, blur, gradients or translucent fills. If something must stand out, give it a tint, an ink fill or a rule. `scripts/design-rules.test.ts` enforces this: it fails on any `shadow`, `rounded`, `blur`, `backdrop-*`, `bg-gradient-*` or `bg-*/N` class in `src`.
 
 ## Shapes
 
-Every corner is square, with a radius of 0. That covers buttons, inputs, chips, badges, cards, tables, switches (a square track and a square knob), checkboxes, the record dot's neighbours, the brand mark, status dots and toasts. The one round shape is the record dot itself. Borders are always 1px Hairline. Active tabs use a 2px Google Blue underline across the full width of the tab.
+Every corner is square: the `--radius` token is 0 and every Tailwind radius step points at it. That covers buttons, fields, chips, badges, switches (a square track and a square knob), the capture lamp, dialogs, tooltips and toasts. The one round shape is the 8px record dot in the Record journey button.
+
+Line weights are fixed: 1px hairlines, 2px ink rules and dialog borders, a 2px focus ring, and 3px for the active-tab rule and the selected row's leading edge.
 
 ## Components
 
 ### Buttons
-- **Primary:** filled Google Blue, white label text, an optional 14px leading icon ("Upload"), square. Use at most one per view.
-- **Outline:** a 1px Hairline outline with Ink text, for a secondary action beside or under the primary one ("Paste payload", "Jump to latest").
-- **Destructive:** filled Signal Red, white label text, square. Only for actions that end or erase something: "Stop recording", and the confirm step of Clear history.
-- **Ghost:** no background, muted label, optional leading icon ("Sample", "Cancel"). The text turns to Ink on hover.
-- **Icon button:** a 16px Lucide-style stroke icon (copy, trash, export, pin, list/table view) in a square hit area of about 24px, muted at rest. Icon-only buttons always carry an `aria-label`.
-- **Record journey:** the full-width Outline button with a red dot followed by a blue label. While blocked it stays focusable at half opacity so its tooltip can say why.
+All buttons are 12px Albert Sans 500, with 16px icons and a colour transition.
+- **Primary:** 28px tall, filled Timetable Blue, Sheet-coloured label, 12px side padding. At most one per view.
+- **Destructive:** the same shape filled Stop Red ("Clear", stopping a recording).
+- **Outline:** 28px tall with a 1px Ink border; Band Grey on hover. The Record journey button is a full-width outline button with a round red dot and an Ink label; while blocked it stays focusable and is dimmed.
+- **Ghost:** 28px tall, no background, muted label that turns to Ink on hover ("Cancel", "Sample", "Retry").
+- **Icon:** a 24px square (28px in the rail) holding a 16px Lucide stroke icon, muted at rest, Band Grey with an Ink icon on hover. **Pressed** (`aria-pressed`): Ink fill with a Sheet-coloured icon. Every icon button has an `aria-label` and a tooltip.
+- **Focus:** a 2px Timetable Blue outline, inset by 2px, on every focusable element.
 
 ### Tabs
-- Tabs share the full width equally (Requests / Recordings; Payload / Headers / Response). The label is 12px and centred.
-- **Active:** blue label, 2px blue underline, Blue Wash background. **Inactive:** muted label on no background.
+- Tabs share the width equally (Requests / Recordings; Payload / Headers / Response). 32px tall, 12px, weight 500, muted, over a hairline.
+- **Active:** Ink label at weight 700 over a 3px Ink rule. No fill and no blue.
+- The Recordings tab shows a small red live icon while this tab is recording.
 
-### Filter chips
-- Plain text segments on one line ("All · Adobe · API"; "Errors 0 · Warnings 0 · Info 0 · Log 0"), with an optional leading level icon and a count.
-- **Active:** Blue Wash background and blue text. **Inactive:** Ink text and no background.
-
-### Inputs / Search
-- A Toolbar Grey fill with no visible border at rest, square, about 28px tall, with a leading magnifier icon.
-- The placeholder states the scope and the count: "Search 32 requests…", "Filter 69 patterns…", "Filter by key or value…". Pattern entry uses a mono placeholder ("e.g. api.example.com/track") with a trailing "+".
-- **Focus:** Chrome's solid focus ring.
+### Chips
+- **Filter chip:** 24px tall, 8px side padding, 12px weight 500, no border; Band Grey on hover. Used for the request kinds, console levels (with a count) and the Hits of a request (in mono).
+- **Chosen:** Ink fill, Sheet-coloured text.
+- **Mono chip:** a static Band Grey box in Spline Sans Mono 600 for the method, resource type and matched pattern.
 
 ### Badges
-- **Vendor** ("Adobe", "GA4"): Blue Wash fill, blue 12px text, square, aligned right on the row.
-- **API:** muted text. On dark it gets a 1px outline.
-- **Mono chips** (POST, xhr, matched "b/ss"): Toolbar Grey fill, mono text.
-- **Status** (200): Blue Wash chip followed by the plain status text ("OK").
-- **Failed:** a filled Signal Red badge, for a request that never got a response.
+12px, weight 500, tabular numbers, 6px side padding, square. Default is a 1px Ink outline with Ink text and no fill (a 2xx status code, a Console repeat count, "Visible area only"); secondary is Band Grey with Ink text (a console level, a 3xx status); destructive is Stop Red with Sheet-coloured text (an error, a 4xx or 5xx status, "Failed"). No badge is blue. The Vendor in a list row is not a badge: it is plain muted 12px text at the right end of the row.
 
-### History list
-- **Day header:** Section style ("Today", "Yesterday", "Nov 19, 2026").
-- **Page Visit row:** a chevron, then the mono Page Path in bold ("/product-selector"), then a muted metadata line ("11:36:07 AM · localhost · 1 analytics · 1 API").
-- **Request row:** indented. The title (Body) is truncated with an ellipsis. Under it sits the method icon and time in Label style, and the badge goes right. On hover a pin icon appears. A **selected** row gets the Blue Wash fill.
-- **Recording row:** a muted time column on the left ("02:21 PM"), then the mono host, then a metadata line ("38s · 44 requests · 8 snapshots").
-- **Tooltip:** an opaque box showing the full title, the method and the wrapped mono URL.
+### Inputs / Search
+- A 28px Band Grey field with no border, a 16px leading magnifier and 8px side padding. The placeholder states the scope and count ("Search 32 requests…"). A match count ("3 of 32") sits at the right while searching.
+- **Focus:** the 2px blue ring, drawn on the field.
+- Pattern entry is the same field in mono with a trailing add button. The caret is blue. The paste textarea is a Band Grey mono block.
 
-### Payload table (signature component)
-- The header row is Toolbar Grey with a sortable "Key ⇅" column and a "Value" column.
-- The table has no outline. Rows are about 28px tall and separated by Hairlines. The key is in mono, with its human description optionally below in muted sans. The value is in mono, wraps, and is never truncated.
-- **Pinned rows** float to the top on a Blue Wash fill with a blue pin icon on the right. Unpinned rows show the pin icon only on hover or focus.
-- The toolbar holds a filter input and a list/table view toggle (the active view is tinted), followed by copy-all.
+### Sidebar header
+A Band Grey band over a hairline. An 8px square capture lamp (blue while capturing, muted grey when not) with its status in a tooltip, "Tracer" at 17px bold followed by a muted 12px "by devvrat" link, then icon buttons for Paste payload, Clear history and Pin sidebar. "Not capturing" adds one muted line with a blue underlined link. Clear history confirms inline in the band with Cancel and a red Clear button.
 
-### Headers / key-value table
-- A list with no outline, Hairlines between rows, and a mono name and value in each row. Each row's copy icon shows on hover or focus (always on touch), as in the Payload table.
-- Every section has a heading, then a count ("Response headers 6"), then one muted line explaining the limits ("Page-visible headers only…"). When a section is empty it says why in a plain sentence, not a generic "No data".
+### History list (signature component)
+- **Day label:** 12px, weight 700, muted ("Today", "Pinned").
+- **Page Visit header:** the mono path at 13px bold, a muted 12px line under it ("11:36:07 AM · localhost · 1 analytics · 1 API"), a chevron at the right, and a 2px ink rule beneath. It collapses its rows.
+- **Request row:** the list row described in Layout. A pasted request shows a muted "Pasted" in place of the time. An in-flight request shows a spinner. A Pin icon button appears over the right end on hover or focus (always on touch); a pinned row keeps it visible and ink-filled.
+- **Selected:** Blue Tint fill, a 3px blue leading edge, blue time and a bold name.
+- **Snapshot row** (in a timeline): the same row with "Snapshot" as the name and a camera icon.
+- **Tooltip:** the full name, the method and the wrapped URL, on an ink box.
 
-### Cards & settings
-- **Section:** a Section-style heading with a muted help line under it, set directly in the main pane with no outline. Neutral notices sit on a Toolbar Grey fill; only destructive alerts carry a (red) border.
-- **Setting row:** the setting name and its muted description on the left, a square switch on the right. Rows are separated by Hairlines.
-- **Nested group** (for example "Keep enabled during Focus Mode"): a Toolbar Grey block listing items, with square checkboxes aligned right.
-- **Collapsible app/group:** a chevron, a bold name and a muted count on the right, with an app-level switch. Patterns inside are a mono list.
+### Recordings list
+Days are section headings over a 2px ink rule, sticky while scrolling. Each recording is a row with a hairline beneath. The rules and hairlines run the full width of the sidebar; controls, headings and rows are inset 12px. A row is a mono semibold 24-hour time, 8px, then the mono host with a muted line under it ("38s · 44 requests · 8 snapshots"). Hover is Band Grey and focus is Blue Tint. A live recording has a red icon before its host.
+
+### Request Details header
+The 22px mono bold request name, then one muted 12px summary line joined with " · ". Previous and Next icon buttons sit at the right when the sidebar is not docked. Under it, a metadata line: a mono chip for the method, the truncated mono URL, and a copy button. Under 35rem the resource type and matched pattern chips fold behind a "More request info" button.
+
+### Parameters (signature component)
+- Sections are stacked 16px apart, each under a section heading with its count and a 2px ink rule. Plumbing sections are collapsed behind a chevron and set in muted text.
+- A parameter is a row with a hairline beneath: the key in regular mono, the value in mono, clamped to three lines with the full value in a tooltip, and the key's description in muted Albert Sans. Pin and copy icon buttons appear at the right on hover or focus; a pinned key keeps its ink-filled Pin.
+- The table view has a 12px bold "Key" (sortable) and "Value" header over a 2px ink rule, and switches from stacked to two columns at 20rem.
+- Headers and raw key and value pairs use the same row: a fixed 2/5 regular mono key column with 12px to its right, the value beside it, a copy button on hover.
+- Raw text and JSON sit in a Band Grey mono block with a copy button in its corner.
+
+### Settings and app lists
+- **Setting row:** the name at weight 600 with a muted description, and a switch at the right; a hairline above each row.
+- **Switch:** a square 28 by 16px track, muted grey when off and blue when on, with a square 12px Sheet-coloured knob that slides.
+- **App or group:** a chevron, a semibold name, a muted count, then the switch at the right edge, and a mono list of patterns inside, indented 20px. An App's delete button appears on hover before its switch, so the switch keeps the edge.
+- **Notice:** a Band Grey block for neutral notes; an error alert has a 1px red border and red text.
+
+### Dialogs and tooltips
+- **Dialog:** a Sheet-coloured box with a 2px Ink border and 16px padding, a 16px bold title, and its actions right-aligned (ghost Cancel, then the one primary button). Every dialog sits over an opaque Band Grey field.
+- **Tooltip:** an Ink box with Sheet-coloured 12px text, 8px by 4px padding, 4px from its trigger.
+- **Toast:** bottom right, square, no shadow.
+
+### Console
+A search field, level chips with counts, then entries divided by hairlines. Each entry leads with its time in the mono semibold tabular column, then the level badge, then the source location in muted mono at the right. The message is in mono, clamped to two lines until expanded. The copy button is placed over the top right corner on hover or focus.
+
+### Find bar
+A sticky bar at the top of Request Details: a search field and previous, next and close icon buttons over a hairline. Matches are tinted blue and the active match is solid blue with Sheet-coloured text.
 
 ### Empty states
-- Centred in the pane: a 20px stroke icon, a bold line ("No console messages yet") and muted lines saying what will show up here and when. When there's a way out, one Primary button and at most one Outline button sit under the copy ("Open Match patterns", "Paste payload"). No illustrations.
+Centred in the pane: a 24px muted stroke icon, a 16px semibold line, and muted lines of at most 18rem saying what will show up and when. When there is a way out, one primary button and at most one outline button sit under the copy. No illustrations.
+
+### Motion
+Buttons transition colour; the switch knob slides; the in-flight spinner turns. Under `prefers-reduced-motion` only opacity and colour transitions remain, and the spinner and knob hold still.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep every corner at 0px and every surface opaque. Use Toolbar Grey and Hairlines for depth.
-- **Do** set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in mono, and interface text in the system sans.
-- **Do** put the scope and count in placeholders and headings ("Search 9 recordings…", "Custom 5", "74 active").
+- **Do** keep every corner at 0px; the record dot is the one round shape.
+- **Do** lead list rows and Console entries with the time in mono, semibold, tabular numbers.
+- **Do** set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in Spline Sans Mono, and interface text in Albert Sans.
+- **Do** put a 2px ink rule under section headings and a hairline under each row.
+- **Do** put the scope and count in placeholders and headings ("Search 9 recordings…", "Response headers 6").
 - **Do** join metadata with " · " and use `tabular-nums` for times and counts.
-- **Do** keep blue for state and the single primary action. Use Blue Wash for selection and pinning.
-- **Do** explain empty or limited data in one plain sentence ("The body wasn't text, or the page couldn't read it").
-- **Do** match Chrome in dark mode: charcoal surfaces, light-blue primary, outlined badges.
+- **Do** mark selection with the blue tint, a 3px blue leading edge, blue time and a bold name.
+- **Do** explain empty or limited data in one plain sentence.
 
 ### Don't:
-- **Don't** use any border radius, shadow, gradient, blur or translucency (SOURCE.md §3.3; binding per PRODUCT.md).
-- **Don't** add a brand palette, illustrations or decorative colour. Tracer should look like part of Chrome.
-- **Don't** set text below 12px, or truncate payload values.
-- **Don't** open new pages, tabs, windows or modals for content that belongs in the main pane (ADR-0005).
+- **Don't** use any border radius, shadow, gradient, blur or translucent fill; a dialog sits over an opaque grey field, not a scrim.
+- **Don't** use blue for decoration, headings or a pressed state.
 - **Don't** put more than one filled button in a view.
+- **Don't** set text below 12px.
+- **Don't** add a second accent colour, illustrations or decorative colour.
+- **Don't** open new pages, tabs or windows for content that belongs in the main pane (ADR-0005).

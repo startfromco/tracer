@@ -1,61 +1,70 @@
 ---
 name: Tracer
-description: A Chrome side panel for analytics QA that looks and behaves like part of Chrome.
+description: A Chrome side panel for analytics QA that reads like a printed timetable, with time leading every row.
 colors:
-  primary: "#1a73e8"
-  primary-dark: "#8ab4f8"
-  primary-tint: "#e8f0fe"
-  primary-tint-dark: "#28354a"
-  destructive: "#d93025"
-  destructive-dark: "#f28b82"
-  record: "#d93025"
-  record-dark: "#f28b55"
+  primary: "#2457d6"
+  primary-dark: "#8fb0ff"
+  primary-tint: "#e7eefc"
+  primary-tint-dark: "#1e2b4d"
+  destructive: "#c5221f"
+  destructive-dark: "#ff8a80"
+  record: "#c5221f"
+  record-dark: "#ff8a80"
   surface: "#ffffff"
-  surface-dark: "#202124"
-  surface-sunken: "#f1f3f4"
-  surface-sunken-dark: "#292a2d"
-  border: "#dadce0"
-  border-dark: "#3c4043"
-  text: "#202124"
-  text-dark: "#e8eaed"
-  text-muted: "#5f6368"
-  text-muted-dark: "#9aa0a6"
-  code-string: "#188038"
-  code-string-dark: "#81c995"
-  code-number: "#a142f4"
-  code-number-dark: "#d7aefb"
+  surface-dark: "#16181c"
+  surface-sunken: "#f1f2f4"
+  surface-sunken-dark: "#202329"
+  border: "#dde0e4"
+  border-dark: "#33373e"
+  text: "#1b1f24"
+  text-dark: "#e6e8eb"
+  text-muted: "#5c636c"
+  text-muted-dark: "#9aa1ab"
+  code-string: "#18794e"
+  code-string-dark: "#7fd1a3"
+  code-number: "#8e4ec6"
+  code-number-dark: "#c9a4f5"
 typography:
-  title-mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "18px"
-    fontWeight: 700
-    lineHeight: 1.3
   title:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "16px"
+    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.25
+  brand:
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
+  view-title:
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "18px"
     fontWeight: 600
-    lineHeight: 1.3
   section:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "13px"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.4
   body:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.4
   label:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.35
+    lineHeight: 1.33
     fontFeature: "'tnum'"
   mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.33
+  mono-time:
+    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontSize: "12px"
+    fontWeight: 600
+    lineHeight: 1.33
+    fontFeature: "'tnum'"
 rounded:
   none: "0px"
 spacing:
@@ -69,108 +78,140 @@ components:
     textColor: "{colors.surface}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    padding: "4px 10px"
-  button-ghost:
-    backgroundColor: "transparent"
-    textColor: "{colors.text-muted}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "4px 8px"
-  button-outline:
-    backgroundColor: "transparent"
-    textColor: "{colors.text}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "4px 10px"
+    height: "28px"
+    padding: "0 12px"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.surface}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    padding: "4px 10px"
-  button-record:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.primary}"
-    typography: "{typography.body}"
+    height: "28px"
+    padding: "0 12px"
+  button-outline:
+    backgroundColor: "transparent"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
     rounded: "{rounded.none}"
     height: "28px"
+    padding: "0 12px"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-muted}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    height: "28px"
+    padding: "0 8px"
+  button-icon:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-muted}"
+    rounded: "{rounded.none}"
+    size: "24px"
+  button-icon-pressed:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.surface}"
   input-search:
     backgroundColor: "{colors.surface-sunken}"
     textColor: "{colors.text}"
     typography: "{typography.body}"
     rounded: "{rounded.none}"
     height: "28px"
+    padding: "0 8px"
   tab:
     textColor: "{colors.text-muted}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
     height: "32px"
   tab-active:
-    backgroundColor: "{colors.primary-tint}"
-    textColor: "{colors.primary}"
-  badge-vendor:
-    backgroundColor: "{colors.primary-tint}"
-    textColor: "{colors.primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "0 4px"
-  badge-api:
+    textColor: "{colors.text}"
+  chip:
     backgroundColor: "transparent"
-    textColor: "{colors.text-muted}"
+    textColor: "{colors.text}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    padding: "0 4px"
-  badge-destructive:
-    backgroundColor: "{colors.destructive}"
+    height: "24px"
+    padding: "0 8px"
+  chip-pressed:
+    backgroundColor: "{colors.text}"
     textColor: "{colors.surface}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "0 4px"
   chip-mono:
     backgroundColor: "{colors.surface-sunken}"
     textColor: "{colors.text}"
-    typography: "{typography.mono}"
+    typography: "{typography.mono-time}"
     rounded: "{rounded.none}"
     padding: "2px 6px"
-  list-item-selected:
-    backgroundColor: "{colors.primary-tint}"
-  table-header:
-    backgroundColor: "{colors.surface-sunken}"
+  badge:
+    backgroundColor: "transparent"
     textColor: "{colors.text}"
     typography: "{typography.label}"
-    height: "28px"
-  table-row-pinned:
+    rounded: "{rounded.none}"
+    padding: "0 6px"
+  badge-secondary:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.text}"
+  badge-destructive:
+    backgroundColor: "{colors.destructive}"
+    textColor: "{colors.surface}"
+  list-row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    height: "32px"
+  list-row-selected:
     backgroundColor: "{colors.primary-tint}"
+  rail:
+    backgroundColor: "{colors.surface-sunken}"
+    width: "40px"
+  sidebar-header:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.text}"
+    typography: "{typography.brand}"
+    padding: "8px 12px"
+  tooltip:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.surface}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "4px 8px"
+  dialog:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.none}"
+    padding: "16px"
 ---
 
 # Design System: Tracer
 
 <!-- impeccable:design-map -->
 Name: Tracer
-Colors: primary: primary #1a73e8; neutral: surface #ffffff; error: destructive #d93025; primary: primary-tint #e8f0fe; neutral: surface-dark #202124; neutral: surface-sunken #f1f3f4 (+3 more in the sidecar)
-Fonts: ui-monospace (title-mono, mono); system-ui (title, section, body, label)
+Colors: primary: primary #2457d6; primary: primary-tint #e7eefc; error: destructive #c5221f; neutral: surface #ffffff; neutral: surface-sunken #f1f2f4; neutral: text #1b1f24 (+3 more in the sidecar)
+Fonts: Spline Sans Mono (title, mono, mono-time); Albert Sans (brand, view-title, section, body, label)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px
 Radius: none 0px
-North Star: "Chrome, Extended"
+North Star: "Quiet Timetable"
 Rules:
-- The Blue Means State Rule. Blue appears only where something is active, selected, pinned, on, or the single primary action in view.
-- The One Filled Button Rule. A view has at most one filled blue button (Upload under Apps is the example).
-- The Wire Is Mono Rule. If the value came from the network or the page (a key, value, URL, path, pattern, host, method or header), set it in mono.
+- The Blue Means State Rule. Blue appears only for selection, a live or on state, the focus ring, links and the single primary action in view.
+- The One Filled Button Rule. A view has at most one filled blue button.
+- The Ink Press Rule. A pressed icon button or chosen chip is filled with ink, never with blue.
+- The Time Leads Rule. Every list row starts with its time in one fixed mono column; the name stays first in the DOM.
+- The Wire Is Mono Rule. If the value came from the network or the page, set it in Spline Sans Mono; if the tool wrote it, set it in Albert Sans.
 - The 12px Floor Rule. No text goes below 12px.
-- The Dot Separator Rule. Join metadata into one line with " · " (for example "1m 8s · 118 requests · 22 snapshots").
-- The Opaque Rule. Every surface is solid.
+- The Dot Separator Rule. Join metadata into one line with " · ".
+- The Two Rules Rule. A 2px ink rule sits under Page Visit headers and section headings; a 1px hairline sits between rows.
+- The Opaque Rule. No shadows, radius, blur, gradients or translucent fills; `scripts/design-rules.test.ts` fails the build on those classes.
 Don't:
-- Don't use any border radius, shadow, gradient, blur or translucency (SOURCE.md §3.3; binding per PRODUCT.md).
-- Don't add a brand palette, illustrations or decorative colour.
-- Don't set text below 12px, or truncate payload values.
-- Don't open new pages, tabs, windows or modals for content that belongs in the main pane (ADR-0005).
+- Don't use any border radius, shadow, gradient, blur or translucent fill; a dialog sits over an opaque grey field, not a scrim.
+- Don't use blue for decoration, headings or a pressed state.
 - Don't put more than one filled button in a view.
+- Don't set text below 12px.
+- Don't add a second accent colour, illustrations or decorative colour.
+- Don't open new pages, tabs or windows for content that belongs in the main pane (ADR-0005).
 Do:
-- Do keep every corner at 0px and every surface opaque.
-- Do set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in mono, and interface text in the system sans.
-- Do put the scope and count in placeholders and headings ("Search 9 recordings…", "Custom 5", "74 active").
+- Do keep every corner at 0px; the record dot is the one round shape.
+- Do lead list rows and Console entries with the time in mono, semibold, tabular numbers.
+- Do set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in Spline Sans Mono, and interface text in Albert Sans.
+- Do put a 2px ink rule under section headings and a hairline under each row.
+- Do put the scope and count in placeholders and headings ("Search 9 recordings…", "Response headers 6").
 - Do join metadata with " · " and use `tabular-nums` for times and counts.
-- Do keep blue for state and the single primary action.
-- Do explain empty or limited data in one plain sentence ("The body wasn't text, or the page couldn't read it").
-- Do match Chrome in dark mode: charcoal surfaces, light-blue primary, outlined badges.
+- Do mark selection with the blue tint, a 3px blue leading edge, blue time and a bold name.
+- Do explain empty or limited data in one plain sentence.
 Full: .impeccable/design-full.md (read a section when you need its detail)

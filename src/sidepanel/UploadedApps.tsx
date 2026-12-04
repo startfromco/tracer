@@ -193,7 +193,7 @@ function AppRow({ app }: { app: AppConfig }) {
   const remove = () => void updateApps((apps) => apps.filter((a) => a.appName !== app.appName))
 
   return (
-    <section aria-label={`App ${app.appName}`} className="group border-b py-1.5">
+    <section aria-label={`App ${app.appName}`} className="group relative border-b py-1.5">
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -220,7 +220,8 @@ function AppRow({ app }: { app: AppConfig }) {
           <Button
             variant="icon"
             aria-label={`Delete App ${app.appName}`}
-            className="opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+            // Over the pattern count, so a hidden button leaves no gap before the switch.
+            className="absolute top-1 right-8 bg-background opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
             onClick={() => setConfirming(true)}
           >
             <Trash2 />

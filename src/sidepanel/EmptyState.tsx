@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** DESIGN.md Empty states: a 20px stroke icon, a bold line, then muted lines saying what will show up. */
+/** DESIGN.md Empty states: a 24px stroke icon, a bold line, then muted lines saying what will show up. */
 export function EmptyState({
   icon: Icon,
   title,
