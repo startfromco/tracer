@@ -1,3 +1,5 @@
+// @vitest-environment node
+// A service worker has no DOM; node also gives IndexedDB a Blob it can clone.
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'

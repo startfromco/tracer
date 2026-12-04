@@ -1,8 +1,9 @@
 import { type DBSchema, openDB } from 'idb'
 import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
 import { isRecording, type Recording } from '../domain/recording'
+import type { Snapshot } from '../domain/snapshot'
 
-// Layout decided in #7. Snapshots stay `unknown` until their ticket.
+// Layout decided in #7.
 interface TracerDb extends DBSchema {
   'captured-requests': {
     key: string
@@ -10,7 +11,7 @@ interface TracerDb extends DBSchema {
     indexes: { 'by-sentAt': number; 'by-recordingId': string }
   }
   recordings: { key: string; value: Recording }
-  snapshots: { key: string; value: unknown; indexes: { 'by-recordingId': string } }
+  snapshots: { key: string; value: Snapshot; indexes: { 'by-recordingId': string } }
 }
 
 function openTracerDb() {
@@ -90,4 +91,19 @@ export async function listRecordings(): Promise<Recording[]> {
   const records: unknown[] = await db.getAll('recordings')
   db.close()
   return records.filter(isRecording).sort((a, b) => b.startedAt - a.startedAt)
+}
+
+/** Only the background calls this (ADR-0007). */
+export async function putSnapshot(snapshot: Snapshot): Promise<void> {
+  const db = await openTracerDb()
+  await db.put('snapshots', snapshot)
+  db.close()
+}
+
+/** A Recording's Snapshots, oldest first. */
+export async function listSnapshots(recordingId: string): Promise<Snapshot[]> {
+  const db = await openTracerDb()
+  const snapshots = await db.getAllFromIndex('snapshots', 'by-recordingId', recordingId)
+  db.close()
+  return snapshots.sort((a, b) => a.at - b.at)
 }
