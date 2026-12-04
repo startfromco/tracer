@@ -188,10 +188,10 @@ const ESCAPES: Record<string, string> = {
   '"': '&quot;',
   "'": '&#39;',
 }
-const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ESCAPES[c])
+export const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ESCAPES[c])
 
 // The panel's DESIGN.md tokens (src/sidepanel/index.css), following the system scheme.
-const STYLES = `
+export const STYLES = `
 :root{color-scheme:light dark;--primary:#1a73e8;--primary-tint:#e8f0fe;--destructive:#d93025;--surface:#fff;--surface-sunken:#f1f3f4;--border:#dadce0;--text:#202124;--text-muted:#5f6368}
 @media (prefers-color-scheme: dark){:root{--primary:#8ab4f8;--primary-tint:#28354a;--destructive:#f28b82;--surface:#202124;--surface-sunken:#292a2d;--border:#3c4043;--text:#e8eaed;--text-muted:#9aa0a6}}
 @media (prefers-contrast: more){:root{--text-muted:var(--text);--border:var(--text-muted)}}
