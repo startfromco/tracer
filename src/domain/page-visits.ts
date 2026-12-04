@@ -19,6 +19,9 @@ export interface PageVisitRef {
 export const LANDINGS_PER_TAB = 200
 
 /** The Route without its query; a `#/` or `#!/` fragment is a hash route. */
+/** The URL's hostname. */
+export const urlHost = (url: string) => new URL(url).hostname
+
 export function pagePath(url: string): string {
   const { pathname, hash } = new URL(url)
   return pathname + (/^#!?\//.test(hash) ? hash.split('?')[0] : '')

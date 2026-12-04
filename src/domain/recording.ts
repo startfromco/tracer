@@ -1,3 +1,5 @@
+import { urlHost } from './page-visits'
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const twoDigits = (n: number) => String(n).padStart(2, '0')
 
@@ -6,7 +8,7 @@ export function recordingName(url: string, startedAt: number): string {
   const at = new Date(startedAt)
   const date = `${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()}`
   const time = `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`
-  return `${new URL(url).hostname} – ${date}, ${time}`
+  return `${urlHost(url)} – ${date}, ${time}`
 }
 
 /** Why Snapshots stopped for the rest of a Recording (SOURCE §11.3). */

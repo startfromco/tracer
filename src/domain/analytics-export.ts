@@ -1,7 +1,7 @@
 // The Analytics Data Export (SOURCE.md §12.4, ADR-0005): every GA4 and Adobe Event as versioned JSON.
 
 import { type CapturedRequest, requestPayload } from './captured-request'
-import { pagePath } from './page-visits'
+import { pagePath, urlHost } from './page-visits'
 import type { Recording } from './recording'
 import { recordingHost } from './recording-list'
 import type { DecodedEvent, DecodedParam, Vendor } from './vendor'
@@ -45,40 +45,59 @@ interface Page {
   events: ReturnType<typeof event>[]
 }
 
-/** Requests with no recognised Vendor are left out; pages and events run in Sent Time order. */
+/** One Hit of an Analytics Request: its decoded Event, and its 1-based place in the request's batch. */
+export interface RecordedHit {
+  request: CapturedRequest
+  vendor: Vendor
+  event: DecodedEvent
+  index: number
+  size: number
+}
+
+/** Every Hit of the Analytics Requests in Sent Time order; requests with no recognised Vendor are left out. */
+export function recordedHits(requests: CapturedRequest[]): RecordedHit[] {
+  return [...requests]
+    .sort((a, b) => a.sentAt - b.sentAt)
+    .flatMap((request) => {
+      const vendor = requestVendor(request)
+      if (!vendor) return []
+      const events = vendor.decode(requestPayload(request))
+      return events.map((event, i) => ({
+        request,
+        vendor,
+        event,
+        index: i + 1,
+        size: events.length,
+      }))
+    })
+}
+
+/** Pages and events run in Sent Time order. */
 function pages(recording: Recording, requests: CapturedRequest[]): Page[] {
   const byVisit = new Map<string | undefined, Page>()
-  for (const request of [...requests].sort((a, b) => a.sentAt - b.sentAt)) {
-    const vendor = requestVendor(request)
-    if (!vendor) continue
-    const events = vendor.decode(requestPayload(request))
-    if (events.length === 0) continue
+  for (const hit of recordedHits(requests)) {
+    const { request } = hit
     const url = request.page?.url
     let page = byVisit.get(request.page?.visitId)
     if (!page) {
       page = {
         path: url === undefined ? null : pagePath(url),
         url: url ?? null,
-        host: url === undefined ? null : new URL(url).hostname,
+        host: url === undefined ? null : urlHost(url),
         firstEventAt: iso(request.sentAt),
         events: [],
       }
       byVisit.set(request.page?.visitId, page)
     }
-    for (const [index, decoded] of events.entries())
-      page.events.push(event(decoded, vendor, request, recording, page.path, index, events.length))
+    page.events.push(event(hit, recording, page.path))
   }
   return [...byVisit.values()]
 }
 
 function event(
-  { name, params }: DecodedEvent,
-  vendor: Vendor,
-  request: CapturedRequest,
+  { event: { name, params }, vendor, request, index, size }: RecordedHit,
   recording: Recording,
   path: string | null,
-  index: number,
-  size: number,
 ) {
   return {
     name,
@@ -86,7 +105,7 @@ function event(
     timestamp: iso(request.sentAt),
     offsetMs: request.sentAt - recording.startedAt,
     pagePath: path,
-    ...(size > 1 && { batch: { index: index + 1, size } }),
+    ...(size > 1 && { batch: { index, size } }),
     properties: properties(vendor, params),
   }
 }
@@ -98,8 +117,11 @@ const GA4_GROUPS = {
   unrecognized: 'other',
 } as const
 
+/** Adobe's file groups, in file order. */
+export const ADOBE_GROUPS = ['eVars', 'props', 'other'] as const
+
 /** An Adobe wire key's group: eVars are `v<N>`, props `c<N>`. */
-export const adobeGroup = (key: string) =>
+export const adobeGroup = (key: string): (typeof ADOBE_GROUPS)[number] =>
   /^v[1-9]\d{0,2}$/.test(key) ? 'eVars' : /^c[1-9]\d{0,2}$/.test(key) ? 'props' : 'other'
 
 const groupOf = (vendor: Vendor, { key, category }: DecodedParam) =>
@@ -110,7 +132,7 @@ const groupOf = (vendor: Vendor, { key, category }: DecodedParam) =>
  * key becomes an array, and display keys shared by different wire keys fall back to the wire keys.
  */
 function properties(vendor: Vendor, params: DecodedParam[]) {
-  const names = vendor.id === 'ga' ? Object.values(GA4_GROUPS) : ['eVars', 'props', 'other']
+  const names = vendor.id === 'ga' ? Object.values(GA4_GROUPS) : ADOBE_GROUPS
   const groups: Record<string, Record<string, unknown>> = {}
   for (const name of names) {
     // Each wire key's values, in first-sent order.
