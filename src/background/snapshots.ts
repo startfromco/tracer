@@ -1,12 +1,15 @@
 // Snapshots during a Recording (SOURCE §11.3, ADR-0003). The one owner of chrome.debugger sessions.
 import type { PageVisitRef } from '../domain/page-visits'
 import type { Recording } from '../domain/recording'
-import { pngSize, type Snapshot } from '../domain/snapshot'
+import { pngSize, ROUTE_CLOCK_SKEW_MS, type Snapshot } from '../domain/snapshot'
 import { createSnapshotScheduler } from '../domain/snapshot-scheduler'
 import { putSnapshot } from '../storage/db'
 import { readRecordingSettings } from '../storage/recording-settings'
 
 const PROTOCOL_VERSION = '1.3'
+
+/** The top-level URL a Snapshot waits to take, and when it was reported. */
+type Route = { url: string; reportedAt: number }
 
 /** `visitAt` gives the tab's Page Visit at a time; `saved` hears of each Snapshot once it is stored. */
 export function createSnapshots(
@@ -16,7 +19,7 @@ export function createSnapshots(
   /** Tabs with a debugger session, by tab id. */
   const sessions = new Map<
     number,
-    { recordingId: string; scheduler: ReturnType<typeof createSnapshotScheduler<string>> }
+    { recordingId: string; scheduler: ReturnType<typeof createSnapshotScheduler<Route>> }
   >()
   // Timers are looked up per call so tests can swap in fake time after start.
   const timers = {
@@ -24,7 +27,7 @@ export function createSnapshots(
     clearTimeout: (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle),
   }
 
-  async function capture(tabId: number, recordingId: string, url: string) {
+  async function capture(tabId: number, recordingId: string, { url, reportedAt }: Route) {
     const at = Date.now()
     const { data } = (await chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot', {
       format: 'png',
@@ -34,7 +37,8 @@ export function createSnapshots(
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
     const size = pngSize(bytes)
     if (!size) throw new Error('Page.captureScreenshot returned no PNG')
-    const page = await visitAt(tabId, at)
+    // The page's clock may run ahead of ours; its Route's landing must still count.
+    const page = await visitAt(tabId, Math.max(at, reportedAt))
     const snapshot: Snapshot = {
       id: crypto.randomUUID(),
       recordingId,
@@ -58,15 +62,27 @@ export function createSnapshots(
       } catch (err) {
         return console.error('Snapshots unavailable', err)
       }
-      const scheduler = createSnapshotScheduler<string>(
-        (url) =>
-          capture(tabId, recordingId, url).catch((err) =>
+      const scheduler = createSnapshotScheduler<Route>(
+        (route) =>
+          capture(tabId, recordingId, route).catch((err) =>
             console.error('taking a Snapshot failed', err),
           ),
         timers,
       )
       sessions.set(tabId, { recordingId, scheduler })
-      scheduler.schedule(recording.url)
+      scheduler.schedule({ url: recording.url, reportedAt: recording.startedAt })
+    },
+    /** A top-level load or Route change the tab's bridge reported at `at`. */
+    routeChanged(tabId: number, url: string, at: number) {
+      if (Math.abs(Date.now() - at) <= ROUTE_CLOCK_SKEW_MS)
+        sessions.get(tabId)?.scheduler.schedule({ url, reportedAt: at })
+    },
+    /** Every network request of a tab, so a Snapshot waits for the page to settle. */
+    requestStarted(tabId: number, requestId: string) {
+      sessions.get(tabId)?.scheduler.requestStarted(requestId)
+    },
+    requestEnded(tabId: number, requestId: string) {
+      sessions.get(tabId)?.scheduler.requestEnded(requestId)
     },
     stop(tabId: number) {
       const session = sessions.get(tabId)

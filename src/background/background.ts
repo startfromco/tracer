@@ -125,6 +125,7 @@ export function startBackground(): void {
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
     if (!monitored.has(details.tabId)) return
     if (details.type === 'main_frame') land(details.tabId, details.url, details.timeStamp)
+    snapshots.requestStarted(details.tabId, details.requestId)
     const matchedPattern = firstMatch(details.url, patterns)
     if (!matchedPattern) return
     correlator.webRequestStarted({
@@ -141,14 +142,18 @@ export function startBackground(): void {
   }
   const onSendHeaders = (details: chrome.webRequest.OnSendHeadersDetails) =>
     correlator.webRequestHeaders(details.requestId, details.requestHeaders ?? [])
-  const onCompleted = (details: chrome.webRequest.OnCompletedDetails) =>
+  const onCompleted = (details: chrome.webRequest.OnCompletedDetails) => {
+    snapshots.requestEnded(details.tabId, details.requestId)
     correlator.webRequestSettled(details.requestId, {
       statusCode: details.statusCode,
       statusLine: details.statusLine,
       responseHeaders: details.responseHeaders,
     })
-  const onErrorOccurred = (details: chrome.webRequest.OnErrorOccurredDetails) =>
+  }
+  const onErrorOccurred = (details: chrome.webRequest.OnErrorOccurredDetails) => {
+    snapshots.requestEnded(details.tabId, details.requestId)
     correlator.webRequestSettled(details.requestId, { error: details.error })
+  }
 
   async function save(request: CapturedRequest) {
     // Its pattern was removed while it was in flight.
@@ -320,9 +325,10 @@ export function startBackground(): void {
     const tabId = sender.tab?.id
     if (sender.id !== chrome.runtime.id || tabId === undefined) return
     if (message?.type === 'IS_TAB_MONITORED') sendResponse(monitored.has(tabId))
-    else if (monitored.has(tabId) && sender.frameId === 0 && isRouteChanged(message))
+    else if (monitored.has(tabId) && sender.frameId === 0 && isRouteChanged(message)) {
       land(tabId, message.url, message.at)
-    else if (monitored.has(tabId) && isPageRequestObserved(message)) {
+      snapshots.routeChanged(tabId, message.url, message.at)
+    } else if (monitored.has(tabId) && isPageRequestObserved(message)) {
       // The page-hook filters too, but it runs in the page and is not trusted.
       const matchedPattern = firstMatch(message.url, patterns)
       if (matchedPattern) correlator.pageObserved(tabId, message, matchedPattern)

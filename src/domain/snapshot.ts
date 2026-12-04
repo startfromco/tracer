@@ -16,6 +16,9 @@ export interface Snapshot {
   png: Blob
 }
 
+/** A Route change reported further than this from the background's clock takes no Snapshot. */
+export const ROUTE_CLOCK_SKEW_MS = 60_000
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
 /** Width and height from the IHDR chunk, which always comes first; undefined if `bytes` is not a PNG. */

@@ -965,6 +965,83 @@ describe('Recordings', () => {
       expect(snapshot.png.type).toBe('image/png')
     })
 
+    /** The bridge reports every top-level load and Route change of tab 5 this way. */
+    const routeChanged = (url: string, at: number, frameId = 0) =>
+      fake.chrome.runtime.onMessage.dispatch(
+        { type: 'ROUTE_CHANGED', url, at },
+        { id: EXTENSION_ID, url, tab: { id: 5 }, frameId },
+        vi.fn(),
+      )
+
+    test('each top-level load or Route change takes a Snapshot in its Page Visit', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      vi.advanceTimersByTime(500)
+      await snapshotsSaved(panel, id, 1)
+      vi.spyOn(Date, 'now').mockReturnValue(11_000)
+      // The page's clock runs a little ahead of the background's.
+      routeChanged('https://shop.example.com/checkout', 11_200)
+      routeChanged('https://ads.example.com/frame', 11_000, 3)
+      vi.advanceTimersByTime(500)
+      const [, checkout] = await snapshotsSaved(panel, id, 2)
+      expect(checkout).toMatchObject({
+        url: 'https://shop.example.com/checkout',
+        at: 11_000,
+        page: { visitId: expect.any(String), url: 'https://shop.example.com/checkout' },
+      })
+    })
+
+    test('a Route change reported more than 60 s off the background clock is ignored', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 100_000)
+      vi.advanceTimersByTime(500)
+      await snapshotsSaved(panel, id, 1)
+      routeChanged('https://shop.example.com/old', 39_999)
+      routeChanged('https://shop.example.com/future', 160_001)
+      vi.advanceTimersByTime(10_000)
+      vi.spyOn(Date, 'now').mockReturnValue(101_000)
+      routeChanged('https://shop.example.com/now', 161_000)
+      vi.advanceTimersByTime(500)
+      expect((await snapshotsSaved(panel, id, 2)).map(({ url }) => url)).toEqual([
+        'https://shop.example.com/cart',
+        'https://shop.example.com/now',
+      ])
+    })
+
+    test('a newer Route replaces the Snapshot still waiting for in-flight requests', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      vi.advanceTimersByTime(500)
+      await snapshotsSaved(panel, id, 1)
+      const slow = request(5, 'https://cdn.example.com/app.js')
+      fake.chrome.webRequest.onBeforeRequest.dispatch(slow)
+      vi.spyOn(Date, 'now').mockReturnValue(12_000)
+      routeChanged('https://shop.example.com/a', 11_000)
+      vi.advanceTimersByTime(1000)
+      routeChanged('https://shop.example.com/b', 12_000)
+      vi.advanceTimersByTime(1000)
+      expect(fake.chrome.debugger.sendCommand).toHaveBeenCalledTimes(1)
+      fake.chrome.webRequest.onCompleted.dispatch({ ...slow, statusCode: 200 })
+      vi.advanceTimersByTime(500)
+      const shots = await snapshotsSaved(panel, id, 2)
+      expect(shots.map(({ url }) => url)).toEqual([
+        'https://shop.example.com/cart',
+        'https://shop.example.com/b',
+      ])
+    })
+
+    test('Stop drops a waiting Snapshot', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START)
+      await send(panel, STOP)
+      vi.advanceTimersByTime(10_000)
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+    })
+
     test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
       const panel = fake.connect(monitorPortName(5))
       await send(panel, START)
