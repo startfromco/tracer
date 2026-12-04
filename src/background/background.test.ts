@@ -962,9 +962,9 @@ describe('Recordings', () => {
       const panel = fake.connect(monitorPortName(5))
       const other = fake.connect(monitorPortName(6))
       const { id } = await send(panel, START, 10_000)
-      vi.advanceTimersByTime(499)
+      await vi.advanceTimersByTimeAsync(499)
       expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
-      vi.advanceTimersByTime(1)
+      await vi.advanceTimersByTimeAsync(1)
       expect(fake.chrome.debugger.sendCommand).toHaveBeenCalledWith(
         tab5,
         'Page.captureScreenshot',
@@ -1120,6 +1120,35 @@ describe('Recordings', () => {
         })
       },
     )
+
+    test('after the debugger detaches for another reason, it re-attaches 500 ms later and Snapshots go on', async () => {
+      await snapshotsOn(true)
+      const { attach, onDetach } = fake.chrome.debugger
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      await vi.advanceTimersByTimeAsync(500)
+      await snapshotsSaved(panel, id, 1)
+      onDetach.dispatch(tab5, 'target_closed')
+      await vi.advanceTimersByTimeAsync(499)
+      expect(attach).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(attach).toHaveBeenLastCalledWith(tab5, '1.3')
+      expect(attach).toHaveBeenCalledTimes(2)
+      routeChanged('https://shop.example.com/checkout', 10_000)
+      await vi.advanceTimersByTimeAsync(500)
+      await snapshotsSaved(panel, id, 2)
+    })
+
+    test('a detach from another tab or after Stop re-attaches nothing', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START)
+      fake.chrome.debugger.onDetach.dispatch({ tabId: 6 }, 'target_closed')
+      await send(panel, STOP)
+      fake.chrome.debugger.onDetach.dispatch(tab5, 'target_closed')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(fake.chrome.debugger.attach).toHaveBeenCalledTimes(1)
+    })
 
     test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
       const panel = fake.connect(monitorPortName(5))

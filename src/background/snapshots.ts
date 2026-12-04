@@ -9,6 +9,8 @@ import { readRecordingSettings } from '../storage/recording-settings'
 const PROTOCOL_VERSION = '1.3'
 /** Waits before each retry when Chrome refuses an attach, e.g. while a password-manager overlay is up. */
 const ATTACH_RETRY_MS = [250, 500, 750]
+/** Waits before re-attaching after Chrome detaches, e.g. on a renderer swap. */
+const REATTACH_DELAY_MS = 500
 
 /** The top-level URL a Snapshot waits to take, and when it was reported. */
 type Route = { url: string; reportedAt: number }
@@ -30,11 +32,14 @@ export function createSnapshots(
   saved: (snapshot: Snapshot) => void,
   unavailable: (recordingId: string, cause: SnapshotsUnavailable) => void,
 ) {
+  type Session = {
+    recordingId: string
+    scheduler: ReturnType<typeof createSnapshotScheduler<Route>>
+    /** Settles once the debugger is attached; a Snapshot waits for it. */
+    ready: Promise<void>
+  }
   /** Tabs with a debugger session, by tab id. */
-  const sessions = new Map<
-    number,
-    { recordingId: string; scheduler: ReturnType<typeof createSnapshotScheduler<Route>> }
-  >()
+  const sessions = new Map<number, Session>()
   // Timers are looked up per call so tests can swap in fake time after start.
   const timers = {
     setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
@@ -43,19 +48,51 @@ export function createSnapshots(
 
   const delay = (ms: number) => new Promise<void>((resolve) => timers.setTimeout(resolve, ms))
 
-  /** Attaches, retrying a refusal; rethrows the last refusal. */
-  async function attach(tabId: number) {
-    for (const wait of ATTACH_RETRY_MS) {
-      try {
-        return await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
-      } catch {
-        await delay(wait)
+  /** Attaches `session`'s tab after `wait` ms, retrying refusals; giving up ends the session with a cause. */
+  function connect(tabId: number, session: Session, wait = 0) {
+    const current = () => sessions.get(tabId) === session
+    session.ready = (async () => {
+      if (wait) await delay(wait)
+      for (const retry of [...ATTACH_RETRY_MS, undefined]) {
+        if (!current()) return
+        try {
+          await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
+          // Stopped while attaching: let go again.
+          if (!current()) chrome.debugger.detach({ tabId }).catch(() => {})
+          return
+        } catch (err) {
+          if (retry === undefined) throw err
+          await delay(retry)
+        }
       }
-    }
-    await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
+    })()
+    session.ready.catch((err) => {
+      if (!current()) return
+      console.error('Snapshots unavailable', err)
+      stop(tabId)
+      unavailable(session.recordingId, causeOf(err))
+    })
   }
 
-  async function capture(tabId: number, recordingId: string, { url, reportedAt }: Route) {
+  function stop(tabId: number) {
+    const session = sessions.get(tabId)
+    if (!session) return
+    session.scheduler.cancel()
+    sessions.delete(tabId)
+    chrome.debugger.detach({ tabId }).catch(() => {})
+  }
+
+  chrome.debugger.onDetach.addListener(({ tabId }) => {
+    const session = tabId === undefined ? undefined : sessions.get(tabId)
+    if (tabId !== undefined && session) connect(tabId, session, REATTACH_DELAY_MS)
+  })
+
+  async function capture(
+    tabId: number,
+    { recordingId, ready }: Session,
+    { url, reportedAt }: Route,
+  ) {
+    await ready
     const at = Date.now()
     const { data } = (await chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot', {
       format: 'png',
@@ -86,20 +123,26 @@ export function createSnapshots(
       const { tabId, id: recordingId } = recording
       try {
         if (!(await readRecordingSettings()).snapshots) return
-        await attach(tabId)
       } catch (err) {
-        console.error('Snapshots unavailable', err)
-        return unavailable(recordingId, causeOf(err))
+        return console.error('reading Record Snapshots failed', err)
       }
-      const scheduler = createSnapshotScheduler<Route>(
-        (route) =>
-          capture(tabId, recordingId, route).catch((err) =>
-            console.error('taking a Snapshot failed', err),
-          ),
-        timers,
+      const session: Session = {
+        recordingId,
+        scheduler: createSnapshotScheduler<Route>(
+          (route) =>
+            capture(tabId, session, route).catch((err) =>
+              console.error('taking a Snapshot failed', err),
+            ),
+          timers,
+        ),
+        ready: Promise.resolve(),
+      }
+      sessions.set(tabId, session)
+      connect(tabId, session)
+      session.ready.then(
+        () => session.scheduler.schedule({ url: recording.url, reportedAt: recording.startedAt }),
+        () => {},
       )
-      sessions.set(tabId, { recordingId, scheduler })
-      scheduler.schedule({ url: recording.url, reportedAt: recording.startedAt })
     },
     /** A top-level load or Route change the tab's bridge reported at `at`. */
     routeChanged(tabId: number, url: string, at: number) {
@@ -113,12 +156,6 @@ export function createSnapshots(
     requestEnded(tabId: number, requestId: string) {
       sessions.get(tabId)?.scheduler.requestEnded(requestId)
     },
-    stop(tabId: number) {
-      const session = sessions.get(tabId)
-      if (!session) return
-      session.scheduler.cancel()
-      sessions.delete(tabId)
-      chrome.debugger.detach({ tabId }).catch(() => {})
-    },
+    stop,
   }
 }
