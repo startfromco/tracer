@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react'
 import { cn } from './cn'
 
-// shadcn's Badge variants, coloured per DESIGN.md (default is the Blue Wash status chip).
+// shadcn's Badge variants, coloured per DESIGN.md (default is the ink-outlined chip).
 const variants = {
-  default: 'bg-accent text-accent-foreground',
+  default: 'border border-foreground',
   secondary: 'bg-muted text-foreground',
   destructive: 'bg-destructive text-primary-foreground',
 }

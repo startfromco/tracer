@@ -56,7 +56,7 @@ export function ExportDialog({
       </Tooltip>
       <Dialog.Portal>
         {/* DESIGN.md: flat, so the overlay only blocks clicks. */}
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/40" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-muted" />
         <Dialog.Content
           aria-describedby={undefined}
           className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border-2 border-foreground bg-background p-4"
@@ -97,7 +97,7 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
         value={format}
         onValueChange={(value) => setFormat(value as ExportFormat)}
         aria-label="Export"
-        className="flex flex-col"
+        className="-mx-2 flex flex-col"
       >
         {FORMATS.map(({ value, name, description }, i) => (
           <RadioGroup.Item

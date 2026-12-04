@@ -59,7 +59,7 @@ export function ConsolePage({
       title="Console"
       onBack={onBack}
       aside={
-        <Button onClick={onClear} disabled={entries.length === 0}>
+        <Button className="-mr-2" onClick={onClear} disabled={entries.length === 0}>
           Clear
         </Button>
       }
@@ -158,7 +158,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
   const location = shortLocation(entry)
   const badge = SOURCE_BADGES[source]
   return (
-    <li className="group py-1.5">
+    <li className="group relative py-1.5">
       <div className="flex items-start gap-1.5">
         {isExpandable(entry) ? (
           <Button
@@ -173,12 +173,13 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
         ) : (
           <span className="size-4 shrink-0" />
         )}
+        {/* Time leads in a fixed column, as it does in the history. */}
+        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
+          {timeWithSeconds(timestamp)}
+        </span>
         <Badge variant={level === 'error' ? 'destructive' : 'secondary'}>{level}</Badge>
         {badge && <Badge variant="secondary">{badge}</Badge>}
         {count > 1 && <Badge>×{count}</Badge>}
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {timeWithSeconds(timestamp)}
-        </span>
         <span className="flex-1" />
         {location && (
           <Tooltip label={sourceUrl}>
@@ -187,7 +188,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
             </span>
           </Tooltip>
         )}
-        <span className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+        <span className="absolute top-1 right-0 bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
           <CopyButton text={consoleEntryText(entry)} label="Copy" />
         </span>
       </div>

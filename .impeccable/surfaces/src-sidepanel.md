@@ -19,7 +19,7 @@ OWN-WORLD: Neutral greys (white ground, grey rail and header band, hairline rule
 
 STORY: The user sees what fired and when, picks a request, and reads its parameters in aligned key and value columns, without hunting for where things start.
 
-FIRST VIEWPORT: 40px grey rail; sidebar with a grey header band (Tracer, 17px bold), ink-underlined tabs, search, chips, then 32px rows set as time (mono, tabular) · name · Vendor; selected row tinted blue with a blue leading edge, blue time and bold name. Main pane: request name at 22px mono bold, muted summary line, metadata, tabs, then parameter sections under 2px rules with a fixed key column.
+FIRST VIEWPORT: 40px grey rail; sidebar with a grey header band (Tracer, 17px bold), ink-underlined tabs, search, chips, then 32px rows set as time (mono, tabular) · name · Vendor; selected row tinted blue with a blue leading edge, blue time and bold name. Main pane: request name at 22px mono bold, muted summary line, metadata, tabs, then parameters with a fixed key column: the default Table view is one flat, sortable table under a single 2px rule (sorting is an existing feature, so it stays flat), and the List view groups them into sections under 2px rules.
 
 FORM: Quiet Timetable. seed: none (pinned) "i like Timetable but use settle colors like neutral greys one blue accent and keep the layout"
 

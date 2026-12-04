@@ -17,7 +17,7 @@ export function PasteDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         {/* DESIGN.md: flat, so the overlay only blocks clicks. */}
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/40" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-muted" />
         <Dialog.Content
           aria-describedby={undefined}
           className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border-2 border-foreground bg-background p-4"

@@ -137,6 +137,7 @@ function SampleDialog() {
         <Button>Sample</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-muted" />
         <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border-2 border-foreground bg-background p-4 text-xs text-foreground">
           <div className="flex items-center">
             <Dialog.Title className="text-base font-bold">Apps file format</Dialog.Title>
@@ -208,14 +209,6 @@ function AppRow({ app }: { app: AppConfig }) {
             {total} {total === 1 ? 'pattern' : 'patterns'}
           </span>
         </button>
-        <Switch.Root
-          checked={app.enabled}
-          onCheckedChange={setEnabled}
-          aria-label={`Enable ${app.appName}`}
-          className="h-4 w-7 shrink-0 bg-muted-foreground p-0.5 data-[state=checked]:bg-primary"
-        >
-          <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
-        </Switch.Root>
         {confirming ? (
           <>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
@@ -233,6 +226,14 @@ function AppRow({ app }: { app: AppConfig }) {
             <Trash2 />
           </Button>
         )}
+        <Switch.Root
+          checked={app.enabled}
+          onCheckedChange={setEnabled}
+          aria-label={`Enable ${app.appName}`}
+          className="h-4 w-7 shrink-0 bg-muted-foreground p-0.5 data-[state=checked]:bg-primary"
+        >
+          <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
+        </Switch.Root>
       </div>
       {open && (
         <div className="pl-5">

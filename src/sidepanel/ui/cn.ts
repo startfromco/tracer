@@ -24,5 +24,5 @@ export const CHIP =
   'h-6 px-2 text-xs font-medium hover:bg-muted aria-checked:bg-foreground aria-checked:text-background aria-pressed:bg-foreground aria-pressed:text-background'
 
 /** A key and value row: the key holds a fixed 2/5 column, a hairline beneath. */
-export const KV_ROW = 'group flex items-start gap-3 border-b py-1.5'
-export const KV_KEY = 'w-2/5 shrink-0 font-mono text-xs font-semibold break-all'
+export const KV_ROW = 'group flex items-start border-b py-1.5'
+export const KV_KEY = 'w-2/5 shrink-0 pr-3 font-mono text-xs break-all'

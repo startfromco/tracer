@@ -19,7 +19,7 @@ import { Tooltip } from './ui/tooltip'
 const DAY = 'px-3 pt-3 text-xs font-bold text-muted-foreground'
 /** One 32px timetable row: time, name, then Vendor, with a hairline beneath. */
 const ROW =
-  'group relative flex h-8 cursor-default items-center gap-3 border-b border-l-[3px] border-l-transparent pr-1 pl-[9px]'
+  'group relative flex h-8 cursor-default items-center gap-2 border-b border-l-[3px] border-l-transparent pr-1 pl-[9px]'
 const SELECTED = 'border-l-primary bg-accent'
 const TIME = '-order-1 shrink-0 font-mono text-xs font-semibold tabular-nums'
 

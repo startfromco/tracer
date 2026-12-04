@@ -59,45 +59,50 @@ export function RecordingsPanel({
   const countOf = (list: { recordingId?: string }[], id: string) =>
     list.filter((item) => item.recordingId === id).length
   return (
-    <div className="flex flex-col gap-2 p-3">
-      {active ? (
-        <ActiveControl
-          recording={active}
-          count={countOf(requests, active.id)}
-          onStop={() => onCommand('STOP_RECORDING')}
-        />
-      ) : (
-        <Tooltip
-          label={
-            blockedReason ??
-            `${
-              recordSnapshots
-                ? 'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.'
-                : 'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.'
-            } ${
-              !focusMode
-                ? 'Focus Mode is off.'
-                : focusModePermitted
-                  ? 'Focus Mode turns off your other extensions and blocks site notifications until the last Recording stops.'
-                  : "Focus Mode is on but needs permission again in Settings, so it won't engage."
-            }`
-          }
-        >
-          {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
-          <Button
-            variant="outline"
-            aria-disabled={blockedReason !== undefined}
-            onClick={() => blockedReason === undefined && onCommand('START_RECORDING')}
-            className="w-full text-primary aria-disabled:opacity-50"
+    <div className="flex flex-col gap-2 py-3">
+      <div className="px-3">
+        {active ? (
+          <ActiveControl
+            recording={active}
+            count={countOf(requests, active.id)}
+            onStop={() => onCommand('STOP_RECORDING')}
+          />
+        ) : (
+          <Tooltip
+            label={
+              blockedReason ??
+              `${
+                recordSnapshots
+                  ? 'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.'
+                  : 'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.'
+              } ${
+                !focusMode
+                  ? 'Focus Mode is off.'
+                  : focusModePermitted
+                    ? 'Focus Mode turns off your other extensions and blocks site notifications until the last Recording stops.'
+                    : "Focus Mode is on but needs permission again in Settings, so it won't engage."
+              }`
+            }
           >
-            {/* DESIGN.md: the record dot is the one round shape, so the Opaque Rule's class ban is sidestepped. */}
-            <span aria-hidden className="size-2 bg-destructive" style={{ borderRadius: '50%' }} />
-            Record journey
-          </Button>
-        </Tooltip>
-      )}
+            {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
+            <Button
+              variant="outline"
+              aria-disabled={blockedReason !== undefined}
+              onClick={() => blockedReason === undefined && onCommand('START_RECORDING')}
+              className="w-full aria-disabled:opacity-50"
+            >
+              {/* DESIGN.md: the record dot is the one round shape, so the Opaque Rule's class ban is sidestepped. */}
+              <span aria-hidden className="size-2 bg-destructive" style={{ borderRadius: '50%' }} />
+              Record journey
+            </Button>
+          </Tooltip>
+        )}
+      </div>
       {failed && (
-        <div role="alert" className="flex items-center gap-1 border border-destructive px-2 py-1">
+        <div
+          role="alert"
+          className="mx-3 flex items-center gap-1 border border-destructive px-2 py-1"
+        >
           <p className="flex-1 text-destructive">
             Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the recording
           </p>
@@ -107,7 +112,7 @@ export function RecordingsPanel({
       )}
       {timeline ?? (
         <>
-          <label className={FIELD}>
+          <label className={cn(FIELD, 'mx-3')}>
             <Search className="size-4 shrink-0" aria-hidden />
             <input
               type="search"
@@ -131,7 +136,7 @@ export function RecordingsPanel({
           <ul aria-label="Recordings">
             {groupRecordings(shown, Date.now()).map((day) => (
               <li key={day.label} role="none">
-                <h3 className={cn(SECTION, 'sticky top-0 bg-background pt-3')}>{day.label}</h3>
+                <h3 className={cn(SECTION, 'sticky top-0 bg-background px-3 pt-3')}>{day.label}</h3>
                 <ul>
                   {day.recordings.map((recording) => (
                     <RecordingRow
@@ -206,7 +211,7 @@ function RecordingRow({
         type="button"
         data-row
         onClick={onOpen}
-        className="flex w-full items-baseline gap-3 border-b py-1.5 text-left hover:bg-muted focus:bg-accent focus:outline-none"
+        className="flex w-full items-baseline gap-2 border-b px-3 py-1.5 text-left hover:bg-muted focus:bg-accent focus:outline-none"
       >
         <span className="font-mono text-xs font-semibold tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">

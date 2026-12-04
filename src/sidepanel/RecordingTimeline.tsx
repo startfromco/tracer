@@ -41,7 +41,7 @@ export function RecordingTimeline({
   const [confirming, setConfirming] = useState(false)
   return (
     <>
-      <section aria-label="Recording">
+      <section aria-label="Recording" className="px-3">
         <Button className="-ml-2" onClick={onBack}>
           <ArrowLeft aria-hidden />
           All recordings
@@ -89,16 +89,13 @@ export function RecordingTimeline({
           </div>
         )}
       </section>
-      {/* Out to the sidebar's edges, like the Requests list. */}
-      <div className="-mx-3">
-        <HistorySidebar
-          {...list}
-          days={[{ label: '', sections }]}
-          pinnedRows={[]}
-          label="Recording timeline"
-          offsetFrom={startedAt}
-        />
-      </div>
+      <HistorySidebar
+        {...list}
+        days={[{ label: '', sections }]}
+        pinnedRows={[]}
+        label="Recording timeline"
+        offsetFrom={startedAt}
+      />
     </>
   )
 }

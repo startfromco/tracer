@@ -207,7 +207,7 @@ test('an In-flight Request shows a spinner and "Waiting for response…" in Resp
 })
 
 test.each([
-  [204, 'HTTP/1.1 204 No Content', 'No Content', 'bg-accent'],
+  [204, 'HTTP/1.1 204 No Content', 'No Content', 'border'],
   [302, 'HTTP/1.1 302 Found', 'Found', 'bg-muted'],
   [404, 'HTTP/1.1 404 Not Found', 'Not Found', 'bg-destructive'],
   [503, 'HTTP/1.1 503 Service Unavailable', 'Service Unavailable', 'bg-destructive'],

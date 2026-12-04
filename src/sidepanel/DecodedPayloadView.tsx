@@ -222,9 +222,7 @@ function ParamsTable({
               )}
             >
               <td className={cn('block pt-1.5 pr-3 align-top @[20rem]/params:pb-1.5', WIDE.cell)}>
-                <code className="block font-mono text-xs font-semibold break-all">
-                  {param.displayKey}
-                </code>
+                <code className="block font-mono text-xs break-all">{param.displayKey}</code>
                 {param.label && (
                   <span className="block text-xs text-muted-foreground">{param.label}</span>
                 )}
@@ -318,9 +316,7 @@ function ParamsList({
                   // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
                   <div key={i} className="group relative border-b py-1.5">
                     <dt>
-                      <code className="font-mono text-xs font-semibold break-all">
-                        {param.displayKey}
-                      </code>
+                      <code className="font-mono text-xs break-all">{param.displayKey}</code>
                       {param.label && (
                         <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
                       )}
