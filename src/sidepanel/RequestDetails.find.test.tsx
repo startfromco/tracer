@@ -1,0 +1,190 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { CapturedRequest } from '../domain/captured-request'
+import { RequestDetails } from './RequestDetails'
+import { TooltipProvider } from './ui/tooltip'
+
+const captured = (overrides: Partial<CapturedRequest> = {}): CapturedRequest => ({
+  id: 'r1',
+  tabId: 3,
+  method: 'GET',
+  url: 'https://www.google-analytics.com/g/collect?v=2&en=page_view&dl=x',
+  query: 'v=2&en=page_view&dl=x',
+  sentAt: Date.UTC(2026, 10, 19, 11, 43, 37),
+  matchedPattern: 'g/collect',
+  resourceType: 'ping',
+  initiator: 'https://shop.example.com',
+  ...overrides,
+})
+
+const show = (request = captured()) =>
+  render(
+    <TooltipProvider>
+      <RequestDetails request={request} />
+    </TooltipProvider>,
+  )
+
+const platform = (value: string) =>
+  Object.defineProperty(navigator, 'platform', { value, configurable: true })
+
+afterEach(() => platform(''))
+
+// jsdom does not scroll; this records what the Find bar scrolls into view.
+const scrolled: Element[] = []
+beforeEach(() => {
+  scrolled.length = 0
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this)
+  }
+})
+
+const findInput = () => screen.queryByRole('searchbox', { name: 'Find in request' })
+
+test('Cmd+F on macOS opens the Find bar with its text focused and selected, instead of the browser find', () => {
+  platform('MacIntel')
+  show()
+  expect(findInput()).toBeNull()
+  expect(fireEvent.keyDown(document, { key: 'f', ctrlKey: true })).toBe(true)
+  expect(findInput()).toBeNull()
+  expect(fireEvent.keyDown(document, { key: 'f', metaKey: true })).toBe(false)
+  const input = findInput() as HTMLInputElement
+  expect(document.activeElement).toBe(input)
+  fireEvent.change(input, { target: { value: 'page' } })
+  input.setSelectionRange(4, 4)
+  fireEvent.keyDown(document, { key: 'f', metaKey: true })
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4])
+})
+
+test('Ctrl+F opens the Find bar off macOS', () => {
+  platform('Win32')
+  show()
+  expect(fireEvent.keyDown(document, { key: 'f', metaKey: true })).toBe(true)
+  expect(fireEvent.keyDown(document, { key: 'F', ctrlKey: true })).toBe(false)
+  expect(document.activeElement).toBe(findInput())
+})
+
+const openFind = (query: string) => {
+  platform('Win32')
+  fireEvent.keyDown(document, { key: 'f', ctrlKey: true })
+  fireEvent.change(findInput() as HTMLInputElement, { target: { value: query } })
+}
+const marks = () => [...document.querySelectorAll('mark[data-find-match]')]
+
+test('matches in the decoded payload are marked and counted', () => {
+  show()
+  openFind('PAGE_')
+  expect(marks().map((mark) => mark.textContent)).toContain('page_')
+  expect(screen.getByText(`1 of ${marks().length}`)).toBeDefined()
+  openFind('nothing like this')
+  expect(marks()).toEqual([])
+  expect(screen.getByText('0 matches')).toBeDefined()
+})
+
+const markText = () => marks().map((mark) => mark.textContent)
+
+const panelText = () =>
+  [...document.querySelectorAll('[role="tabpanel"] mark[data-find-match]')].map(
+    (mark) => mark.parentElement?.textContent,
+  )
+
+test('marks re-apply as the Headers and Response tabs, the List view and Hits change the content', async () => {
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://www.google-analytics.com/g/collect?v=2',
+      query: 'v=2',
+      requestBody: 'en=first_zz\nen=second_zz',
+      requestHeaders: [{ name: 'X-Zz', value: 'header_zz' }],
+      statusCode: 200,
+      responseBody: 'body_zz',
+    }),
+  )
+  openFind('zz')
+  expect(panelText()).toContain('first_zz')
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Headers' }))
+  await vi.waitFor(() => expect(panelText()).toEqual(['X-Zz', 'header_zz']))
+  // The heading, `first_zz +1`, matches too.
+  expect(screen.getByText('1 of 3')).toBeDefined()
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Response' }))
+  await vi.waitFor(() => expect(panelText()).toEqual(['body_zz']))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Payload' }))
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+  fireEvent.click(screen.getByRole('button', { name: /second_zz/ }))
+  await vi.waitFor(() => expect(panelText()).toContain('second_zz'))
+  expect(panelText()).not.toContain('first_zz')
+})
+
+test('marks follow a new request', async () => {
+  const { rerender } = show()
+  openFind('zebra')
+  expect(marks()).toEqual([])
+  rerender(
+    <TooltipProvider>
+      <RequestDetails
+        request={captured({
+          id: 'r2',
+          url: 'https://api.example.com/v1?x=zebra',
+          query: 'x=zebra',
+        })}
+      />
+    </TooltipProvider>,
+  )
+  await vi.waitFor(() => expect(markText()).toContain('zebra'))
+})
+
+test('closing the Find bar leaves the content exactly as it was', () => {
+  const { container } = show()
+  const before = container.innerHTML
+  openFind('page')
+  expect(marks().length).toBeGreaterThan(1)
+  fireEvent.keyDown(findInput() as HTMLElement, { key: 'Escape' })
+  expect(findInput()).toBeNull()
+  expect(container.innerHTML).toBe(before)
+})
+
+test('Escape closes the Find bar and returns focus to where it was', () => {
+  show()
+  const copy = screen.getByRole('button', { name: 'Copy URL' })
+  copy.focus()
+  openFind('page')
+  openFind('page')
+  fireEvent.keyDown(findInput() as HTMLElement, { key: 'Escape' })
+  expect(findInput()).toBeNull()
+  expect(document.activeElement).toBe(copy)
+})
+
+test('Escape leaves the Find bar open while a modal dialog is open', () => {
+  show()
+  openFind('page')
+  const dialog = document.body.appendChild(document.createElement('div'))
+  dialog.setAttribute('role', 'dialog')
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(findInput()).not.toBeNull()
+  dialog.remove()
+})
+
+test('Enter and Shift+Enter step through matches in the Raw view, wrapping and scrolling the active one into view', () => {
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://api.example.com/v1',
+      query: '',
+      requestBody: '{"a":"qq","b":"qq","c":"qq"}',
+    }),
+  )
+  openFind('qq')
+  const input = findInput() as HTMLElement
+  const active = () => marks().indexOf(document.querySelector('mark[data-find-active]') as Element)
+  expect(screen.getByText('1 of 3')).toBeDefined()
+  expect(active()).toBe(0)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getByText('3 of 3')).toBeDefined()
+  expect(active()).toBe(2)
+  expect(scrolled.at(-1)).toBe(marks()[2])
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(active()).toBe(0)
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+  expect(screen.getByText('3 of 3')).toBeDefined()
+  expect(scrolled.at(-1)).toBe(marks()[2])
+})

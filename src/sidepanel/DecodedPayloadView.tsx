@@ -97,6 +97,9 @@ const VIEW_MODE_KEY = 'tracer:view-mode'
 const EXPANDED_SECTIONS_KEY = 'tracer:expanded-sections'
 const PINNED_KEYS_KEY = 'tracer:pinned-keys'
 
+/** The Pinned Keys, as lower-cased display keys. */
+export const readPinnedKeys = () => readList(PINNED_KEYS_KEY)
+
 /** Pinned Keys are lower-cased display keys, shared by every later Payload. */
 interface Pins {
   keys: readonly string[]

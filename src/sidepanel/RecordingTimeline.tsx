@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { HistorySection, SnapshotItem } from '../domain/history'
 import type { Recording, SnapshotsUnavailable } from '../domain/recording'
 import { recordingHost, recordingLength } from '../domain/recording-list'
+import { ExportDialog } from './ExportDialog'
 import { HistorySidebar, type Row } from './HistorySidebar'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
@@ -16,17 +17,19 @@ const UNAVAILABLE: Record<SnapshotsUnavailable, string> = {
   chrome_error: 'Snapshots stopped because of a Chrome error.',
 }
 
-/** A Recording's timeline (SOURCE.md §11.2, without Export); Delete confirms inline before `onDelete`. */
+/** A Recording's timeline (SOURCE.md §11.2); Delete confirms inline before `onDelete`. */
 export function RecordingTimeline({
   recording,
   onBack,
   onDelete,
+  onExport,
   sections,
   ...list
 }: {
   recording: Recording
   onBack: () => void
   onDelete: () => void
+  onExport: Parameters<typeof ExportDialog>[0]['onExport']
   /** Oldest first. */
   sections: HistorySection<Row | SnapshotItem>[]
 } & Pick<
@@ -47,6 +50,7 @@ export function RecordingTimeline({
         <p className="text-xs text-muted-foreground tabular-nums">
           {new Date(startedAt).toLocaleString()} · {recordingLength(recording)}
         </p>
+        <ExportDialog onExport={onExport} />
         <Tooltip label={active ? 'Stop recording before deleting it' : 'Delete recording'}>
           {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
           <Button

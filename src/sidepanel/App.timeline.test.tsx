@@ -73,7 +73,6 @@ test('clicking a Recording opens its timeline, whose header has a back button, h
   expect(within(header).getByRole('heading', { level: 2 }).textContent).toBe('shop.example.com')
   expect(header.textContent).toContain(new Date(START).toLocaleString())
   expect(header.textContent).toContain('2m 5s')
-  expect(within(header).queryByRole('button', { name: /export/i })).toBeNull()
   expect(screen.queryByRole('list', { name: 'Recordings' })).toBeNull()
 
   fireEvent.click(within(header).getByRole('button', { name: 'All recordings' }))
