@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest'
-import { CONSOLE_ARG_LIMIT, serialiseArg, topFrame } from './console'
+import {
+  addConsoleEntry,
+  CONSOLE_ARG_LIMIT,
+  type ConsoleBuffer,
+  MAX_CONSOLE_ENTRIES,
+  type NewConsoleEntry,
+  serialiseArg,
+  topFrame,
+} from './console'
 
 test.each([
   [null, 'null'],
@@ -86,4 +94,65 @@ test('a stack with only extension frames, or none, gives no location', () => {
   expect(topFrame('Error\n    at f (chrome-extension://abc/x.js:1:1)')).toEqual({})
   expect(topFrame(undefined)).toEqual({})
   expect(topFrame('Error: no frames')).toEqual({})
+})
+
+const observed = (id: string, change: Partial<NewConsoleEntry> = {}): NewConsoleEntry => ({
+  id,
+  level: 'error',
+  source: 'console',
+  message: 'boom',
+  args: ['boom'],
+  sourceUrl: 'https://a.com/app.js',
+  lineNumber: 1,
+  columnNumber: 2,
+  pageUrl: 'https://a.com/',
+  timestamp: 1000,
+  ...change,
+})
+
+const EMPTY: ConsoleBuffer = { entries: [], truncated: false }
+
+test('a new entry is appended with a count of one', () => {
+  const buffer = addConsoleEntry(EMPTY, observed('a'))
+  expect(buffer.entries).toEqual([{ ...observed('a'), count: 1, lastTimestamp: 1000 }])
+  expect(buffer.truncated).toBe(false)
+})
+
+test('a consecutive duplicate collapses into the last entry, counting it', () => {
+  let buffer = addConsoleEntry(EMPTY, observed('a'))
+  buffer = addConsoleEntry(buffer, observed('b', { timestamp: 2000 }))
+  buffer = addConsoleEntry(buffer, observed('c', { timestamp: 3000 }))
+  expect(buffer.entries).toEqual([{ ...observed('a'), count: 3, lastTimestamp: 3000 }])
+})
+
+test.each<[string, Partial<NewConsoleEntry>]>([
+  ['level', { level: 'warn' }],
+  ['source', { source: 'exception' }],
+  ['message', { message: 'other' }],
+  ['stack', { stack: 'Error: boom' }],
+  ['source URL', { sourceUrl: 'https://a.com/b.js' }],
+  ['line', { lineNumber: 9 }],
+  ['column', { columnNumber: 9 }],
+  ['page URL', { pageUrl: 'https://a.com/next' }],
+])('an entry differing in %s does not collapse', (_, change) => {
+  const buffer = addConsoleEntry(addConsoleEntry(EMPTY, observed('a')), observed('b', change))
+  expect(buffer.entries.map(({ id }) => id)).toEqual(['a', 'b'])
+})
+
+test('only consecutive duplicates collapse', () => {
+  let buffer = addConsoleEntry(EMPTY, observed('a'))
+  buffer = addConsoleEntry(buffer, observed('b', { message: 'other' }))
+  buffer = addConsoleEntry(buffer, observed('c'))
+  expect(buffer.entries.map(({ id }) => id)).toEqual(['a', 'b', 'c'])
+})
+
+test('past 500 entries the oldest is dropped and the buffer marked truncated', () => {
+  let buffer = EMPTY
+  for (let i = 0; i < 501; i++)
+    buffer = addConsoleEntry(buffer, observed(`e${i}`, { message: `m${i}` }))
+  expect(MAX_CONSOLE_ENTRIES).toBe(500)
+  expect(buffer.entries).toHaveLength(500)
+  expect(buffer.entries[0].id).toBe('e1')
+  expect(buffer.entries.at(-1)?.id).toBe('e500')
+  expect(buffer.truncated).toBe(true)
 })

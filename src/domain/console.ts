@@ -84,3 +84,57 @@ export function topFrame(stack: string | undefined): SourceLocation {
   }
   return {}
 }
+
+export type ConsoleLevel = 'error' | 'warn' | 'info' | 'log'
+
+/** A console call, an uncaught exception (window `error`) or an unhandled rejection. */
+export type ConsoleSource = 'console' | 'exception' | 'rejection'
+
+/** One Console Entry as the background keeps it; `count` consecutive duplicates collapse into it. */
+export interface ConsoleEntry extends SourceLocation {
+  id: string
+  level: ConsoleLevel
+  source: ConsoleSource
+  message: string
+  args: string[]
+  stack?: string
+  pageUrl: string
+  timestamp: number
+  lastTimestamp: number
+  count: number
+}
+
+export type NewConsoleEntry = Omit<ConsoleEntry, 'count' | 'lastTimestamp'>
+
+/** A tab's Console Entries, oldest first; `truncated` once any were dropped. */
+export interface ConsoleBuffer {
+  entries: ConsoleEntry[]
+  truncated: boolean
+}
+
+export const MAX_CONSOLE_ENTRIES = 500
+
+const SAME_KEYS = [
+  'level',
+  'source',
+  'message',
+  'stack',
+  'sourceUrl',
+  'lineNumber',
+  'columnNumber',
+  'pageUrl',
+] as const
+
+/** `buffer` with `entry` added: counted into the last entry if they are the same (SOURCE §13.2). */
+export function addConsoleEntry(buffer: ConsoleBuffer, entry: NewConsoleEntry): ConsoleBuffer {
+  const last = buffer.entries.at(-1)
+  if (last && SAME_KEYS.every((key) => last[key] === entry[key])) {
+    const counted = { ...last, count: last.count + 1, lastTimestamp: entry.timestamp }
+    return { ...buffer, entries: [...buffer.entries.slice(0, -1), counted] }
+  }
+  const entries = [...buffer.entries, { ...entry, count: 1, lastTimestamp: entry.timestamp }]
+  const over = entries.length - MAX_CONSOLE_ENTRIES
+  return over > 0
+    ? { entries: entries.slice(over), truncated: true }
+    : { entries, truncated: buffer.truncated }
+}
