@@ -1,7 +1,12 @@
 import { expect, test } from 'vitest'
 import type { CapturedRequest } from './captured-request'
 import type { Recording } from './recording'
-import { filterRecordings, groupRecordings, recordingDuration } from './recording-list'
+import {
+  filterRecordings,
+  groupRecordings,
+  recordingDuration,
+  recordingOffset,
+} from './recording-list'
 
 const at = (iso: string) => new Date(iso).getTime()
 const NOW = at('2026-11-21T15:00:00')
@@ -68,4 +73,13 @@ test('duration reads in seconds, then minutes and seconds, then hours and minute
   expect(recordingDuration(38_900)).toBe('38s')
   expect(recordingDuration(125_000)).toBe('2m 5s')
   expect(recordingDuration(3_725_000)).toBe('1h 2m')
+})
+
+test('an offset reads +MM:SS.t, then +H:MM:SS.t past an hour, tenths cut not rounded', () => {
+  expect(recordingOffset(0)).toBe('+00:00.0')
+  expect(recordingOffset(12_345)).toBe('+00:12.3')
+  expect(recordingOffset(12_399)).toBe('+00:12.3')
+  expect(recordingOffset(3_599_999)).toBe('+59:59.9')
+  expect(recordingOffset(3_723_400)).toBe('+1:02:03.4')
+  expect(recordingOffset(-50)).toBe('+00:00.0')
 })

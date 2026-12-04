@@ -47,3 +47,14 @@ export function recordingDuration(ms: number): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
   return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`
 }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** A timeline item's offset from the Recording's start: `+00:12.3`, or `+1:02:03.4` past an hour. */
+export function recordingOffset(ms: number): string {
+  const tenths = Math.floor(Math.max(0, ms) / 100)
+  const seconds = Math.floor(tenths / 10)
+  const hours = Math.floor(seconds / 3600)
+  const rest = `${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}.${tenths % 10}`
+  return `+${hours ? `${hours}:` : ''}${rest}`
+}
