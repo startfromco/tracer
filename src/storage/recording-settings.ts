@@ -5,18 +5,30 @@ export const RECORDING_SETTINGS_KEY = 'recordingSettings'
 export interface RecordingSettings {
   /** Record Snapshots; off by default. */
   snapshots: boolean
+  /** Focus Mode; off by default. */
+  focusMode: boolean
+  /** Extensions Focus Mode leaves on; kept when Focus Mode is turned off. */
+  focusModeExcludedExtensionIds: string[]
 }
 
-const toRecordingSettings = (value: unknown): RecordingSettings => ({
-  snapshots: (value as Partial<RecordingSettings> | undefined)?.snapshots === true,
-})
+const toRecordingSettings = (value: unknown): RecordingSettings => {
+  const stored = value as Partial<RecordingSettings> | undefined
+  const excluded = stored?.focusModeExcludedExtensionIds
+  return {
+    snapshots: stored?.snapshots === true,
+    focusMode: stored?.focusMode === true,
+    focusModeExcludedExtensionIds: Array.isArray(excluded)
+      ? excluded.filter((id): id is string => typeof id === 'string')
+      : [],
+  }
+}
 
 export async function readRecordingSettings(): Promise<RecordingSettings> {
   const items = await chrome.storage.local.get(RECORDING_SETTINGS_KEY)
   return toRecordingSettings(items[RECORDING_SETTINGS_KEY])
 }
 
-/** Keeps stored keys this version does not know (Focus Mode arrives in M4). */
+/** Keeps stored keys this version does not know. */
 export async function saveRecordingSettings(change: Partial<RecordingSettings>): Promise<void> {
   const items = await chrome.storage.local.get(RECORDING_SETTINGS_KEY)
   const current = (items[RECORDING_SETTINGS_KEY] ?? {}) as object

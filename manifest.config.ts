@@ -10,5 +10,6 @@ export default defineManifest({
   background: { service_worker: 'src/background/index.ts', type: 'module' },
   side_panel: { default_path: 'src/sidepanel/index.html' },
   permissions: ['debugger', 'scripting', 'sidePanel', 'storage', 'tabs', 'webRequest'],
+  optional_permissions: ['management', 'contentSettings'],
   host_permissions: ['<all_urls>'],
 })
