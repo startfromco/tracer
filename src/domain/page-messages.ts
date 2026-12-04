@@ -1,7 +1,12 @@
 // Messages between the page-hook, the bridge and the background (#7, SOURCE §4.2, §5.2).
 // Everything here comes from the page, so the bridge size-checks it and the background
 // type-checks it.
-import type { ConsoleLevel, ConsoleSource, SourceLocation } from './console'
+import {
+  type ConsoleLevel,
+  type ConsoleSource,
+  MAX_CONSOLE_ARGS,
+  type SourceLocation,
+} from './console'
 
 /** The browser API the page-hook saw the request through. */
 export type PageHookApi = 'sendBeacon' | 'fetch' | 'xhr'
@@ -89,6 +94,21 @@ export function withinBridgeLimits(message: PageRequestObserved): boolean {
         (response.body === undefined || maxLength(response.body, RESPONSE_BODY_LIMIT))))
   )
 }
+
+/** The §4.2 console limits the bridge applies before relaying a Console Entry. */
+export function withinConsoleLimits(message: ConsoleObserved): boolean {
+  const { message: text, args, stack, sourceUrl } = message
+  return (
+    maxLength(text, CONSOLE_TEXT_LIMIT) &&
+    Array.isArray(args) &&
+    args.length <= MAX_CONSOLE_ARGS &&
+    args.every((arg) => maxLength(arg, CONSOLE_TEXT_LIMIT)) &&
+    (stack === undefined || maxLength(stack, CONSOLE_TEXT_LIMIT)) &&
+    (sourceUrl === undefined || maxLength(sourceUrl, 8 * KB))
+  )
+}
+
+const CONSOLE_TEXT_LIMIT = 32 * KB
 
 const maxLength = (value: unknown, max: number) => typeof value === 'string' && value.length <= max
 
