@@ -157,6 +157,44 @@ function isPageResponse(value: unknown): value is PageResponse {
   )
 }
 
+const CONSOLE_KEYS = new Set([
+  'type',
+  'level',
+  'source',
+  'message',
+  'args',
+  'stack',
+  'sourceUrl',
+  'lineNumber',
+  'columnNumber',
+  'timestamp',
+  'pageUrl',
+])
+const LEVELS = new Set(['error', 'warn', 'info', 'log'])
+const SOURCES = new Set(['console', 'exception', 'rejection'])
+
+/** Background guard on Console Entries from the bridge; unknown keys are an error (#5). */
+export function isConsoleObserved(value: unknown): value is ConsoleObserved {
+  if (!isRecord(value) || !onlyKeys(value, CONSOLE_KEYS)) return false
+  const { type, level, source, message, args, stack, sourceUrl, lineNumber, columnNumber } = value
+  const optional = (field: unknown, type: 'string' | 'number') =>
+    field === undefined || typeof field === type
+  return (
+    type === 'CONSOLE_OBSERVED' &&
+    LEVELS.has(level as string) &&
+    SOURCES.has(source as string) &&
+    typeof message === 'string' &&
+    Array.isArray(args) &&
+    args.every((arg) => typeof arg === 'string') &&
+    optional(stack, 'string') &&
+    optional(sourceUrl, 'string') &&
+    optional(lineNumber, 'number') &&
+    optional(columnNumber, 'number') &&
+    Number.isFinite(value.timestamp) &&
+    typeof value.pageUrl === 'string'
+  )
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 

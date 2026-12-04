@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
+import type { ConsoleEntry } from '../domain/console'
 import { monitorPortName } from '../domain/messages'
 import type { Recording } from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
@@ -1408,5 +1409,119 @@ describe('Recordings', () => {
         vi.useRealTimers()
       }
     })
+  })
+})
+
+describe('Console', () => {
+  const consoleObserved = (message = 'boom', pageUrl = 'https://a.com/') => ({
+    type: 'CONSOLE_OBSERVED',
+    level: 'error',
+    source: 'console',
+    message,
+    args: [message],
+    timestamp: 1000,
+    pageUrl,
+  })
+
+  /** Sends a Console Entry from `frameId` of `tabId`, as a bridge does. */
+  const fromFrame = (tabId: number, message: unknown, frameId = 0) =>
+    fake.chrome.runtime.onMessage.dispatch(
+      message,
+      { id: EXTENSION_ID, url: 'https://a.com/', tab: { id: tabId }, frameId },
+      vi.fn(),
+    )
+
+  type Sent = { type: string; entry?: ConsoleEntry; entries?: ConsoleEntry[]; truncated?: boolean }
+  const sentOf = (panel: FakePort, type: string) =>
+    (panel.peer.sent as Sent[]).filter((message) => message.type === type)
+
+  /** What LIST_CONSOLE answers the panel with now. */
+  function listed(panel: FakePort) {
+    panel.postMessage({ type: 'LIST_CONSOLE' })
+    const [reply] = sentOf(panel, 'CONSOLE_LISTED').slice(-1)
+    return reply
+  }
+
+  test('an entry from any frame of a monitored tab is announced to that tab’s panels', () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    fromFrame(5, consoleObserved(), 3)
+    expect(sentOf(panel, 'CONSOLE_ENTRY_ADDED')).toEqual([
+      {
+        type: 'CONSOLE_ENTRY_ADDED',
+        entry: {
+          id: expect.any(String),
+          level: 'error',
+          source: 'console',
+          message: 'boom',
+          args: ['boom'],
+          timestamp: 1000,
+          lastTimestamp: 1000,
+          pageUrl: 'https://a.com/',
+          count: 1,
+        },
+        truncated: false,
+      },
+    ])
+    expect(sentOf(other, 'CONSOLE_ENTRY_ADDED')).toEqual([])
+    expect(listed(panel)?.entries).toEqual([sentOf(panel, 'CONSOLE_ENTRY_ADDED')[0].entry])
+  })
+
+  test('entries from unmonitored tabs or that fail the guard are ignored', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(6, consoleObserved('elsewhere'))
+    fromFrame(5, { ...consoleObserved('bad'), level: 'trace' })
+    fromFrame(5, consoleObserved('good'))
+    expect(listed(panel)?.entries?.map(({ message }) => message)).toEqual(['good'])
+  })
+
+  test('a consecutive duplicate is announced as the same entry, counted', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(5, consoleObserved())
+    fromFrame(5, { ...consoleObserved(), timestamp: 2000 })
+    const [first, second] = sentOf(panel, 'CONSOLE_ENTRY_ADDED')
+    expect(second.entry).toEqual({ ...first.entry, count: 2, lastTimestamp: 2000 })
+    expect(listed(panel)?.entries).toEqual([second.entry])
+  })
+
+  test('past 500 entries the oldest are dropped and the buffer reported truncated', () => {
+    const panel = fake.connect(monitorPortName(5))
+    for (let i = 0; i < 501; i++) fromFrame(5, consoleObserved(`m${i}`))
+    expect(sentOf(panel, 'CONSOLE_ENTRY_ADDED').at(-1)?.truncated).toBe(true)
+    const reply = listed(panel)
+    expect(reply?.entries).toHaveLength(500)
+    expect(reply?.entries?.[0].message).toBe('m1')
+    expect(reply?.truncated).toBe(true)
+  })
+
+  test('entries survive a navigation of the tab', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(5, consoleObserved('before'))
+    fake.chrome.webRequest.onBeforeRequest.dispatch({
+      ...request(5, 'https://a.com/next'),
+      type: 'main_frame',
+      frameId: 0,
+    })
+    fromFrame(5, { type: 'ROUTE_CHANGED', url: 'https://a.com/next', at: 2000 })
+    fromFrame(5, consoleObserved('after', 'https://a.com/next'))
+    expect(listed(panel)?.entries?.map(({ message }) => message)).toEqual(['before', 'after'])
+  })
+
+  test('CLEAR_CONSOLE empties the tab’s buffer and tells its panels', () => {
+    const panel = fake.connect(monitorPortName(5))
+    const second = fake.connect(monitorPortName(5))
+    for (let i = 0; i < 501; i++) fromFrame(5, consoleObserved(`m${i}`))
+    panel.postMessage({ type: 'CLEAR_CONSOLE' })
+    expect(sentOf(second, 'CONSOLE_LISTED')).toEqual([
+      { type: 'CONSOLE_LISTED', entries: [], truncated: false },
+    ])
+    expect(listed(panel)).toEqual({ type: 'CONSOLE_LISTED', entries: [], truncated: false })
+  })
+
+  test('the buffer is cleared when the tab’s panel disconnects', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(5, consoleObserved())
+    panel.disconnect()
+    expect(listed(fake.connect(monitorPortName(5)))?.entries).toEqual([])
   })
 })
