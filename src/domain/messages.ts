@@ -1,6 +1,7 @@
 // Port protocol between a panel and the background (#7). Port messages share these
 // types and are not re-checked at runtime.
 import type { CapturedRequest } from './captured-request'
+import type { FocusModeSummary } from './focus-mode'
 
 const MONITOR_PORT = /^tracer:monitor:(\d+)$/
 
@@ -37,7 +38,7 @@ export function isSaveManualPaste(message: unknown): message is SaveManualPaste 
 
 /**
  * Background → panel. `REQUEST_CAPTURED`, `REQUESTS_DELETED`, `RECORDING_CHANGED` (a Recording started, stopped or was deleted) and `SNAPSHOT_SAVED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab;
- * `DELETE_FAILED`, `MANUAL_PASTE_*` and `RECORDING_FAILED` go to the panel that asked.
+ * `DELETE_FAILED`, `MANUAL_PASTE_*`, `RECORDING_FAILED` and `FOCUS_MODE_ENGAGED` (after a Start that engaged Focus Mode) go to the panel that asked.
  */
 export type BackgroundMessage =
   | { type: 'REQUEST_CAPTURED'; id: string }
@@ -50,3 +51,4 @@ export type BackgroundMessage =
   | { type: 'RECORDING_CHANGED'; id: string }
   | { type: 'RECORDING_FAILED'; command: RecordingCommand }
   | { type: 'SNAPSHOT_SAVED'; id: string; recordingId: string }
+  | ({ type: 'FOCUS_MODE_ENGAGED' } & FocusModeSummary)

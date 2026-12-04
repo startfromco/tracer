@@ -57,14 +57,14 @@ test('the Record tooltip says whether Snapshots will be saved', async () => {
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Recordings' }))
   const record = screen.getByRole('button', { name: 'Record journey' })
   fireEvent.focus(record)
-  expect((await screen.findByRole('tooltip')).textContent).toBe(
+  expect((await screen.findByRole('tooltip')).textContent).toContain(
     'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.',
   )
   fireEvent.blur(record)
   await chrome.storage.local.set({ recordingSettings: { snapshots: true } })
   fireEvent.focus(record)
   await vi.waitFor(() =>
-    expect(screen.getByRole('tooltip').textContent).toBe(
+    expect(screen.getByRole('tooltip').textContent).toContain(
       'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.',
     ),
   )

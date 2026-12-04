@@ -85,10 +85,49 @@ test('idle, the Recordings tab offers Record journey with a red dot and says wha
   expect(record().classList).toContain('text-primary')
   fireEvent.focus(record())
   expect((await screen.findByRole('tooltip')).textContent).toBe(
-    'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.',
+    'Saves every request that matches your patterns on this tab until you stop. Snapshots are off. Focus Mode is off.',
   )
   fireEvent.click(record())
   expect(commands()).toEqual([{ type: 'START_RECORDING' }])
+})
+
+test('with Focus Mode on, the Record tooltip says it will turn off other extensions', async () => {
+  await chrome.storage.local.set({ recordingSettings: { focusMode: true } })
+  render(<App tabId={3} />)
+  openRecordings()
+  fireEvent.focus(record())
+  await vi.waitFor(() =>
+    expect(screen.getByRole('tooltip').textContent).toContain(
+      'Focus Mode turns off your other extensions and blocks site notifications until the last Recording stops.',
+    ),
+  )
+})
+
+test('when Focus Mode engages, a toast says what it turned off', async () => {
+  render(<App tabId={3} />)
+  await fromBackground({
+    type: 'FOCUS_MODE_ENGAGED',
+    disabled: 3,
+    notificationsBlocked: true,
+    failed: [],
+  })
+  expect(
+    await screen.findByText('Focus Mode turned off 3 extensions and blocked site notifications.'),
+  ).toBeTruthy()
+})
+
+test('when Focus Mode could not change something, a warning toast lists it', async () => {
+  render(<App tabId={3} />)
+  await fromBackground({
+    type: 'FOCUS_MODE_ENGAGED',
+    disabled: 1,
+    notificationsBlocked: false,
+    failed: ['site notifications', 'Password Keeper'],
+  })
+  const message = await screen.findByText(
+    "Focus Mode turned off 1 extension but couldn't change: site notifications, Password Keeper.",
+  )
+  expect(message.closest('[data-sonner-toast]')?.getAttribute('data-type')).toBe('warning')
 })
 
 test('active, the control is a destructive Stop recording with an MM:SS timer and a live request count', async () => {
