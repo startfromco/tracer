@@ -1,6 +1,14 @@
+import { Radio, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { CapturedRequest } from '../domain/captured-request'
 import type { RecordingCommand } from '../domain/messages'
 import type { Recording } from '../domain/recording'
+import {
+  filterRecordings,
+  groupRecordings,
+  recordingDuration,
+  type SnapshotRef,
+} from '../domain/recording-list'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
 
@@ -12,11 +20,12 @@ const elapsed = (ms: number) => {
   return `${twoDigits(Math.floor(seconds / 60))}:${twoDigits(seconds % 60)}`
 }
 
-/** The Recordings tab (SOURCE.md §11.2): the Record control, a start or stop failure, and the Recording names. */
+/** The Recordings tab (SOURCE.md §11.2): the Record control, a start or stop failure, and the searchable Recordings list. */
 export function RecordingsPanel({
   recordings,
+  requests,
+  snapshots,
   active,
-  count,
   blockedReason,
   failed,
   onCommand,
@@ -24,10 +33,11 @@ export function RecordingsPanel({
 }: {
   /** Newest first. */
   recordings: Recording[]
+  /** Every request saved into a Recording. */
+  requests: CapturedRequest[]
+  snapshots: SnapshotRef[]
   /** This tab's active Recording. */
   active?: Recording
-  /** Requests captured into `active`. */
-  count: number
   /** Why this tab cannot record, if it cannot. */
   blockedReason?: string
   /** The command that last failed, until retried or dismissed. */
@@ -35,12 +45,16 @@ export function RecordingsPanel({
   onCommand: (command: RecordingCommand) => void
   onDismiss: () => void
 }) {
+  const [search, setSearch] = useState('')
+  const shown = filterRecordings(recordings, search, { requests, snapshots })
+  const countOf = (list: { recordingId?: string }[], id: string) =>
+    list.filter((item) => item.recordingId === id).length
   return (
     <div className="flex flex-col gap-2 p-2">
       {active ? (
         <ActiveControl
           recording={active}
-          count={count}
+          count={countOf(requests, active.id)}
           onStop={() => onCommand('STOP_RECORDING')}
         />
       ) : (
@@ -72,10 +86,36 @@ export function RecordingsPanel({
           <Button onClick={onDismiss}>Dismiss</Button>
         </div>
       )}
-      <ul aria-label="Recordings" className="divide-y border-y">
-        {recordings.map((recording) => (
-          <li key={recording.id} className="truncate px-2 py-1 font-mono">
-            {recording.name}
+      <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <Search className="size-4 shrink-0" aria-hidden />
+        <input
+          type="search"
+          aria-label="Search recordings"
+          placeholder={`Search ${recordings.length} recordings…`}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowDown') return
+            event.preventDefault()
+            document.querySelector<HTMLElement>('[aria-label="Recordings"] [data-row]')?.focus()
+          }}
+          className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
+        />
+      </label>
+      <ul aria-label="Recordings" className="border-t">
+        {groupRecordings(shown, Date.now()).map((day) => (
+          <li key={day.label} role="none">
+            <h3 className="sticky top-0 border-b bg-muted px-2 py-1 font-semibold">{day.label}</h3>
+            <ul className="divide-y border-b">
+              {day.recordings.map((recording) => (
+                <RecordingRow
+                  key={recording.id}
+                  recording={recording}
+                  requests={countOf(requests, recording.id)}
+                  snapshots={countOf(snapshots, recording.id)}
+                />
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
@@ -110,5 +150,52 @@ function ActiveControl({
         {elapsed(now - recording.startedAt)} · {count} {count === 1 ? 'request' : 'requests'}
       </span>
     </div>
+  )
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** DESIGN.md Recording row: start time, then the host over duration and counts. #46 opens its timeline. */
+function RecordingRow({
+  recording,
+  requests,
+  snapshots,
+}: {
+  recording: Recording
+  requests: number
+  snapshots: number
+}) {
+  const { startedAt, stoppedAt } = recording
+  const time = new Date(startedAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  return (
+    <li>
+      <div
+        data-row
+        tabIndex={-1}
+        className="flex gap-2 px-2 py-1 focus:bg-accent focus:outline-none"
+      >
+        <span className="text-xs text-muted-foreground tabular-nums">{time}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1">
+            {stoppedAt === undefined && (
+              <Radio
+                role="img"
+                aria-label="Recording"
+                className="size-3 shrink-0 text-destructive"
+              />
+            )}
+            <span className="truncate font-mono">{new URL(recording.url).hostname}</span>
+          </span>
+          <span className="block text-xs text-muted-foreground tabular-nums">
+            {stoppedAt === undefined ? 'Recording…' : recordingDuration(stoppedAt - startedAt)} ·{' '}
+            {plural(requests, 'request')} · {plural(snapshots, 'snapshot')}
+          </span>
+        </span>
+      </div>
+    </li>
   )
 }
