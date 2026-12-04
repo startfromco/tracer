@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { BackgroundMessage } from '../domain/messages'
 import type { Recording } from '../domain/recording'
@@ -28,6 +28,9 @@ beforeEach(() => {
   fake = installFakeChrome()
   localStorage.clear()
   wide = true
+  let n = 0
+  URL.createObjectURL = vi.fn(() => `blob:png${++n}`)
+  URL.revokeObjectURL = vi.fn()
 })
 
 const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
@@ -119,4 +122,30 @@ test('the timeline warns when Snapshots became unavailable, naming the cause and
   expect(warning()).toContain('debugging bar')
   expect(warning()).toContain('whole browser')
   expect(warning()).toContain('Requests are still recorded')
+})
+
+const viewer = () => screen.getByRole('region', { name: 'Snapshot' })
+const openSnapshot = async (stored = snapshot('s1', 5_000, 'home')) => {
+  await putRecording(recording)
+  await putSnapshot(stored)
+  render(<App tabId={3} />)
+  await openTimeline()
+  fireEvent.click(await within(timelineList()).findByRole('option'))
+}
+
+test('opening a Snapshot shows its PNG at full width with its offset, Recording name, URL and Copy URL; Back closes it', async () => {
+  await openSnapshot()
+  const image = within(viewer()).getByRole('img', { name: 'Snapshot' })
+  expect(image.getAttribute('src')).toBe('blob:png1')
+  expect(image.classList).toContain('w-full')
+  expect(viewer().textContent).toContain('+00:05.0')
+  expect(viewer().textContent).toContain(recording.name)
+  const url = within(viewer()).getByText('https://shop.example.com/home?q=1')
+  expect(url.classList).toContain('truncate')
+  fireEvent.focus(url)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('https://shop.example.com/home?q=1')
+  expect(within(viewer()).getByRole('button', { name: 'Copy URL' })).toBeDefined()
+
+  fireEvent.click(within(viewer()).getByRole('button', { name: 'Back' }))
+  expect(screen.queryByRole('region', { name: 'Snapshot' })).toBeNull()
 })

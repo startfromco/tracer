@@ -45,11 +45,12 @@ import { RequestDetails } from './RequestDetails'
 import { SettingsPage, useRecordingSettings } from './SettingsPage'
 import { SidebarHeader } from './SidebarHeader'
 import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
+import { SnapshotView } from './SnapshotView'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
-type View = 'details' | 'match-patterns' | 'settings'
+type View = 'details' | 'match-patterns' | 'settings' | 'snapshot'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -96,6 +97,8 @@ export function App({ tabId }: { tabId: number }) {
     sidebarTab === 'recordings' ? recordings.find(({ id }) => id === timelineId) : undefined
   // The open timeline's requests, newest first like `all`; they replace it for selection and stepping.
   const timelineRows = timeline && recorded.filter((request) => request.recordingId === timeline.id)
+  // The Snapshot the viewer shows; kept when its Recording is deleted, so the viewer can say so.
+  const [viewed, setViewed] = useState<Snapshot>()
   const [timelineSnapshots, setTimelineSnapshots] = useState<Snapshot[]>([])
   // `snapshots` changes on SNAPSHOT_SAVED and on delete, so the open timeline re-reads its own then.
   useEffect(() => {
@@ -481,6 +484,10 @@ export function App({ tabId }: { tabId: number }) {
                         onSelect={select}
                         onPick={() => wide || setSidebarOpen(false)}
                         order={requests}
+                        onOpenSnapshot={({ snapshot }) => {
+                          setViewed(snapshot)
+                          setView('snapshot')
+                        }}
                       />
                     )
                   }
@@ -495,6 +502,12 @@ export function App({ tabId }: { tabId: number }) {
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : view === 'settings' ? (
             <SettingsPage onBack={() => setView('details')} />
+          ) : view === 'snapshot' && viewed ? (
+            <SnapshotView
+              snapshot={viewed}
+              recording={recordings.find(({ id }) => id === viewed.recordingId)}
+              onBack={() => setView('details')}
+            />
           ) : (
             <Details
               request={current}
