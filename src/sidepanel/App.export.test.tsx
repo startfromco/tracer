@@ -181,3 +181,23 @@ test('choosing Analytics Comparison saves the Adobe Hits compared in a named HTM
   expect(html).toContain('data-key="eVar1"')
   expect(html).toContain('Baseline')
 })
+
+test('the Analytics Comparison puts the parameters pinned in the panel on top', async () => {
+  localStorage.setItem('tracer:pinned-keys', '["pagename"]')
+  await putRecording(recording)
+  await putCapturedRequest({
+    ...request('saved-hit', 1_000),
+    url: 'https://shop.sc.omtrdc.net/b/ss/shopprod/1/s1?pageName=Home&v1=first',
+    query: 'pageName=Home&v1=first',
+  })
+  render(<App tabId={3} />)
+  await openTimeline(/Home/)
+  const dialog = openExport()
+  fireEvent.click(within(dialog).getByRole('radio', { name: /Analytics Comparison/ }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }))
+  await waitFor(() => expect(downloads).toHaveLength(1))
+  const page = new DOMParser().parseFromString(await downloads[0].text, 'text/html')
+  const first = page.querySelector('tbody tr[data-key]')
+  expect(first?.getAttribute('data-key')).toBe('pageName')
+  expect(first?.querySelector('th')?.textContent).toContain('Pinned')
+})
