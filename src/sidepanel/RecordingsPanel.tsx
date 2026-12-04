@@ -3,12 +3,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { RecordingCommand } from '../domain/messages'
 import type { Recording } from '../domain/recording'
-import {
-  filterRecordings,
-  groupRecordings,
-  recordingDuration,
-  type SnapshotRef,
-} from '../domain/recording-list'
+import { filterRecordings, groupRecordings, recordingDuration } from '../domain/recording-list'
+import type { SnapshotRef } from '../domain/snapshot'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
 

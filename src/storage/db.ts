@@ -1,8 +1,7 @@
 import { type DBSchema, openDB } from 'idb'
 import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
 import { isRecording, type Recording } from '../domain/recording'
-import type { SnapshotRef } from '../domain/recording-list'
-import { isSnapshot, type Snapshot } from '../domain/snapshot'
+import { isSnapshot, type Snapshot, type SnapshotRef } from '../domain/snapshot'
 
 // Layout decided in #7.
 interface TracerDb extends DBSchema {
@@ -137,7 +136,7 @@ export async function listRecordedRequests(): Promise<CapturedRequest[]> {
 /** Each Snapshot's Recording id and URL, all the Recordings list needs; records without a Recording id are skipped. */
 export async function listSnapshotRefs(): Promise<SnapshotRef[]> {
   const db = await openTracerDb()
-  const records = (await db.getAll('snapshots')) as unknown as Record<string, unknown>[]
+  const records: Partial<Record<keyof Snapshot, unknown>>[] = await db.getAll('snapshots')
   db.close()
   return records.flatMap(({ recordingId, url }) =>
     typeof recordingId === 'string'

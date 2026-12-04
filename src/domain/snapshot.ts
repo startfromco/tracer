@@ -19,6 +19,9 @@ export interface Snapshot {
   png: Blob
 }
 
+/** What the Recordings list reads of a Snapshot: counts and search need no PNG. */
+export type SnapshotRef = Pick<Snapshot, 'recordingId'> & Partial<Pick<Snapshot, 'url'>>
+
 /** Guard on records read back from IndexedDB (ADR-0006). */
 export function isSnapshot(value: unknown): value is Snapshot {
   if (typeof value !== 'object' || value === null) return false

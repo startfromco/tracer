@@ -30,8 +30,7 @@ import {
   type RecordingCommand,
 } from '../domain/messages'
 import { type Recording, recordBlockedReason } from '../domain/recording'
-import type { SnapshotRef } from '../domain/recording-list'
-import type { Snapshot } from '../domain/snapshot'
+import type { Snapshot, SnapshotRef } from '../domain/snapshot'
 import {
   getCapturedRequest,
   getRecording,

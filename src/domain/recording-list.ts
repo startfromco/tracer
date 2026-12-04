@@ -4,12 +4,7 @@ import type { CapturedRequest } from './captured-request'
 import { dayLabel } from './history'
 import { filterHistory } from './history-search'
 import type { Recording } from './recording'
-
-/** What a search looks at in a Snapshot; the full record arrives with #48. */
-export interface SnapshotRef {
-  recordingId: string
-  url?: string
-}
+import type { SnapshotRef } from './snapshot'
 
 /** Groups Recordings by the local day they started, newest first. */
 export function groupRecordings(recordings: Recording[], now: number) {
