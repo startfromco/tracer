@@ -6,6 +6,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings2,
   Sun,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
@@ -34,13 +35,14 @@ import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
 import { RecordingsPanel } from './RecordingsPanel'
 import { RequestDetails } from './RequestDetails'
+import { SettingsPage, useRecordingSettings } from './SettingsPage'
 import { SidebarHeader } from './SidebarHeader'
 import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
-type View = 'details' | 'match-patterns'
+type View = 'details' | 'match-patterns' | 'settings'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -215,10 +217,12 @@ export function App({ tabId }: { tabId: number }) {
     return onActivePatternsChanged(setPatterns)
   }, [])
 
-  const toggleMatchPatterns = () => {
+  const toggleView = (next: View) => {
     if (!wide || !sidebarPinned) setSidebarOpen(false)
-    setView(view === 'match-patterns' ? 'details' : 'match-patterns')
+    setView(view === next ? 'details' : next)
   }
+  const toggleMatchPatterns = () => toggleView('match-patterns')
+  const recordingSettings = useRecordingSettings()
   const savePaste = (text: string) =>
     new Promise<void>((resolve, reject) => {
       pasteReply.current = (message) => {
@@ -265,6 +269,16 @@ export function App({ tabId }: { tabId: number }) {
               onClick={toggleMatchPatterns}
             >
               <Filter />
+            </Button>
+          </Tooltip>
+          <Tooltip label="Settings">
+            <Button
+              variant="icon"
+              aria-label="Settings"
+              aria-pressed={view === 'settings'}
+              onClick={() => toggleView('settings')}
+            >
+              <Settings2 />
             </Button>
           </Tooltip>
           <Tooltip label={theme.dark ? 'Light theme' : 'Dark theme'}>
@@ -358,6 +372,7 @@ export function App({ tabId }: { tabId: number }) {
                   active={active}
                   count={recorded.filter((request) => request.recordingId === active?.id).length}
                   blockedReason={recordBlockedReason(tabUrl)}
+                  snapshots={recordingSettings?.snapshots ?? false}
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}
@@ -370,6 +385,8 @@ export function App({ tabId }: { tabId: number }) {
         <main className="main-pane min-w-0 flex-1">
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
+          ) : view === 'settings' ? (
+            <SettingsPage onBack={() => setView('details')} />
           ) : (
             <Details
               request={current}

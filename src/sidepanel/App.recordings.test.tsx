@@ -82,7 +82,7 @@ test('idle, the Recordings tab offers Record journey with a red dot and says wha
   expect(dot?.style.borderRadius).toBe('50%')
   fireEvent.focus(record())
   expect((await screen.findByRole('tooltip')).textContent).toBe(
-    'Saves every request that matches your patterns on this tab until you stop.',
+    'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.',
   )
   fireEvent.click(record())
   expect(commands()).toEqual([{ type: 'START_RECORDING' }])

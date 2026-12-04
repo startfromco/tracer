@@ -1,0 +1,69 @@
+import 'fake-indexeddb/auto'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { installFakeChrome } from '../testing/fake-chrome'
+import { App } from './App'
+
+// jsdom has no matchMedia; a wide panel keeps the sidebar open.
+window.matchMedia = (query: string) =>
+  ({
+    matches: query === '(min-width: 560px)',
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  installFakeChrome()
+  localStorage.clear()
+})
+
+const settingsButton = () => screen.getByRole('button', { name: 'Settings' })
+const recordSnapshots = () => screen.getByRole('switch', { name: 'Record Snapshots' })
+
+test('the Settings rail button opens a Recording card with Record Snapshots off', async () => {
+  render(<App tabId={3} />)
+  expect(settingsButton().getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(settingsButton())
+  expect(settingsButton().getAttribute('aria-pressed')).toBe('true')
+  const card = screen.getByRole('region', { name: 'Recording' })
+  expect(within(card).getByText('Changes apply to Recordings you start afterwards.')).toBeDefined()
+  await vi.waitFor(() => expect(recordSnapshots().getAttribute('aria-checked')).toBe('false'))
+  fireEvent.click(settingsButton())
+  expect(screen.queryByRole('region', { name: 'Recording' })).toBeNull()
+})
+
+test('turning Record Snapshots on stores it under recordingSettings, keeping other keys', async () => {
+  await chrome.storage.local.set({ recordingSettings: { focusMode: false } })
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  // The switch waits for the stored value before it can change.
+  await vi.waitFor(() => expect(recordSnapshots().hasAttribute('disabled')).toBe(false))
+  fireEvent.click(recordSnapshots())
+  await vi.waitFor(async () =>
+    expect((await chrome.storage.local.get('recordingSettings')).recordingSettings).toEqual({
+      focusMode: false,
+      snapshots: true,
+    }),
+  )
+  expect(recordSnapshots().getAttribute('aria-checked')).toBe('true')
+})
+
+test('the Record tooltip says whether Snapshots will be saved', async () => {
+  render(<App tabId={3} />)
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Recordings' }))
+  const record = screen.getByRole('button', { name: 'Record journey' })
+  fireEvent.focus(record)
+  expect((await screen.findByRole('tooltip')).textContent).toBe(
+    'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.',
+  )
+  fireEvent.blur(record)
+  await chrome.storage.local.set({ recordingSettings: { snapshots: true } })
+  fireEvent.focus(record)
+  await vi.waitFor(() =>
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.',
+    ),
+  )
+})
