@@ -189,3 +189,33 @@ test('starting a Recording opens its timeline', async () => {
   expect(header.textContent).toContain('Recording…')
   expect(screen.getByRole('button', { name: 'Stop recording' })).toBeDefined()
 })
+
+const header = () => screen.getByRole('region', { name: 'Recording' })
+const deleteButton = () => within(header()).getByRole('button', { name: 'Delete recording' })
+const deletes = () =>
+  port().sent.filter((message) => (message as { type: string }).type === 'DELETE_RECORDING')
+
+test('Delete recording is disabled while the Recording is active, saying why', async () => {
+  await putRecording({ ...recording, stoppedAt: undefined })
+  render(<App tabId={3} />)
+  await openTimeline()
+  expect(deleteButton().getAttribute('aria-disabled')).toBe('true')
+  fireEvent.focus(deleteButton())
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Stop recording before deleting it')
+  fireEvent.click(deleteButton())
+  expect(within(header()).queryByRole('button', { name: 'Delete' })).toBeNull()
+})
+
+test('Delete recording confirms inline; Cancel keeps it and Delete asks the background', async () => {
+  await putRecording(recording)
+  render(<App tabId={3} />)
+  await openTimeline()
+  fireEvent.click(deleteButton())
+  fireEvent.click(within(header()).getByRole('button', { name: 'Cancel' }))
+  expect(within(header()).queryByRole('button', { name: 'Delete' })).toBeNull()
+  expect(deletes()).toEqual([])
+
+  fireEvent.click(deleteButton())
+  fireEvent.click(within(header()).getByRole('button', { name: 'Delete' }))
+  expect(deletes()).toEqual([{ type: 'DELETE_RECORDING', id: 'rec1' }])
+})

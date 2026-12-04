@@ -421,6 +421,10 @@ export function App({ tabId }: { tabId: number }) {
                           setTimelineId(undefined)
                           showList()
                         }}
+                        onDelete={() => {
+                          const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
+                          port.current?.postMessage(remove)
+                        }}
                         sections={sections ?? []}
                         collapsed={collapsed}
                         onToggle={toggleSection}
