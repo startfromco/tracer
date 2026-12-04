@@ -10,7 +10,9 @@ import {
   getCapturedRequest,
   getRecording,
   listCapturedRequests,
+  listRecordedRequests,
   listRecordings,
+  listSnapshotRefs,
   listSnapshots,
   putCapturedRequest,
   putRecording,
@@ -110,4 +112,28 @@ test('Snapshots read back by Recording, oldest first, with their PNG', async () 
   expect(saved.map(({ id }) => id)).toEqual(['s1', 's2'])
   expect(saved[0]).toMatchObject({ width: 1280, height: 3417, page: { visitId: 'v1' } })
   expect(new Uint8Array(await saved[0].png.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50]))
+})
+
+test('recorded requests list only those with a Recording, skipping malformed ones', async () => {
+  await putCapturedRequest({ ...request, id: 'loose-r' })
+  await putCapturedRequest({ ...request, id: 'in-rec', recordingId: 'rec9' })
+  const db = await openDB('tracer')
+  await db.put('captured-requests', { id: 'broken-r', recordingId: 'rec9' })
+  db.close()
+  const ids = (await listRecordedRequests()).map(({ id }) => id)
+  expect(ids).toContain('in-rec')
+  expect(ids).not.toContain('loose-r')
+  expect(ids).not.toContain('broken-r')
+})
+
+test('Snapshots read back as their Recording id and URL, skipping records without a Recording id', async () => {
+  const db = await openDB('tracer')
+  await db.put('snapshots', { id: 's1', recordingId: 'rec9', url: 'https://a.com/x', png: 'blob' })
+  await db.put('snapshots', { id: 's2', recordingId: 'rec9', url: 42 })
+  await db.put('snapshots', { id: 's3' })
+  db.close()
+  expect(await listSnapshotRefs()).toEqual([
+    { recordingId: 'rec9', url: 'https://a.com/x' },
+    { recordingId: 'rec9' },
+  ])
 })

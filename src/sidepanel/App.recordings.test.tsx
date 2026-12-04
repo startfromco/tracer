@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
+import { openDB } from 'idb'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { BackgroundMessage } from '../domain/messages'
@@ -120,18 +121,87 @@ test("another tab's Recording leaves this tab idle", async () => {
   expect(record()).toBeDefined()
 })
 
-test('the Recordings tab lists Recording names, newest first, and adds new ones', async () => {
-  await putRecording({ ...recording, stoppedAt: 2_000_000 })
+const rows = () =>
+  within(screen.getByRole('list', { name: 'Recordings' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+
+test('Recordings group by day under sticky headers, rows showing time, host, duration and counts', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 10, 21, 15, 0))
+  const today = new Date(2026, 10, 21, 14, 5).getTime()
+  await putRecording({ ...recording, id: 'today', startedAt: today, stoppedAt: today + 38_000 })
+  await putRecording({
+    ...recording,
+    id: 'old',
+    url: 'https://b.com/x',
+    startedAt: new Date(2026, 10, 18, 9, 30).getTime(),
+    stoppedAt: new Date(2026, 10, 18, 9, 32, 5).getTime(),
+  })
+  await putCapturedRequest(request('a', 'today'))
+  await putCapturedRequest(request('b', 'today'))
+  const db = await openDB('tracer')
+  await db.put('snapshots', { id: 's1', recordingId: 'old', url: 'https://b.com/x' })
+  db.close()
   render(<App tabId={3} />)
   openRecordings()
-  const list = await screen.findByRole('list', { name: 'Recordings' })
-  await vi.waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1))
-  await changed({ ...recording, id: 'rec2', name: 'b.com – 31 Oct 2026, 09:00', startedAt: 3e6 })
-  expect(
-    within(list)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent),
-  ).toEqual(['b.com – 31 Oct 2026, 09:00', 'shop.example.com – 30 Oct 2026, 14:05'])
+  await vi.waitFor(() => expect(rows()).toHaveLength(2))
+  const headers = screen.getAllByRole('heading', { level: 3 })
+  expect(headers.map((h) => h.textContent)).toEqual(['Today', 'Nov 18, 2026'])
+  expect(headers[0].classList).toContain('sticky')
+  expect(rows()).toEqual([
+    '14:05shop.example.com38s · 2 requests · 0 snapshots',
+    '09:30b.com2m 5s · 0 requests · 1 snapshot',
+  ])
+})
+
+test('an active Recording shows a live icon and Recording…, and the list follows RECORDING_CHANGED', async () => {
+  render(<App tabId={3} />)
+  openRecordings()
+  await changed(recording)
+  const row = within(screen.getByRole('list', { name: 'Recordings' })).getByRole('listitem')
+  expect(within(row).getByRole('img', { name: 'Recording' })).toBeDefined()
+  expect(row.textContent).toContain('Recording… · 0 requests')
+  await changed({ ...recording, stoppedAt: recording.startedAt + 5000 })
+  expect(within(row).queryByRole('img')).toBeNull()
+  expect(row.textContent).toContain('5s · 0 requests')
+  await changed({ ...recording, id: 'rec2', url: 'https://b.com/', startedAt: 3e6, stoppedAt: 4e6 })
+  expect(rows()).toHaveLength(2)
+})
+
+test('search finds Recordings by captured content, and ArrowDown moves into the list', async () => {
+  await putRecording({ ...recording, stoppedAt: 2e6 })
+  await putRecording({
+    ...recording,
+    id: 'rec2',
+    url: 'https://b.com/',
+    startedAt: 3e6,
+    stoppedAt: 4e6,
+  })
+  await putCapturedRequest({
+    ...request('p', 'rec1'),
+    url: 'https://a.com/g/collect?v=2&en=purchase',
+    query: 'v=2&en=purchase',
+  })
+  render(<App tabId={3} />)
+  openRecordings()
+  await vi.waitFor(() => expect(rows()).toHaveLength(2))
+  const search = screen.getByRole('searchbox', { name: 'Search recordings' })
+  fireEvent.change(search, { target: { value: 'PURCHASE' } })
+  expect(rows()).toHaveLength(1)
+  expect(rows()[0]).toContain('shop.example.com')
+  fireEvent.keyDown(search, { key: 'ArrowDown' })
+  expect(document.activeElement?.closest('li')?.textContent).toContain('shop.example.com')
+})
+
+test('the Recordings tab shows a red icon while this tab records', async () => {
+  render(<App tabId={3} />)
+  const tab = screen.getByRole('tab', { name: 'Recordings' })
+  expect(tab.querySelector('svg')).toBeNull()
+  await changed({ ...recording, tabId: 4 })
+  expect(tab.querySelector('svg')).toBeNull()
+  await changed(recording)
+  expect(tab.querySelector('svg')?.classList).toContain('text-destructive')
 })
 
 test('on a page Tracer cannot record, Record is disabled with the reason, until the tab navigates', async () => {

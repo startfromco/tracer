@@ -112,6 +112,7 @@ export function installFakeChrome() {
           ({ id: tabId, url: 'https://shop.example.com/cart' }) as chrome.tabs.Tab,
       ),
       onUpdated: new FakeEvent(),
+      onRemoved: new FakeEvent(),
     },
     scripting: {
       registerContentScripts: vi.fn(async (_: chrome.scripting.RegisteredContentScript[]) => {}),
