@@ -31,11 +31,8 @@ beforeEach(() => {
 })
 
 const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
-const fromBackground = (message: BackgroundMessage) =>
-  act(async () => {
-    port().peer.postMessage(message)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  })
+/** The panel handles it asynchronously: wait on what it changes, not on time. */
+const fromBackground = (message: BackgroundMessage) => act(() => port().peer.postMessage(message))
 
 const START = new Date(2026, 10, 21, 14, 5, 0).getTime()
 const recording: Recording = {
@@ -147,17 +144,18 @@ test("while recording, this tab's newest request is added live and selected, unl
   render(<App tabId={3} />)
   await openTimeline()
   await capture(request('/one', 1000, 'home'))
-  expect(title()).toBe('/one')
+  await waitFor(() => expect(title()).toBe('/one'))
   await capture(request('/two', 2000, 'home'))
-  expect(items()).toHaveLength(2)
+  await waitFor(() => expect(items()).toHaveLength(2))
   expect(title()).toBe('/two')
   // Another tab's request in the same Recording doesn't take the selection.
   await capture({ ...request('/elsewhere', 3000, 'home'), tabId: 9 })
+  await waitFor(() => expect(items()).toHaveLength(3))
   expect(title()).toBe('/two')
 
   fireEvent.click(within(timelineList()).getAllByRole('option')[0])
   await capture(request('/three', 4000, 'home'))
-  expect(items()).toHaveLength(4)
+  await waitFor(() => expect(items()).toHaveLength(4))
   expect(title()).toBe('/one')
 })
 
@@ -186,7 +184,7 @@ test('starting a Recording opens its timeline', async () => {
   fireEvent.click(record)
   await putRecording({ ...recording, stoppedAt: undefined })
   await fromBackground({ type: 'RECORDING_CHANGED', id: recording.id })
-  const header = screen.getByRole('region', { name: 'Recording' })
+  const header = await screen.findByRole('region', { name: 'Recording' })
   expect(header.textContent).toContain('Recording…')
   expect(screen.getByRole('button', { name: 'Stop recording' })).toBeDefined()
 })
@@ -233,8 +231,8 @@ test('a deleted Recording leaves the panel showing its timeline: back to the lis
   globalThis.indexedDB = new IDBFactory()
   await putRecording({ ...recording, id: 'rec2', url: 'https://other.example.com/' })
   await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
+  const list = await screen.findByRole('list', { name: 'Recordings' })
   expect(screen.queryByRole('region', { name: 'Recording' })).toBeNull()
-  const list = screen.getByRole('list', { name: 'Recordings' })
   expect(list.textContent).toContain('other.example.com')
   expect(list.textContent).not.toContain('shop.example.com')
   expect(screen.getByText("Tracer isn't capturing")).toBeDefined()
@@ -246,6 +244,6 @@ test('a failed delete shows a toast and leaves the Recording in place', async ()
   render(<App tabId={3} />)
   await openTimeline()
   await fromBackground({ type: 'DELETE_FAILED', recordingId: 'rec1' })
-  expect(error).toHaveBeenCalledWith("Couldn't delete the recording")
+  await waitFor(() => expect(error).toHaveBeenCalledWith("Couldn't delete the recording"))
   expect(header()).toBeDefined()
 })

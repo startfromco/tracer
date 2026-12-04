@@ -34,11 +34,8 @@ beforeEach(() => {
 })
 
 const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
-const fromBackground = (message: BackgroundMessage) =>
-  act(async () => {
-    port().peer.postMessage(message)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  })
+/** The panel handles it asynchronously: wait on what it changes, not on time. */
+const fromBackground = (message: BackgroundMessage) => act(() => port().peer.postMessage(message))
 
 const START = new Date(2026, 10, 21, 14, 5, 0).getTime()
 const recording: Recording = {
@@ -114,12 +111,12 @@ test('the timeline warns when Snapshots became unavailable, naming the cause and
 
   await putRecording({ ...recording, snapshots: true, snapshotsUnavailable: 'debugger_attached' })
   await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
-  expect(warning()).toContain('DevTools or another debugger')
+  await waitFor(() => expect(warning()).toContain('DevTools or another debugger'))
   expect(warning()).toContain('Requests are still recorded')
 
   await putRecording({ ...recording, snapshots: true, snapshotsUnavailable: 'canceled_by_user' })
   await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
-  expect(warning()).toContain('debugging bar')
+  await waitFor(() => expect(warning()).toContain('debugging bar'))
   expect(warning()).toContain('whole browser')
   expect(warning()).toContain('Requests are still recorded')
 })
@@ -189,7 +186,7 @@ test('a Snapshot whose Recording is deleted while open shows the missing state',
   await openSnapshot()
   globalThis.indexedDB = new IDBFactory()
   await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
-  expect(viewer().textContent).toContain('recording was deleted')
+  await waitFor(() => expect(viewer().textContent).toContain('recording was deleted'))
   expect(within(viewer()).queryByAltText('Snapshot')).toBeNull()
 })
 

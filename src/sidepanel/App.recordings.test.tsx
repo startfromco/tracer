@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { openDB } from 'idb'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -34,11 +34,8 @@ const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
 /** What the panel sent the background, pings and in-flight listings aside. */
 const commands = () =>
   port().sent.filter((message) => (message as { type: string }).type.endsWith('_RECORDING'))
-const fromBackground = (message: BackgroundMessage) =>
-  act(async () => {
-    port().peer.postMessage(message)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  })
+/** The panel handles it asynchronously: wait on what it changes, not on time. */
+const fromBackground = (message: BackgroundMessage) => act(() => port().peer.postMessage(message))
 
 const openRecordings = () => fireEvent.mouseDown(screen.getByRole('tab', { name: 'Recordings' }))
 const record = () => screen.getByRole('button', { name: 'Record journey' })
@@ -100,7 +97,7 @@ test('active, the control is a destructive Stop recording with an MM:SS timer an
   vi.useFakeTimers({ toFake: ['setInterval', 'Date'] })
   vi.setSystemTime(recording.startedAt + 2000)
   await changed(recording)
-  const stop = screen.getByRole('button', { name: /^Stop recording/ })
+  const stop = await vi.waitFor(() => screen.getByRole('button', { name: /^Stop recording/ }))
   expect(stop.classList).toContain('bg-destructive')
   const status = screen.getByRole('status', { name: 'Recording' })
   expect(status.textContent).toBe('00:02 · 0 requests')
@@ -108,21 +105,24 @@ test('active, the control is a destructive Stop recording with an MM:SS timer an
   expect(status.textContent).toBe('01:05 · 0 requests')
 
   await putCapturedRequest(request('a', 'rec1'))
+  await putCapturedRequest(request('b', 'rec1'))
   await fromBackground({ type: 'REQUEST_CAPTURED', id: 'a' })
-  // Announced twice, counted once.
+  // Announced twice, counted once: messages are handled in order, so b's count settles both.
   await fromBackground({ type: 'REQUEST_CAPTURED', id: 'a' })
-  expect(status.textContent).toBe('01:05 · 1 request')
+  await fromBackground({ type: 'REQUEST_CAPTURED', id: 'b' })
+  await vi.waitFor(() => expect(status.textContent).toBe('01:05 · 2 requests'))
 
   fireEvent.click(stop)
   expect(commands()).toEqual([{ type: 'STOP_RECORDING' }])
   await changed({ ...recording, stoppedAt: recording.startedAt + 70_000 })
-  expect(record()).toBeDefined()
+  await vi.waitFor(() => record())
 })
 
 test("another tab's Recording leaves this tab idle", async () => {
   render(<App tabId={3} />)
   openRecordings()
   await changed({ ...recording, tabId: 4 })
+  await waitFor(() => expect(rows()).toHaveLength(1))
   expect(record()).toBeDefined()
 })
 
@@ -175,23 +175,28 @@ test('a Recording row counts each Snapshot as SNAPSHOT_SAVED announces it', asyn
   })
   await putSnapshot(snapshot('s1'))
   await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's1', recordingId: 'rec1' })
+  await waitFor(() => expect(rows()[0]).toContain('0 requests · 1 snapshot'))
   // Announced twice, counted once.
   await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's1', recordingId: 'rec1' })
-  expect(rows()[0]).toContain('0 requests · 1 snapshot')
+  await putSnapshot(snapshot('s2'))
+  await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's2', recordingId: 'rec1' })
+  await waitFor(() => expect(rows()[0]).toContain('0 requests · 2 snapshots'))
 })
 
 test('an active Recording shows a live icon and Recording…, and the list follows RECORDING_CHANGED', async () => {
   render(<App tabId={3} />)
   openRecordings()
   await changed(recording)
-  const row = within(screen.getByRole('list', { name: 'Recordings' })).getByRole('listitem')
+  const row = await waitFor(() =>
+    within(screen.getByRole('list', { name: 'Recordings' })).getByRole('listitem'),
+  )
   expect(within(row).getByRole('img', { name: 'Recording' })).toBeDefined()
   expect(row.textContent).toContain('Recording… · 0 requests')
   await changed({ ...recording, stoppedAt: recording.startedAt + 5000 })
+  await waitFor(() => expect(row.textContent).toContain('5s · 0 requests'))
   expect(within(row).queryByRole('img')).toBeNull()
-  expect(row.textContent).toContain('5s · 0 requests')
   await changed({ ...recording, id: 'rec2', url: 'https://b.com/', startedAt: 3e6, stoppedAt: 4e6 })
-  expect(rows()).toHaveLength(2)
+  await waitFor(() => expect(rows()).toHaveLength(2))
 })
 
 test('search finds Recordings by captured content, and ArrowDown moves into the list', async () => {
@@ -222,11 +227,13 @@ test('search finds Recordings by captured content, and ArrowDown moves into the 
 test('the Recordings tab shows a red icon while this tab records', async () => {
   render(<App tabId={3} />)
   const tab = screen.getByRole('tab', { name: 'Recordings' })
+  openRecordings()
   expect(tab.querySelector('svg')).toBeNull()
   await changed({ ...recording, tabId: 4 })
+  await waitFor(() => expect(rows()).toHaveLength(1))
   expect(tab.querySelector('svg')).toBeNull()
   await changed(recording)
-  expect(tab.querySelector('svg')?.classList).toContain('text-destructive')
+  await waitFor(() => expect(tab.querySelector('svg')?.classList).toContain('text-destructive'))
 })
 
 test('screen readers hear that this tab records, and the tab keeps its Recordings name', async () => {
@@ -234,6 +241,7 @@ test('screen readers hear that this tab records, and the tab keeps its Recording
   const tab = screen.getByRole('tab', { name: 'Recordings' })
   expect(tab.getAttribute('aria-describedby')).toBeNull()
   await changed(recording)
+  await waitFor(() => expect(tab.getAttribute('aria-describedby')).not.toBeNull())
   expect(screen.getByRole('tab', { name: 'Recordings' })).toBe(tab)
   const description = document.getElementById(tab.getAttribute('aria-describedby') ?? '')
   expect(description?.textContent).toBe('This tab is recording')
@@ -288,7 +296,7 @@ test('a failed start shows an inline error with Retry and Dismiss', async () => 
   expect(screen.queryByRole('alert')).toBeNull()
 
   await fromBackground({ type: 'RECORDING_FAILED', command: 'STOP_RECORDING' })
-  expect(screen.getByRole('alert').textContent).toContain("Couldn't stop the recording")
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't stop the recording")
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
   expect(screen.queryByRole('alert')).toBeNull()
   expect(commands()).toHaveLength(1)
@@ -304,10 +312,13 @@ test('requests in a Recording, saved or in flight, stay out of the Requests tab'
     type: 'IN_FLIGHT_CHANGED',
     requests: [request('pending', 'rec1'), request('open')],
   })
-  const rows = within(screen.getByRole('listbox', { name: 'Captured requests' })).getAllByRole(
-    'option',
-  )
-  expect(rows.map((row) => row.getAttribute('data-id')).sort()).toEqual(['loose', 'open'])
+  const ids = () =>
+    within(screen.getByRole('listbox', { name: 'Captured requests' }))
+      .queryAllByRole('option')
+      .map((row) => row.getAttribute('data-id'))
+      .sort()
+  // The in-flight listing comes last, so once it shows, every message has been handled.
+  await waitFor(() => expect(ids()).toEqual(['loose', 'open']))
 })
 
 test('in the narrow overlay Escape clears a Recordings search first, then closes the overlay', async () => {
