@@ -1,5 +1,5 @@
 import { ChevronRight, Search } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import {
   type ConsoleBuffer,
   type ConsoleEntry,
@@ -52,6 +52,7 @@ export function ConsolePage({
   const visible = entries.filter(
     (entry) => levels.has(entry.level) && consoleEntryMatches(entry, search),
   )
+  const { list, unseen, onScroll, jumpToLatest } = useFollowLatest(entries, visible)
   return (
     <SecondaryView
       title="Console"
@@ -107,7 +108,12 @@ export function ConsolePage({
       {entries.length === 0 ? (
         <p className="text-muted-foreground">No console messages yet</p>
       ) : (
-        <ol className="divide-y border-y">
+        // shortcut: the height leaves room for the header, search and chips; measure it if notices grow.
+        <ol
+          ref={list}
+          onScroll={onScroll}
+          className="max-h-[calc(100vh-8rem)] divide-y overflow-y-auto border-y"
+        >
           {visible.map((entry, i) => (
             <Fragment key={entry.id}>
               {i > 0 && visible[i - 1].pageUrl !== entry.pageUrl && (
@@ -122,6 +128,11 @@ export function ConsolePage({
             </Fragment>
           ))}
         </ol>
+      )}
+      {unseen > 0 && (
+        <Button variant="outline" className="mt-1 w-full" onClick={jumpToLatest}>
+          Jump to latest ({unseen} new)
+        </Button>
       )}
     </SecondaryView>
   )
@@ -200,4 +211,36 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
       )}
     </li>
   )
+}
+
+/** How close to the bottom still counts as at the bottom (SOURCE §13.3). */
+const PINNED_PX = 24
+
+/** Keeps the list at its bottom while the user is there; otherwise counts the visible entries that arrive. */
+function useFollowLatest(entries: ConsoleEntry[], visible: ConsoleEntry[]) {
+  const list = useRef<HTMLOListElement>(null)
+  const pinned = useRef(true)
+  // Every id the list has had, so a filter change that reveals old entries counts none as new.
+  const seen = useRef(new Set<string>())
+  const [unseen, setUnseen] = useState(0)
+  useLayoutEffect(() => {
+    const arrived = visible.filter(({ id }) => !seen.current.has(id)).length
+    seen.current = new Set(entries.map(({ id }) => id))
+    const element = list.current
+    if (!element) return
+    if (pinned.current) element.scrollTop = element.scrollHeight
+    else if (arrived > 0) setUnseen((count) => count + arrived)
+  }, [entries, visible])
+  const onScroll = () => {
+    const element = list.current
+    if (!element) return
+    pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight <= PINNED_PX
+    if (pinned.current) setUnseen(0)
+  }
+  const jumpToLatest = () => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight
+    pinned.current = true
+    setUnseen(0)
+  }
+  return { list, unseen, onScroll, jumpToLatest }
 }

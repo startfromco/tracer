@@ -289,3 +289,41 @@ test('an ordinary tab shows no notice', async () => {
   await openWith([entry('a', 'boom')])
   expect(within(consoleView()).queryByText(BLOCKED)).toBeNull()
 })
+
+/** jsdom does no layout: give the list a 1000px scroll height in a 200px box, scrolled to `top`. */
+const scrollList = (top: number) => {
+  const list = within(consoleView()).getByRole('list')
+  Object.defineProperty(list, 'scrollHeight', { value: 1000, configurable: true })
+  Object.defineProperty(list, 'clientHeight', { value: 200, configurable: true })
+  list.scrollTop = top
+  fireEvent.scroll(list)
+  return list
+}
+const add = (e: ConsoleEntry) =>
+  fromBackground({ type: 'CONSOLE_ENTRY_ADDED', entry: e, truncated: false })
+const jump = () => within(consoleView()).queryByRole('button', { name: /^Jump to latest/ })
+
+test('within 24px of the bottom, the list follows new entries', async () => {
+  await openWith([entry('a', 'first')])
+  const list = scrollList(776)
+  add(entry('b', 'second'))
+  await vi.waitFor(() => expect(within(consoleView()).getByText('second')).toBeDefined())
+  expect(list.scrollTop).toBe(1000)
+  expect(jump()).toBeNull()
+})
+
+test('scrolled up, new matching entries are counted on "Jump to latest", which scrolls down', async () => {
+  await openWith([entry('a', 'first')])
+  const list = scrollList(775)
+  add(entry('b', 'second'))
+  add(entry('c', 'hidden warning', { level: 'warn' }))
+  add(entry('d', 'third'))
+  add(entry('b', 'second', { count: 2 }))
+  await vi.waitFor(() => expect(jump()?.textContent).toBe('Jump to latest (2 new)'))
+  expect(list.scrollTop).toBe(775)
+  fireEvent.click(within(consoleView()).getByRole('button', { name: /^Warnings/ }))
+  expect(jump()?.textContent).toBe('Jump to latest (2 new)')
+  fireEvent.click(jump() as HTMLElement)
+  expect(list.scrollTop).toBe(1000)
+  expect(jump()).toBeNull()
+})
