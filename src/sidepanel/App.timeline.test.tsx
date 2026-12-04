@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import { beforeEach, expect, test } from 'vitest'
+import { toast } from 'sonner'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { BackgroundMessage } from '../domain/messages'
 import type { Recording } from '../domain/recording'
@@ -218,4 +219,33 @@ test('Delete recording confirms inline; Cancel keeps it and Delete asks the back
   fireEvent.click(deleteButton())
   fireEvent.click(within(header()).getByRole('button', { name: 'Delete' }))
   expect(deletes()).toEqual([{ type: 'DELETE_RECORDING', id: 'rec1' }])
+})
+
+test('a deleted Recording leaves the panel showing its timeline: back to the list without it, details empty', async () => {
+  await putRecording(recording)
+  await putRecording({ ...recording, id: 'rec2', url: 'https://other.example.com/' })
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  render(<App tabId={3} />)
+  await openTimeline()
+  fireEvent.click(await within(timelineList()).findByRole('option'))
+  expect(title()).toBe('/home-hit')
+  // The background has already deleted it when it says so.
+  globalThis.indexedDB = new IDBFactory()
+  await putRecording({ ...recording, id: 'rec2', url: 'https://other.example.com/' })
+  await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
+  expect(screen.queryByRole('region', { name: 'Recording' })).toBeNull()
+  const list = screen.getByRole('list', { name: 'Recordings' })
+  expect(list.textContent).toContain('other.example.com')
+  expect(list.textContent).not.toContain('shop.example.com')
+  expect(screen.getByText("Tracer isn't capturing")).toBeDefined()
+})
+
+test('a failed delete shows a toast and leaves the Recording in place', async () => {
+  const error = vi.spyOn(toast, 'error')
+  await putRecording(recording)
+  render(<App tabId={3} />)
+  await openTimeline()
+  await fromBackground({ type: 'DELETE_FAILED', recordingId: 'rec1' })
+  expect(error).toHaveBeenCalledWith("Couldn't delete the recording")
+  expect(header()).toBeDefined()
 })
