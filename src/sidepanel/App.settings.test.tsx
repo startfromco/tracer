@@ -105,3 +105,33 @@ test('denying the permissions explains why and leaves Focus Mode off', async () 
   expect(focusMode().getAttribute('aria-checked')).toBe('false')
   expect(await storedSettings()).toBeUndefined()
 })
+
+const extension = (info: Partial<chrome.management.ExtensionInfo>) =>
+  ({
+    type: 'extension',
+    enabled: true,
+    mayDisable: true,
+    ...info,
+  }) as chrome.management.ExtensionInfo
+
+test('with Focus Mode on, Settings lists the enabled extensions it may turn off, alphabetically', async () => {
+  vi.mocked(chrome.management.getAll).mockResolvedValue([
+    extension({ id: 'pw', name: 'Passwords' }),
+    extension({ id: 'tracer-test-id', name: 'Tracer' }),
+    extension({ id: 'ad', name: 'Ad Blocker' }),
+    extension({ id: 'off', name: 'Already Off', enabled: false }),
+    extension({ id: 'policy', name: 'Company Policy', mayDisable: false }),
+    extension({ id: 'theme', name: 'Dark Theme', type: 'theme' }),
+  ])
+  await chrome.storage.local.set({ recordingSettings: { focusMode: true } })
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  const group = await screen.findByRole('group', { name: 'Keep enabled during Focus Mode' })
+  await vi.waitFor(() =>
+    expect(
+      within(group)
+        .getAllByRole('checkbox')
+        .map((box) => box.closest('label')?.textContent),
+    ).toEqual(['Ad Blocker', 'Passwords']),
+  )
+})

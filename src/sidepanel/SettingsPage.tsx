@@ -61,6 +61,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           disabled={!settings}
           onCheckedChange={setFocusMode}
         />
+        {settings?.focusMode && <FocusModeExclusions />}
         {denied && (
           <p role="alert" className="mt-2 border border-destructive p-2 text-xs">
             Focus Mode needs permission to manage your extensions and site notifications. It stays
@@ -98,5 +99,41 @@ function SettingSwitch(props: {
         <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
       </Switch.Root>
     </div>
+  )
+}
+
+/** The extensions Focus Mode may turn off (SOURCE §11.4), each with a box to keep it on. */
+function FocusModeExclusions() {
+  const [extensions, setExtensions] = useState<chrome.management.ExtensionInfo[]>([])
+  useEffect(() => {
+    void chrome.management
+      .getAll()
+      .then((all) =>
+        setExtensions(
+          all
+            .filter(
+              (ext) =>
+                ext.type === 'extension' &&
+                ext.enabled &&
+                ext.mayDisable &&
+                ext.id !== chrome.runtime.id,
+            )
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        ),
+      )
+      .catch(() => setExtensions([]))
+  }, [])
+  return (
+    <fieldset className="mt-2 bg-muted p-2">
+      <legend className="float-left mb-1 w-full font-semibold">
+        Keep enabled during Focus Mode
+      </legend>
+      {extensions.map((ext) => (
+        <label key={ext.id} className="flex items-center gap-2 py-0.5">
+          <span className="flex-1 truncate">{ext.name}</span>
+          <input type="checkbox" className="shrink-0" />
+        </label>
+      ))}
+    </fieldset>
   )
 }
