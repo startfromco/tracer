@@ -73,3 +73,58 @@ test('the file says GA comparison is not yet supported', () => {
   expect(html([])).toContain('GA4 comparison is not yet supported.')
   expect(html([adobe('pageName=Home')])).toContain('GA4 comparison is not yet supported.')
 })
+
+test('rows are one per parameter, alphabetical by display key', () => {
+  const page = html([adobe('v2=b&pageName=Home&c1=x'), adobe('v1=a&pageName=Cart')])
+  const keys = [...new DOMParser().parseFromString(page, 'text/html').querySelectorAll('tbody tr')]
+  expect(keys.map((row) => row.getAttribute('data-key'))).toEqual([
+    'eVar1',
+    'eVar2',
+    'pageName',
+    'prop1',
+  ])
+})
+
+test('cells read Baseline, Same, Added, Changed, Removed and Not sent against the previous Hit', () => {
+  const page = html([
+    adobe('pageName=Home&v1=a&v2=keep&v3=gone'),
+    adobe('pageName=Cart&v1=a&v2=keep&v4=new'),
+  ])
+  expect(cell(page, 'eVar1', 1)).toBe('Baseline a')
+  expect(cell(page, 'eVar1', 2)).toBe('Same a')
+  expect(cell(page, 'pageName', 2)).toBe('~ Changed Cart was: Home')
+  expect(cell(page, 'eVar4', 2)).toBe('+ Added new')
+  expect(cell(page, 'eVar3', 2)).toBe('− Removed Not sent was: gone')
+  expect(cell(page, 'eVar4', 1)).toBe('—')
+  expect(cell(page, 'eVar3', 3)).toBeUndefined()
+})
+
+test('a changed value is struck through, cut to 40 characters, with the full value on hover', () => {
+  const long = 'x'.repeat(50)
+  const page = html([adobe(`v1=${long}`), adobe('v1=short')])
+  const was = new DOMParser()
+    .parseFromString(page, 'text/html')
+    .querySelector('tr[data-key="eVar1"] td:nth-of-type(2) s')
+  expect(was?.textContent).toBe(`was: ${'x'.repeat(40)}…`)
+  expect(was?.getAttribute('title')).toBe(long)
+})
+
+test('each Hit is compared with the previous Hit of the same report suite', () => {
+  const page = html([
+    adobe('v1=a', '/b/ss/ShopProd/1/s1'),
+    adobe('v1=b', '/b/ss/other/1/s2'),
+    adobe('v1=a', '/b/ss/shopprod/1/s3'),
+  ])
+  expect(cell(page, 'eVar1', 2)).toBe('Baseline b')
+  expect(cell(page, 'eVar1', 3)).toBe('Same a')
+})
+
+test('the suite comes from the rsid parameter, and several suites are matched lower-cased and sorted', () => {
+  const page = html([adobe('rsid=B,a&v1=x', '/collect'), adobe('v1=x', '/b/ss/A,b/1/s2')])
+  expect(cell(page, 'eVar1', 2)).toBe('Same x')
+})
+
+test('a Hit with an unknown suite is a Baseline', () => {
+  const page = html([adobe('v1=x', '/collect'), adobe('v1=x', '/collect')])
+  expect(cell(page, 'eVar1', 2)).toBe('Baseline x')
+})

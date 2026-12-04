@@ -2,6 +2,7 @@
 
 import type { CapturedRequest } from './captured-request'
 import { requestPayload } from './captured-request'
+import { safeDecode } from './hit'
 import type { Recording } from './recording'
 import { recordingHost } from './recording-list'
 import { esc, STYLES } from './timeline-export'
@@ -17,6 +18,8 @@ export interface AnalyticsComparisonInput {
 
 interface Column {
   event: DecodedEvent
+  /** Lower-cased, sorted report suites joined by commas; undefined when unknown. */
+  suite?: string
 }
 
 /** The Analytics Comparison: no script, no external resource, every interpolated value escaped. */
@@ -27,12 +30,15 @@ export function analyticsComparisonHtml({
 }: AnalyticsComparisonInput): string {
   const columns: Column[] = [...requests]
     .sort((a, b) => a.sentAt - b.sentAt)
-    .filter((request) => requestVendor(request)?.id === 'adobe')
-    .flatMap((request) =>
-      requestVendor(request)!
-        .decode(requestPayload(request))
-        .map((event) => ({ event })),
-    )
+    .flatMap((request) => {
+      const vendor = requestVendor(request)
+      if (vendor?.id !== 'adobe') return []
+      const pathSuite = /\/b\/ss\/([^/]+)\//.exec(request.url)?.[1]
+      return vendor.decode(requestPayload(request)).map((event) => {
+        const raw = pathSuite ?? event.params.find((p) => p.key === 'rsid')?.decodedValue
+        return { event, suite: raw && suiteKey(raw) }
+      })
+    })
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -54,7 +60,51 @@ ${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' 
 `
 }
 
+/** `B,a` and `a,b` are the same suites. */
+const suiteKey = (raw: string) =>
+  safeDecode(raw)
+    .toLowerCase()
+    .split(',')
+    .map((suite) => suite.trim())
+    .filter(Boolean)
+    .sort()
+    .join(',') || undefined
+
+/** The earlier Hit each column is compared with: the previous Hit of the same suite. */
+const previousOf = (columns: Column[]) =>
+  columns.map(({ suite }, i) =>
+    suite === undefined
+      ? undefined
+      : columns
+          .slice(0, i)
+          .reverse()
+          .find((earlier) => earlier.suite === suite),
+  )
+
+const paramValue = (column: Column | undefined, key: string) =>
+  column?.event.params.find((p) => p.displayKey === key)?.decodedValue
+
+function cellHtml(
+  value: string | undefined,
+  previous: Column | undefined,
+  was: string | undefined,
+) {
+  if (value === undefined && was === undefined) return '<td class="none">—</td>'
+  if (previous === undefined)
+    return `<td><span class="tag">Baseline</span> ${esc(value ?? '')}</td>`
+  if (value === undefined)
+    return `<td class="removed"><span class="tag">− Removed</span> Not sent ${wasHtml(was ?? '')}</td>`
+  if (was === undefined)
+    return `<td class="added"><span class="tag">+ Added</span> ${esc(value)}</td>`
+  if (value === was) return `<td class="same"><span class="tag">Same</span> ${esc(value)}</td>`
+  return `<td class="changed"><span class="tag">~ Changed</span> ${esc(value)} ${wasHtml(was)}</td>`
+}
+
+const wasHtml = (was: string) =>
+  `<s title="${esc(was)}">was: ${esc(was.length > 40 ? `${was.slice(0, 40)}…` : was)}</s>`
+
 function tableHtml(columns: Column[]) {
+  const previous = previousOf(columns)
   const keys = [
     ...new Set(columns.flatMap(({ event }) => event.params.map((p) => p.displayKey))),
   ].sort()
@@ -63,10 +113,9 @@ function tableHtml(columns: Column[]) {
     .map(
       (key) =>
         `<tr data-key="${esc(key)}"><th>${esc(key)}</th>${columns
-          .map(({ event }) => {
-            const value = event.params.find((p) => p.displayKey === key)?.decodedValue
-            return `<td>${value === undefined ? '—' : esc(value)}</td>`
-          })
+          .map((column, i) =>
+            cellHtml(paramValue(column, key), previous[i], paramValue(previous[i], key)),
+          )
           .join('')}</tr>`,
     )
     .join('')
@@ -79,4 +128,10 @@ body{max-width:none}
 table{margin-top:8px;border-collapse:collapse;font-size:12px}
 th,td{border:1px solid var(--border);padding:2px 6px;text-align:left;vertical-align:top;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-width:320px;word-break:break-all}
 thead th{background:var(--surface-sunken)}
+.tag{margin-right:4px;padding:0 4px;background:var(--surface-sunken);font-family:system-ui,sans-serif}
+.added .tag{background:var(--primary-tint);color:var(--primary)}
+.changed .tag{background:var(--primary);color:var(--surface)}
+.removed .tag{background:var(--destructive);color:var(--surface)}
+.none,s{color:var(--text-muted)}
+s{display:block}
 `
