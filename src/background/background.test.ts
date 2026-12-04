@@ -14,7 +14,7 @@ import {
   listSnapshots,
   putCapturedRequest,
 } from '../storage/db'
-import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { EXTENSION_ID, FAKE_PNG, type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { startBackground } from './background'
 
 let fake: ReturnType<typeof installFakeChrome>
@@ -892,9 +892,25 @@ describe('Recordings', () => {
       panel.peer.sent.filter(
         (message) => (message as { type: string }).type === 'SNAPSHOT_SAVED',
       ) as { id: string; recordingId: string }[]
+    /** Waits without moving fake time, which vi.waitFor would. */
+    async function until(done: () => boolean) {
+      for (let turns = 0; !done(); turns++) {
+        if (turns > 1000) throw new Error('timed out')
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+    }
+    /** Sends `message` at `now` and waits for the background's answer. */
+    async function send(panel: FakePort, message: unknown, now = 10_000) {
+      vi.spyOn(Date, 'now').mockReturnValue(now)
+      const before = changes(panel).length
+      panel.postMessage(message)
+      await until(() => changes(panel).length > before)
+      return changes(panel).at(-1) as { id: string }
+    }
     /** Waits for `count` SNAPSHOT_SAVED in all, then gives the Recording's Snapshots. */
     async function snapshotsSaved(panel: FakePort, recordingId: string, count: number) {
-      await vi.waitFor(() => expect(saves(panel)).toHaveLength(count))
+      await until(() => saves(panel).length >= count)
+      expect(saves(panel)).toHaveLength(count)
       return listSnapshots(recordingId)
     }
 
@@ -903,8 +919,8 @@ describe('Recordings', () => {
 
     test('with Record Snapshots off, the debugger is never attached', async () => {
       const panel = fake.connect(monitorPortName(5))
-      await command(panel, START)
-      await command(panel, STOP)
+      await send(panel, START)
+      await send(panel, STOP)
       vi.advanceTimersByTime(10_000)
       expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()
     })
@@ -912,15 +928,46 @@ describe('Recordings', () => {
     test('Start attaches the debugger to the tab and Stop detaches it', async () => {
       await snapshotsOn(true)
       const panel = fake.connect(monitorPortName(5))
-      await command(panel, START)
+      await send(panel, START)
       expect(fake.chrome.debugger.attach).toHaveBeenCalledWith(tab5, '1.3')
-      await command(panel, STOP)
+      await send(panel, STOP)
       expect(fake.chrome.debugger.detach).toHaveBeenCalledWith(tab5)
+    })
+
+    test('Start takes a full-page Snapshot once the tab settles, saves it and tells every panel', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      const { id } = await send(panel, START, 10_000)
+      vi.advanceTimersByTime(499)
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(fake.chrome.debugger.sendCommand).toHaveBeenCalledWith(
+        tab5,
+        'Page.captureScreenshot',
+        {
+          format: 'png',
+          fromSurface: true,
+          captureBeyondViewport: true,
+        },
+      )
+      const [snapshot] = await snapshotsSaved(panel, id, 1)
+      expect(saves(other)).toEqual([{ type: 'SNAPSHOT_SAVED', id: snapshot.id, recordingId: id }])
+      expect(snapshot).toMatchObject({
+        recordingId: id,
+        url: 'https://shop.example.com/cart',
+        at: 10_000,
+        width: 800,
+        height: 2000,
+      })
+      const png = new Uint8Array(await snapshot.png.arrayBuffer())
+      expect(btoa(String.fromCharCode(...png))).toBe(FAKE_PNG)
+      expect(snapshot.png.type).toBe('image/png')
     })
 
     test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
       const panel = fake.connect(monitorPortName(5))
-      await command(panel, START)
+      await send(panel, START)
       await snapshotsOn(true)
       vi.advanceTimersByTime(10_000)
       expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()

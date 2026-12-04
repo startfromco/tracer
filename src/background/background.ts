@@ -168,7 +168,10 @@ export function startBackground(): void {
   // Every Recording this worker started, so a request sent before Stop that completes later is still tagged.
   // shortcut: lost when the service worker restarts; recovery is #44.
   const recordings: Recording[] = []
-  const snapshots = createSnapshots()
+  const snapshots = createSnapshots(
+    async (tabId, at) => visitAt(await landings, tabId, at),
+    ({ id, recordingId }) => tellAll({ type: 'SNAPSHOT_SAVED', id, recordingId }),
+  )
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
