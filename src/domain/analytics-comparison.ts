@@ -1,0 +1,167 @@
+// The Analytics Comparison export (SOURCE.md §12.1, §12.3): every Adobe Hit side by side.
+
+import type { CapturedRequest } from './captured-request'
+import { requestPayload } from './captured-request'
+import { detectValueType, safeDecode } from './hit'
+import type { Recording } from './recording'
+import { recordingHost } from './recording-list'
+import { esc, STYLES } from './timeline-export'
+import type { DecodedEvent } from './vendor'
+import { requestVendor } from './vendors'
+
+export interface AnalyticsComparisonInput {
+  recording: Recording
+  /** Saved Captured Requests only: In-flight Requests are never exported. */
+  requests: CapturedRequest[]
+  exportedAt: number
+}
+
+interface Column {
+  event: DecodedEvent
+  /** Lower-cased, sorted report suites joined by commas; undefined when unknown. */
+  suite?: string
+}
+
+/** The Analytics Comparison: no script, no external resource, every interpolated value escaped. */
+export function analyticsComparisonHtml({
+  recording,
+  requests,
+  exportedAt,
+}: AnalyticsComparisonInput): string {
+  const columns: Column[] = [...requests]
+    .sort((a, b) => a.sentAt - b.sentAt)
+    .flatMap((request) => {
+      const vendor = requestVendor(request)
+      if (vendor?.id !== 'adobe') return []
+      const pathSuite = /\/b\/ss\/([^/]+)\//.exec(request.url)?.[1]
+      return vendor.decode(requestPayload(request)).map((event) => {
+        const raw = pathSuite ?? event.params.find((p) => p.key === 'rsid')?.decodedValue
+        return { event, suite: raw && suiteKey(raw) }
+      })
+    })
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(`Tracer – ${recording.name} – Analytics`)}</title>
+<style>${STYLES}${COMPARISON_STYLES}</style>
+</head>
+<body>
+<header>
+<h1>${esc(recordingHost(recording))}</h1>
+<p class="muted">${esc(`Adobe Hits compared · Exported ${new Date(exportedAt).toLocaleString()}`)}</p>
+<p class="notice">GA4 comparison is not yet supported.</p>
+</header>
+${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : tableHtml(columns)}
+</body>
+</html>
+`
+}
+
+/** `B,a` and `a,b` are the same suites. */
+const suiteKey = (raw: string) =>
+  safeDecode(raw)
+    .toLowerCase()
+    .split(',')
+    .map((suite) => suite.trim())
+    .filter(Boolean)
+    .sort()
+    .join(',') || undefined
+
+/** The earlier Hit each column is compared with: the previous Hit of the same suite. */
+const previousOf = (columns: Column[]) =>
+  columns.map(({ suite }, i) =>
+    suite === undefined
+      ? undefined
+      : columns
+          .slice(0, i)
+          .reverse()
+          .find((earlier) => earlier.suite === suite),
+  )
+
+const paramValue = (column: Column | undefined, key: string) =>
+  column?.event.params.find((p) => p.displayKey === key)?.decodedValue
+
+function cellHtml(
+  value: string | undefined,
+  previous: Column | undefined,
+  was: string | undefined,
+) {
+  if (value === undefined && was === undefined) return '<td class="none">—</td>'
+  if (previous === undefined)
+    return `<td><span class="tag">Baseline</span> ${valueHtml(value ?? '')}</td>`
+  if (value === undefined)
+    return `<td class="removed"><span class="tag">− Removed</span> Not sent ${wasHtml(was ?? '')}</td>`
+  if (was === undefined)
+    return `<td class="added"><span class="tag">+ Added</span> ${valueHtml(value)}</td>`
+  if (sameValue(value, was))
+    return `<td class="same"><span class="tag">Same</span> ${valueHtml(value)}</td>`
+  return `<td class="changed"><span class="tag">~ Changed</span> ${valueHtml(value)} ${wasHtml(was)}</td>`
+}
+
+/** Strings compare literally; JSON compares ignoring object key order (SOURCE.md §12.3). */
+const sameValue = (a: string, b: string) =>
+  a === b || (canonicalJson(a) ?? a) === (canonicalJson(b) ?? b)
+
+/** The value re-serialised with sorted object keys, or undefined when it isn't JSON. */
+function canonicalJson(value: string) {
+  if (detectValueType(value).type !== 'json') return undefined
+  const sorted = (node: unknown): unknown =>
+    Array.isArray(node)
+      ? node.map(sorted)
+      : node !== null && typeof node === 'object'
+        ? Object.fromEntries(
+            Object.entries(node)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, child]) => [key, sorted(child)]),
+          )
+        : node
+  // A leading marker keeps a JSON value from ever equalling a plain string.
+  return `json:${JSON.stringify(sorted(JSON.parse(value)))}`
+}
+
+/** Long or multi-line values collapse into an expandable `<details>`. */
+const valueHtml = (value: string) =>
+  value.length > 80 || value.includes('\n')
+    ? `<details><summary>${esc(`${value.split('\n')[0].slice(0, 40)}…`)}</summary><pre>${esc(value)}</pre></details>`
+    : esc(value)
+
+const wasHtml = (was: string) =>
+  `<s title="${esc(was)}">was: ${esc(was.length > 40 ? `${was.slice(0, 40)}…` : was)}</s>`
+
+function tableHtml(columns: Column[]) {
+  const previous = previousOf(columns)
+  const keys = [
+    ...new Set(columns.flatMap(({ event }) => event.params.map((p) => p.displayKey))),
+  ].sort()
+  const head = columns.map(({ event }, i) => `<th>#${i + 1} ${esc(event.name)}</th>`).join('')
+  const rows = keys
+    .map(
+      (key) =>
+        `<tr data-key="${esc(key)}"><th>${esc(key)}</th>${columns
+          .map((column, i) =>
+            cellHtml(paramValue(column, key), previous[i], paramValue(previous[i], key)),
+          )
+          .join('')}</tr>`,
+    )
+    .join('')
+  return `<table><thead><tr><th>Parameter</th>${head}</tr></thead><tbody>${rows}</tbody></table>`
+}
+
+const COMPARISON_STYLES = `
+body{max-width:none}
+.card{margin-top:8px;padding:12px;border:1px solid var(--border);color:var(--text-muted)}
+table{margin-top:8px;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid var(--border);padding:2px 6px;text-align:left;vertical-align:top;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-width:320px;word-break:break-all}
+thead th{background:var(--surface-sunken)}
+.tag{margin-right:4px;padding:0 4px;background:var(--surface-sunken);font-family:system-ui,sans-serif}
+.added .tag{background:var(--primary-tint);color:var(--primary)}
+.changed .tag{background:var(--primary);color:var(--surface)}
+.removed .tag{background:var(--destructive);color:var(--surface)}
+.none,s{color:var(--text-muted)}
+td details{margin:0;border:0}
+td summary{padding:0}
+s{display:block}
+`

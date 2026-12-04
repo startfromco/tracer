@@ -67,10 +67,10 @@ const request = (id: string, offset: number): CapturedRequest => ({
   requestHeaders: [{ name: 'Cookie', value: 'sid=secret-cookie' }],
 })
 
-const openTimeline = async () => {
+const openTimeline = async (row: RegExp = /saved-hit/) => {
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Recordings' }))
   fireEvent.click(await screen.findByRole('button', { name: /shop\.example\.com/ }))
-  await screen.findByRole('option', { name: /saved-hit/ })
+  await screen.findByRole('option', { name: row })
 }
 const openExport = () => {
   const header = screen.getByRole('region', { name: 'Recording' })
@@ -161,4 +161,23 @@ test('choosing Analytics Data saves the GA4 and Adobe events as named JSON, In-f
   expect(data.pages.flatMap((page: { events: { name: string }[] }) => page.events)).toEqual([
     expect.objectContaining({ name: 'page_view', vendor: 'ga' }),
   ])
+})
+
+test('choosing Analytics Comparison saves the Adobe Hits compared in a named HTML file', async () => {
+  await putRecording(recording)
+  await putCapturedRequest({
+    ...request('saved-hit', 1_000),
+    url: 'https://shop.sc.omtrdc.net/b/ss/shopprod/1/s1?pageName=Home&v1=first',
+    query: 'pageName=Home&v1=first',
+  })
+  render(<App tabId={3} />)
+  await openTimeline(/Home/)
+  const dialog = openExport()
+  fireEvent.click(within(dialog).getByRole('radio', { name: /Analytics Comparison/ }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }))
+  await waitFor(() => expect(downloads).toHaveLength(1))
+  expect(downloads[0].name).toBe('tracer-shop.example.com-2026-11-21-1405-analytics.html')
+  const html = await downloads[0].text
+  expect(html).toContain('data-key="eVar1"')
+  expect(html).toContain('Baseline')
 })

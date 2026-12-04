@@ -1,0 +1,164 @@
+import { expect, test } from 'vitest'
+import { analyticsComparisonHtml } from './analytics-comparison'
+import type { CapturedRequest } from './captured-request'
+import type { Recording } from './recording'
+import { exportFilename } from './timeline-export'
+
+const START = new Date(2026, 10, 21, 9, 5, 0).getTime()
+const recording: Recording = {
+  id: 'rec1',
+  tabId: 3,
+  url: 'https://shop.example.com/cart',
+  name: 'shop.example.com – 21 Nov 2026, 09:05',
+  startedAt: START,
+  stoppedAt: START + 125_000,
+}
+
+let nextId = 0
+/** An Adobe Hit request carrying `query`, sent to `path` on the Adobe collection host. */
+const adobe = (query: string, path = '/b/ss/shopprod/1/JS-2.22.0/s123'): CapturedRequest => ({
+  id: `hit${++nextId}`,
+  tabId: 3,
+  method: 'GET',
+  url: `https://shop.sc.omtrdc.net${path}?${query}`,
+  query,
+  sentAt: START + nextId * 1_000,
+  matchedPattern: 'omtrdc.net',
+  resourceType: 'image',
+  recordingId: 'rec1',
+})
+
+const html = (requests: CapturedRequest[]) =>
+  analyticsComparisonHtml({ recording, requests, exportedAt: START + 200_000 })
+
+/** The text of the cell in the row for `key`, column `n` (1-based), tags stripped. */
+const cell = (page: string, key: string, n: number) => {
+  const row = new DOMParser()
+    .parseFromString(page, 'text/html')
+    .querySelector(`tr[data-key="${key}"]`)
+  return row?.querySelectorAll('td')[n - 1]?.textContent?.replace(/\s+/g, ' ').trim()
+}
+
+test('the file is named with the -analytics.html suffix', () => {
+  expect(exportFilename(recording, '-analytics.html')).toBe(
+    'tracer-shop.example.com-2026-11-21-0905-analytics.html',
+  )
+})
+
+test('the file runs no script, loads nothing and carries the comparison CSP', () => {
+  const page = html([adobe('pageName=Home&v1=a')])
+  expect(page).toMatch(/^<!doctype html>/i)
+  expect(page).not.toMatch(/<script/i)
+  expect(page).toContain(
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`,
+  )
+  expect(page).not.toMatch(/(src|href)="/)
+})
+
+test('every interpolated value is escaped', () => {
+  const evil = encodeURIComponent('<img src=x onerror="alert(1)">')
+  const page = html([adobe(`pageName=${evil}&v1=${evil}`), adobe(`pageName=Home&v1=b`)])
+  expect(page).not.toContain('<img')
+  expect(page).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
+})
+
+test('a Recording with no Adobe Hits shows an empty-state card', () => {
+  const ga = { ...adobe('v=2&en=page_view'), url: 'https://www.google-analytics.com/g/collect' }
+  const page = html([ga])
+  expect(page).toContain('No Adobe Hits in this Recording.')
+  expect(page).not.toContain('<table')
+})
+
+test('the file says GA comparison is not yet supported', () => {
+  expect(html([])).toContain('GA4 comparison is not yet supported.')
+  expect(html([adobe('pageName=Home')])).toContain('GA4 comparison is not yet supported.')
+})
+
+test('rows are one per parameter, alphabetical by display key', () => {
+  const page = html([adobe('v2=b&pageName=Home&c1=x'), adobe('v1=a&pageName=Cart')])
+  const keys = [...new DOMParser().parseFromString(page, 'text/html').querySelectorAll('tbody tr')]
+  expect(keys.map((row) => row.getAttribute('data-key'))).toEqual([
+    'eVar1',
+    'eVar2',
+    'pageName',
+    'prop1',
+  ])
+})
+
+test('cells read Baseline, Same, Added, Changed, Removed and Not sent against the previous Hit', () => {
+  const page = html([
+    adobe('pageName=Home&v1=a&v2=keep&v3=gone'),
+    adobe('pageName=Cart&v1=a&v2=keep&v4=new'),
+  ])
+  expect(cell(page, 'eVar1', 1)).toBe('Baseline a')
+  expect(cell(page, 'eVar1', 2)).toBe('Same a')
+  expect(cell(page, 'pageName', 2)).toBe('~ Changed Cart was: Home')
+  expect(cell(page, 'eVar4', 2)).toBe('+ Added new')
+  expect(cell(page, 'eVar3', 2)).toBe('− Removed Not sent was: gone')
+  expect(cell(page, 'eVar4', 1)).toBe('—')
+  expect(cell(page, 'eVar3', 3)).toBeUndefined()
+})
+
+test('a changed value is struck through, cut to 40 characters, with the full value on hover', () => {
+  const long = 'x'.repeat(50)
+  const page = html([adobe(`v1=${long}`), adobe('v1=short')])
+  const was = new DOMParser()
+    .parseFromString(page, 'text/html')
+    .querySelector('tr[data-key="eVar1"] td:nth-of-type(2) s')
+  expect(was?.textContent).toBe(`was: ${'x'.repeat(40)}…`)
+  expect(was?.getAttribute('title')).toBe(long)
+})
+
+test('each Hit is compared with the previous Hit of the same report suite', () => {
+  const page = html([
+    adobe('v1=a', '/b/ss/ShopProd/1/s1'),
+    adobe('v1=b', '/b/ss/other/1/s2'),
+    adobe('v1=a', '/b/ss/shopprod/1/s3'),
+  ])
+  expect(cell(page, 'eVar1', 2)).toBe('Baseline b')
+  expect(cell(page, 'eVar1', 3)).toBe('Same a')
+})
+
+test('the suite comes from the rsid parameter, and several suites are matched lower-cased and sorted', () => {
+  const page = html([adobe('rsid=B,a&v1=x', '/collect'), adobe('v1=x', '/b/ss/A,b/1/s2')])
+  expect(cell(page, 'eVar1', 2)).toBe('Same x')
+})
+
+test('a Hit with an unknown suite is a Baseline', () => {
+  const page = html([adobe('v1=x', '/collect'), adobe('v1=x', '/collect')])
+  expect(cell(page, 'eVar1', 2)).toBe('Baseline x')
+})
+
+const json = (value: unknown) => encodeURIComponent(JSON.stringify(value))
+
+test('JSON values compare ignoring object key order', () => {
+  const page = html([
+    adobe(`v1=${json({ a: 1, b: [1, 2] })}`),
+    adobe(`v1=${json({ b: [1, 2], a: 1 })}`),
+  ])
+  expect(cell(page, 'eVar1', 2)).toMatch(/^Same/)
+})
+
+test('JSON values respect array order and value types', () => {
+  const page = html([
+    adobe(`v1=${json([1, 2])}&v2=${json({ a: 1 })}`),
+    adobe(`v1=${json([2, 1])}&v2=${json({ a: '1' })}`),
+  ])
+  expect(cell(page, 'eVar1', 2)).toMatch(/^~ Changed/)
+  expect(cell(page, 'eVar2', 2)).toMatch(/^~ Changed/)
+})
+
+test('plain strings compare literally', () => {
+  const page = html([adobe('v1=1&v2=a'), adobe('v1=01&v2=a%20')])
+  expect(cell(page, 'eVar1', 2)).toMatch(/^~ Changed/)
+  expect(cell(page, 'eVar2', 2)).toMatch(/^~ Changed/)
+})
+
+test('a value over 80 characters or on several lines collapses into a details element', () => {
+  const long = 'y'.repeat(81)
+  const page = html([adobe(`v1=${long}&v2=${encodeURIComponent('one\ntwo')}&v3=${'z'.repeat(80)}`)])
+  const doc = new DOMParser().parseFromString(page, 'text/html')
+  expect(doc.querySelector('tr[data-key="eVar1"] td details')?.textContent).toContain(long)
+  expect(doc.querySelector('tr[data-key="eVar2"] td details')?.textContent).toContain('one\ntwo')
+  expect(doc.querySelector('tr[data-key="eVar3"] td details')).toBeNull()
+})
