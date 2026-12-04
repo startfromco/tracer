@@ -4,8 +4,9 @@ import { adobeGroup } from './analytics-export'
 import type { CapturedRequest } from './captured-request'
 import { requestPayload } from './captured-request'
 import { detectValueType, safeDecode } from './hit'
+import { pagePath } from './page-visits'
 import type { Recording } from './recording'
-import { recordingHost } from './recording-list'
+import { recordingHost, recordingOffset } from './recording-list'
 import { esc, STYLES } from './timeline-export'
 import type { DecodedEvent } from './vendor'
 import { requestVendor } from './vendors'
@@ -22,6 +23,9 @@ export interface AnalyticsComparisonInput {
 interface Column {
   request: CapturedRequest
   event: DecodedEvent
+  /** 1-based position in the Request's batch of Hits, and the batch size. */
+  hit: number
+  of: number
   /** Lower-cased, sorted report suites joined by commas; undefined when unknown. */
   suite?: string
 }
@@ -39,9 +43,10 @@ export function analyticsComparisonHtml({
       const vendor = requestVendor(request)
       if (vendor?.id !== 'adobe') return []
       const pathSuite = /\/b\/ss\/([^/]+)\//.exec(request.url)?.[1]
-      return vendor.decode(requestPayload(request)).map((event) => {
+      const events = vendor.decode(requestPayload(request))
+      return events.map((event, i) => {
         const raw = pathSuite ?? event.params.find((p) => p.key === 'rsid')?.decodedValue
-        return { request, event, suite: raw && suiteKey(raw) }
+        return { request, event, hit: i + 1, of: events.length, suite: raw && suiteKey(raw) }
       })
     })
   return `<!doctype html>
@@ -59,7 +64,7 @@ export function analyticsComparisonHtml({
 <p class="muted">${esc(`Adobe Hits compared · Exported ${new Date(exportedAt).toLocaleString()}`)}</p>
 <p class="notice">GA4 comparison is not yet supported.</p>
 </header>
-${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : comparisonHtml(columns, pinnedKeys)}
+${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : comparisonHtml(columns, pinnedKeys, recording)}
 </body>
 </html>
 `
@@ -89,21 +94,33 @@ const previousOf = (columns: Column[]) =>
 const paramValue = (column: Column | undefined, key: string) =>
   column?.event.params.find((p) => p.displayKey === key)?.decodedValue
 
+function cellState(
+  value: string | undefined,
+  previous: Column | undefined,
+  was: string | undefined,
+) {
+  if (value === undefined && was === undefined) return 'none'
+  if (previous === undefined) return 'baseline'
+  if (value === undefined) return 'removed'
+  if (was === undefined) return 'added'
+  return sameValue(value, was) ? 'same' : 'changed'
+}
+
 function cellHtml(
   value: string | undefined,
   previous: Column | undefined,
   was: string | undefined,
 ) {
-  if (value === undefined && was === undefined) return '<td class="none">—</td>'
-  if (previous === undefined)
-    return `<td><span class="tag">Baseline</span> ${valueHtml(value ?? '')}</td>`
-  if (value === undefined)
-    return `<td class="removed"><span class="tag">− Removed</span> Not sent ${wasHtml(was ?? '')}</td>`
-  if (was === undefined)
-    return `<td class="added"><span class="tag">+ Added</span> ${valueHtml(value)}</td>`
-  if (sameValue(value, was))
-    return `<td class="same"><span class="tag">Same</span> ${valueHtml(value)}</td>`
-  return `<td class="changed"><span class="tag">~ Changed</span> ${valueHtml(value)} ${wasHtml(was)}</td>`
+  const v = value ?? ''
+  const w = was ?? ''
+  return {
+    none: '<td class="none">—</td>',
+    baseline: `<td><span class="tag">Baseline</span> ${valueHtml(v)}</td>`,
+    removed: `<td class="removed"><span class="tag">− Removed</span> Not sent ${wasHtml(w)}</td>`,
+    added: `<td class="added"><span class="tag">+ Added</span> ${valueHtml(v)}</td>`,
+    same: `<td class="same"><span class="tag">Same</span> ${valueHtml(v)}</td>`,
+    changed: `<td class="changed"><span class="tag">~ Changed</span> ${valueHtml(v)} ${wasHtml(w)}</td>`,
+  }[cellState(value, previous, was)]
 }
 
 /** Strings compare literally; JSON compares ignoring object key order (SOURCE.md §12.3). */
@@ -145,7 +162,7 @@ const FILTERS = [
 const CATEGORIES = { eVars: 'evar', props: 'prop', other: 'other' } as const
 
 /** Filters are hidden radio inputs; CSS hides rows of other categories (no script, SOURCE.md §12.3). */
-function comparisonHtml(columns: Column[], pinnedKeys: readonly string[]) {
+function comparisonHtml(columns: Column[], pinnedKeys: readonly string[], recording: Recording) {
   // Each display key's category, from the wire key of its first sighting.
   const categories = new Map<string, string>()
   for (const { event } of columns)
@@ -162,20 +179,23 @@ function comparisonHtml(columns: Column[], pinnedKeys: readonly string[]) {
       `<label for="filter-${id}">${label} <span class="muted">${count(id)}</span></label>`,
   ).join('')
   const toggle = '<input type="checkbox" id="hit-details" class="visually-hidden" checked>'
-  return `${radios}${toggle}<nav>${labels}</nav><main>${tableHtml(columns, categories, pinnedKeys)}</main>`
+  return `${radios}${toggle}<nav>${labels}</nav><main>${tableHtml(columns, categories, pinnedKeys, recording)}</main>`
 }
 
 function tableHtml(
   columns: Column[],
   categories: Map<string, string>,
   pinnedKeys: readonly string[],
+  recording: Recording,
 ) {
   const previous = previousOf(columns)
   const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
   const sorted = [...categories.keys()].sort()
   const keys = [...sorted.filter(pinned), ...sorted.filter((key) => !pinned(key))]
   const details = hitDetailsHtml(columns)
-  const head = columns.map(({ event }, i) => `<th>#${i + 1} ${esc(event.name)}</th>`).join('')
+  const head = columns
+    .map((column, i) => headerHtml(column, i, columns, previous[i], keys, recording))
+    .join('')
   const rows = keys
     .map(
       (key) =>
@@ -191,6 +211,32 @@ function tableHtml(
     )
     .join('')
   return `<table><thead><tr><th>Parameter</th>${head}</tr></thead><tbody>${details}${rows}</tbody></table>`
+}
+
+/** `#N`, Page Path (badged on a new Page Visit), time, offset, batch position and the diff tally. */
+function headerHtml(
+  column: Column,
+  i: number,
+  columns: Column[],
+  previous: Column | undefined,
+  keys: string[],
+  { startedAt }: Recording,
+) {
+  const { request, hit, of } = column
+  const url = request.page?.url
+  const newPage = i > 0 && request.page?.visitId !== columns[i - 1].request.page?.visitId
+  const states = keys.map((key) =>
+    cellState(paramValue(column, key), previous, paramValue(previous, key)),
+  )
+  const tally = (state: string) => states.filter((s) => s === state).length
+  const versus = previous
+    ? `vs #${columns.indexOf(previous) + 1} · +${tally('added')} ~${tally('changed')} −${tally('removed')}`
+    : 'Baseline'
+  return `<th><b>#${i + 1}</b> ${esc(url === undefined ? '—' : pagePath(url))}${
+    newPage ? ' <span class="tag">New page</span>' : ''
+  } <span class="muted line">${esc(new Date(request.sentAt).toLocaleTimeString())} ${esc(
+    recordingOffset(request.sentAt - startedAt),
+  )} · hit ${hit} of ${of}</span> <span class="muted line">${esc(versus)}</span></th>`
 }
 
 const pageHost = ({ request }: Column) => request.page && new URL(request.page.url).hostname
@@ -250,5 +296,5 @@ thead th{background:var(--surface-sunken)}
 .none,s{color:var(--text-muted)}
 td details{margin:0;border:0}
 td summary{padding:0}
-s{display:block}
+s,.line{display:block}
 `

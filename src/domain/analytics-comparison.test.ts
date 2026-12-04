@@ -46,7 +46,14 @@ test('the file is named with the -analytics.html suffix', () => {
 })
 
 test('the file runs no script, loads nothing and carries the comparison CSP', () => {
-  const page = html([adobe('pageName=Home&v1=a')])
+  // Filters, pinned rows and Hit details included: everything works without script.
+  const page = analyticsComparisonHtml({
+    recording,
+    requests: [adobe('pageName=Home&v1=a&c1=x'), adobe('pageName=Cart&v1=b')],
+    exportedAt: START,
+    pinnedKeys: ['evar1'],
+  })
+  expect(page).toContain('type="radio"')
   expect(page).toMatch(/^<!doctype html>/i)
   expect(page).not.toMatch(/<script/i)
   expect(page).toContain(
@@ -278,4 +285,27 @@ test('Hit details show the host only when the Hits come from more than one host'
     'pay.example.com',
   ])
   expect(host?.querySelectorAll('td.changed')).toHaveLength(1)
+})
+
+test('each column header shows #N, the Page Path, time, offset, batch position and a tally against the Hit it is compared with', () => {
+  const at = (offset: number, request: CapturedRequest) => ({ ...request, sentAt: START + offset })
+  const page = doc(
+    html([
+      at(1_500, on('https://shop.example.com/', 'v1', adobe('pageName=Home&v1=a&v2=b'))),
+      at(
+        62_000,
+        on('https://shop.example.com/cart?x=1', 'v2', {
+          ...adobe('', '/b/ss/shopprod/1/s2'),
+          method: 'POST',
+          requestBody: 'pageName=Cart&v1=a&v3=c\npageName=Cart&v1=z&v3=c',
+        }),
+      ),
+    ]),
+  )
+  const headers = [...page.querySelectorAll('thead th')].slice(1)
+  expect(headers.map(text)).toEqual([
+    `#1 / ${new Date(START + 1_500).toLocaleTimeString()} +00:01.5 · hit 1 of 1 Baseline`,
+    `#2 /cart New page ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · hit 1 of 2 vs #1 · +1 ~1 −1`,
+    `#3 /cart ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · hit 2 of 2 vs #2 · +0 ~1 −0`,
+  ])
 })
