@@ -128,7 +128,7 @@ function requestHtml(request: CapturedRequest, input: TimelineExportInput) {
     : `<pre>${esc(payload)}</pre>`
   return `<details class="request"><summary>${summary.filter(Boolean).join(' ')}</summary>${pairs(
     metadata.filter((entry): entry is [string, string] => entry[1] !== undefined),
-  )}<details open><summary>Payload</summary>${payloadHtml}</details><details><summary>Headers</summary>${headersHtml(request)}</details><details><summary>Response</summary>${responseHtml(request)}</details></details>`
+  )}<details open><summary>Payload</summary>${payloadHtml}</details><details><summary>Headers</summary>${headersHtml(request, input.includeCredentials)}</details><details><summary>Response</summary>${responseHtml(request)}</details></details>`
 }
 
 /** Pinned parameters first, each group keeping the Vendor's reading order. */
@@ -143,12 +143,18 @@ function statusBadge({ statusCode, error }: CapturedRequest) {
   return error === undefined ? '' : '<span class="badge error">Failed</span>'
 }
 
-function headersHtml(request: CapturedRequest) {
+/** Header names whose values are credentials (SOURCE.md §12.2). */
+const CREDENTIAL_HEADER = /cookie|auth|token|api[-_]?key|secret|csrf|xsrf|session/i
+
+function headersHtml(request: CapturedRequest, includeCredentials: boolean) {
   return (['Request', 'Response'] as const)
     .map((side) => {
       const headers = (side === 'Request' ? request.requestHeaders : request.responseHeaders) ?? []
       return `<p class="mono">${side} headers ${headers.length}</p>${pairs(
-        headers.map(({ name, value = '' }) => [name, value]),
+        headers.map(({ name, value = '' }) => [
+          name,
+          includeCredentials || !CREDENTIAL_HEADER.test(name) ? value : '[hidden]',
+        ]),
       )}`
     })
     .join('')

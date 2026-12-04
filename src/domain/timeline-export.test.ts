@@ -187,3 +187,38 @@ test('Headers and Response are expandable sections', () => {
   )
   expect(page.slice(response)).toMatch(/>204<\/span> No Content/)
 })
+
+const SECRET_NAMES = [
+  'Cookie',
+  'Set-Cookie',
+  'Authorization',
+  'X-Auth-User',
+  'X-CSRF-Token',
+  'X-XSRF',
+  'Api-Key',
+  'x-apikey',
+  'Client-Secret',
+  'Session-Id',
+]
+const withSecrets: CapturedRequest = {
+  ...request('/api', 1_000, 'home'),
+  requestHeaders: [
+    ...SECRET_NAMES.map((name) => ({ name, value: `secret-${name}` })),
+    { name: 'Accept', value: 'text/html' },
+  ],
+  responseHeaders: [{ name: 'Set-Cookie', value: 'sid=response-secret' }],
+}
+
+test('credential headers read [hidden] unless credentials are included', () => {
+  const hidden = html({ requests: [withSecrets] })
+  for (const name of SECRET_NAMES) {
+    expect(hidden).not.toContain(`secret-${name}`)
+    expect(hidden).toContain(`<dt>${name}</dt><dd>[hidden]</dd>`)
+  }
+  expect(hidden).not.toContain('response-secret')
+  expect(hidden).toContain('<dt>Accept</dt><dd>text/html</dd>')
+
+  const shown = html({ requests: [withSecrets], includeCredentials: true })
+  for (const name of SECRET_NAMES) expect(shown).toContain(`secret-${name}`)
+  expect(shown).toContain('response-secret')
+})
