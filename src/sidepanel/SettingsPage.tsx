@@ -61,7 +61,9 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           disabled={!settings}
           onCheckedChange={setFocusMode}
         />
-        {settings?.focusMode && <FocusModeExclusions />}
+        {settings?.focusMode && (
+          <FocusModeExclusions excluded={settings.focusModeExcludedExtensionIds} />
+        )}
         {denied && (
           <p role="alert" className="mt-2 border border-destructive p-2 text-xs">
             Focus Mode needs permission to manage your extensions and site notifications. It stays
@@ -103,7 +105,7 @@ function SettingSwitch(props: {
 }
 
 /** The extensions Focus Mode may turn off (SOURCE §11.4), each with a box to keep it on. */
-function FocusModeExclusions() {
+function FocusModeExclusions({ excluded }: { excluded: string[] }) {
   const [extensions, setExtensions] = useState<chrome.management.ExtensionInfo[]>([])
   useEffect(() => {
     void chrome.management
@@ -131,7 +133,18 @@ function FocusModeExclusions() {
       {extensions.map((ext) => (
         <label key={ext.id} className="flex items-center gap-2 py-0.5">
           <span className="flex-1 truncate">{ext.name}</span>
-          <input type="checkbox" className="shrink-0" />
+          <input
+            type="checkbox"
+            className="shrink-0"
+            checked={excluded.includes(ext.id)}
+            onChange={(event) =>
+              void saveRecordingSettings({
+                focusModeExcludedExtensionIds: event.target.checked
+                  ? [...excluded, ext.id]
+                  : excluded.filter((id) => id !== ext.id),
+              })
+            }
+          />
         </label>
       ))}
     </fieldset>

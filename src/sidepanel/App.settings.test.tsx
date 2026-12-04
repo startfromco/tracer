@@ -135,3 +135,34 @@ test('with Focus Mode on, Settings lists the enabled extensions it may turn off,
     ).toEqual(['Ad Blocker', 'Passwords']),
   )
 })
+
+test('a checked extension is stored as excluded; turning Focus Mode off hides the list and keeps it', async () => {
+  vi.mocked(chrome.management.getAll).mockResolvedValue([
+    extension({ id: 'pw', name: 'Passwords' }),
+    extension({ id: 'ad', name: 'Ad Blocker' }),
+  ])
+  await chrome.storage.local.set({
+    recordingSettings: { focusMode: true, focusModeExcludedExtensionIds: ['ad'] },
+  })
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  const passwords = await screen.findByRole('checkbox', { name: 'Passwords' })
+  expect(screen.getByRole('checkbox', { name: 'Ad Blocker' })).toHaveProperty('checked', true)
+  expect(passwords).toHaveProperty('checked', false)
+  fireEvent.click(passwords)
+  await vi.waitFor(async () =>
+    expect(await storedSettings()).toEqual({
+      focusMode: true,
+      focusModeExcludedExtensionIds: ['ad', 'pw'],
+    }),
+  )
+  await vi.waitFor(() => expect(passwords).toHaveProperty('checked', true))
+  fireEvent.click(focusMode())
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('group', { name: 'Keep enabled during Focus Mode' })).toBeNull(),
+  )
+  expect(await storedSettings()).toEqual({
+    focusMode: false,
+    focusModeExcludedExtensionIds: ['ad', 'pw'],
+  })
+})
