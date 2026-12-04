@@ -1,6 +1,6 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <title>Tracer</title>
-  <!-- Source art for public/icons/icon{16,32,48,128,512}.png. Flat: square canvas, solid red, no shadow. -->
-  <rect width="1024" height="1024" fill="#F3403B" />
+  <!-- Source art for public/icons/icon{16,32,48,128,512}.png. Flat: square canvas, Google Blue, no shadow. -->
+  <rect width="1024" height="1024" fill="#8AB4F8" />
   <path d="M176 200 H848 L604 560 V824 H420 V560 Z" fill="#ffffff" />
 </svg>
