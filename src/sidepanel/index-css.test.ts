@@ -30,6 +30,9 @@ test('every DESIGN.md colour is a light token on :root and a dark token on .dark
 test('all radii are 0 and nothing is translucent', () => {
   expect(block(':root')).toContain('--radius: 0;')
   expect(css).not.toMatch(/backdrop-filter|rgba\(|opacity:/)
+  // The dialog backdrop is the one see-through surface.
+  expect(css.match(/transparent\)/g)).toHaveLength(1)
+  expect(css).toMatch(/\.dialog-scrim \{[^}]*color-mix\(in srgb, black 45%, transparent\)/)
 })
 
 test('main-pane padding is 12px, and 16px at the sides from 560px up', () => {

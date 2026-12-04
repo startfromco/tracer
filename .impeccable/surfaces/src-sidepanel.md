@@ -15,7 +15,7 @@ Audience and job: tag implementers, QA testers and front-end developers with the
 
 THESIS: Tracer reads like a printed departure sheet: time leads every row in a fixed column, so history is the order things fired. It refuses the grey DevTools clone where every row, chip and heading carries the same weight.
 
-OWN-WORLD: Neutral greys (white ground, grey rail and header band, hairline rules), ink near-black, one blue accent used only for selection, live state and the single primary action. Albert Sans for interface text, Spline Sans Mono for every wire value. Square corners, no shadows. Signature: 2px ink rules under Page Visits and section headings; hairlines between rows.
+OWN-WORLD: Neutral greys (white ground, grey rail and header band, hairline rules), ink near-black, one blue accent used only for selection, live state and the single primary action. Exceptions confirmed by the user on 2026-12-04: JSON syntax colours (blue keys, green strings, purple numbers) stay as reading aids, and dialogs sit over a 45% black backdrop. Albert Sans for interface text, Spline Sans Mono for every wire value. Square corners, no shadows. Signature: 2px ink rules under Page Visits and section headings; hairlines between rows.
 
 STORY: The user sees what fired and when, picks a request, and reads its parameters in aligned key and value columns, without hunting for where things start.
 

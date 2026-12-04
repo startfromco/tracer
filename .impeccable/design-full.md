@@ -282,12 +282,12 @@ Rhythm: a 4px base. 4px between chips and between adjacent buttons, 8px between 
 
 ## Elevation & Depth
 
-The system is flat and opaque. There are no shadows, no blur, no gradients and no translucent fills; toasts have their shadow removed. Depth comes from tone and rules: Band Grey for the rail, header band, fields and code blocks, hairlines for splits. Things that float are told apart by ink: the tooltip is an ink-filled box, and a dialog is a Sheet-coloured box with a 2px ink border.
+The system is flat and opaque. There are no shadows, no blur, no gradients and no translucent fills except the dialog backdrop; toasts have their shadow removed. Depth comes from tone and rules: Band Grey for the rail, header band, fields and code blocks, hairlines for splits. Things that float are told apart by ink: the tooltip is an ink-filled box, and a dialog is a Sheet-coloured box with a 2px ink border.
 
-All three dialogs (Paste, Export, Sample) sit over an opaque Band Grey field that covers the panel. There is no translucent scrim. The stylesheet contains no `rgba()`, `opacity` or `backdrop-filter`. Disabled controls and hidden row actions use opacity utilities, which is the one use of opacity.
+All three dialogs (Paste, Export, Sample) sit over `.dialog-scrim`, a 45% black backdrop (`color-mix` of black with transparent, so it dims in both themes), so the panel stays in view behind the dialog. It is the only see-through surface. The stylesheet contains no `rgba()`, `opacity` or `backdrop-filter`. Disabled controls and hidden row actions use opacity utilities, which is the one use of opacity.
 
 ### Named Rules
-**The Opaque Rule.** No shadows, radius, blur, gradients or translucent fills. If something must stand out, give it a tint, an ink fill or a rule. `scripts/design-rules.test.ts` enforces this: it fails on any `shadow`, `rounded`, `blur`, `backdrop-*`, `bg-gradient-*` or `bg-*/N` class in `src`.
+**The Opaque Rule.** No shadows, radius, blur, gradients or translucent fills. If something must stand out, give it a tint, an ink fill or a rule. `scripts/design-rules.test.ts` enforces this: it fails on any `shadow`, `rounded`, `blur`, `backdrop-*`, `bg-gradient-*` or `bg-*/N` class in `src`. The one exception is the dialog backdrop, `.dialog-scrim` in `index.css`.
 
 ## Shapes
 
@@ -384,7 +384,7 @@ Buttons transition colour; the switch knob slides; the in-flight spinner turns. 
 - **Do** explain empty or limited data in one plain sentence.
 
 ### Don't:
-- **Don't** use any border radius, shadow, gradient, blur or translucent fill; a dialog sits over an opaque grey field, not a scrim.
+- **Don't** use any border radius, shadow, gradient, blur or translucent fill, except the 45% black dialog backdrop.
 - **Don't** use blue for decoration, headings or a pressed state.
 - **Don't** put more than one filled button in a view.
 - **Don't** set text below 12px.

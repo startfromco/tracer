@@ -132,6 +132,11 @@
   }
 }
 
+/* The dialog backdrop: the one see-through surface, so the panel stays in view behind a dialog. */
+.dialog-scrim {
+  background: color-mix(in srgb, black 45%, transparent);
+}
+
 /* Find matches (SOURCE.md §15): tinted, and the active one solid. */
 mark[data-find-match] {
   background: var(--primary-tint);

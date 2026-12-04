@@ -137,7 +137,7 @@ function SampleDialog() {
         <Button>Sample</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-muted" />
+        <Dialog.Overlay className="dialog-scrim fixed inset-0 z-50" />
         <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border-2 border-foreground bg-background p-4 text-xs text-foreground">
           <div className="flex items-center">
             <Dialog.Title className="text-base font-bold">Apps file format</Dialog.Title>

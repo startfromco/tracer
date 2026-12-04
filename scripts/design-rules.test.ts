@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 // DESIGN.md's Opaque Rule: square, opaque, flat. Catches the Tailwind classes that break it.
+// The dialog backdrop (`.dialog-scrim` in index.css) is its one recorded exception.
 const BANNED =
   /(?<![\w-])(shadow(?!-none)(-[\w-]+)?|rounded(?!-none)(-[\w-]+)?|blur(-\w+)?|backdrop-[\w-]+|bg-gradient-[\w-]+|bg-[\w-]+\/\d+)(?![\w-])/g
 

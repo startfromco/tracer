@@ -197,9 +197,9 @@ Rules:
 - The 12px Floor Rule. No text goes below 12px.
 - The Dot Separator Rule. Join metadata into one line with " · ".
 - The Two Rules Rule. A 2px ink rule sits under Page Visit headers and section headings; a 1px hairline sits between rows.
-- The Opaque Rule. No shadows, radius, blur, gradients or translucent fills; `scripts/design-rules.test.ts` fails the build on those classes.
+- The Opaque Rule. No shadows, radius, blur, gradients or translucent fills; `scripts/design-rules.test.ts` fails the build on those classes. One exception: the dialog backdrop (`.dialog-scrim`) is 45% black, so the panel stays in view behind a dialog.
 Don't:
-- Don't use any border radius, shadow, gradient, blur or translucent fill; a dialog sits over an opaque grey field, not a scrim.
+- Don't use any border radius, shadow, gradient, blur or translucent fill, except the 45% black dialog backdrop.
 - Don't use blue for decoration, headings or a pressed state.
 - Don't put more than one filled button in a view.
 - Don't set text below 12px.
