@@ -9,11 +9,13 @@ import {
   Radio,
   Settings2,
   Sun,
+  Terminal,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
+import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
 import {
   groupHistory,
   isSnapshotItem,
@@ -41,6 +43,7 @@ import {
   listSnapshots,
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
+import { ConsolePage } from './ConsolePage'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
@@ -55,7 +58,7 @@ import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
-type View = 'details' | 'match-patterns' | 'settings' | 'snapshot'
+type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -95,6 +98,10 @@ export function App({ tabId }: { tabId: number }) {
   // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
+  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>({
+    entries: [],
+    truncated: false,
+  })
   const tabUrl = useTabUrl(tabId)
   const [sidebarTab, setSidebarTab] = useState('requests')
   const [timelineId, setTimelineId] = useState<string>()
@@ -266,6 +273,17 @@ export function App({ tabId }: { tabId: number }) {
         )
       } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
       else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
+      else if (message.type === 'CONSOLE_LISTED') setConsoleBuffer(message)
+      else if (message.type === 'CONSOLE_ENTRY_ADDED') {
+        const { entry, truncated } = message
+        // A counted duplicate keeps its id, so it replaces its entry in place.
+        setConsoleBuffer(({ entries }) => ({
+          entries: entries.some(({ id }) => id === entry.id)
+            ? entries.map((old) => (old.id === entry.id ? entry : old))
+            : [...entries, entry].slice(-MAX_CONSOLE_ENTRIES),
+          truncated,
+        }))
+      }
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
     let queue = Promise.all([
@@ -315,6 +333,13 @@ export function App({ tabId }: { tabId: number }) {
     setView(view === next ? 'details' : next)
   }
   const toggleMatchPatterns = () => toggleView('match-patterns')
+  const toggleConsole = () => {
+    if (view !== 'console') {
+      const list: PanelMessage = { type: 'LIST_CONSOLE' }
+      port.current?.postMessage(list)
+    }
+    toggleView('console')
+  }
   const recordingSettings = useRecordingSettings()
   const savePaste = (text: string) =>
     new Promise<void>((resolve, reject) => {
@@ -352,6 +377,16 @@ export function App({ tabId }: { tabId: number }) {
               className="mb-auto"
             >
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+            </Button>
+          </Tooltip>
+          <Tooltip label="Console">
+            <Button
+              variant="icon"
+              aria-label="Console"
+              aria-pressed={view === 'console'}
+              onClick={toggleConsole}
+            >
+              <Terminal />
             </Button>
           </Tooltip>
           <Tooltip label="Match patterns">
@@ -514,7 +549,16 @@ export function App({ tabId }: { tabId: number }) {
         )}
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
-          {view === 'match-patterns' ? (
+          {view === 'console' ? (
+            <ConsolePage
+              buffer={consoleBuffer}
+              onBack={() => setView('details')}
+              onClear={() => {
+                const clear: PanelMessage = { type: 'CLEAR_CONSOLE' }
+                port.current?.postMessage(clear)
+              }}
+            />
+          ) : view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : view === 'settings' ? (
             <SettingsPage onBack={() => setView('details')} />
