@@ -1,5 +1,6 @@
 // The Analytics Comparison export (SOURCE.md §12.1, §12.3): every Adobe Hit side by side.
 
+import { adobeGroup } from './analytics-export'
 import type { CapturedRequest } from './captured-request'
 import { requestPayload } from './captured-request'
 import { detectValueType, safeDecode } from './hit'
@@ -54,7 +55,7 @@ export function analyticsComparisonHtml({
 <p class="muted">${esc(`Adobe Hits compared · Exported ${new Date(exportedAt).toLocaleString()}`)}</p>
 <p class="notice">GA4 comparison is not yet supported.</p>
 </header>
-${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : tableHtml(columns)}
+${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : comparisonHtml(columns)}
 </body>
 </html>
 `
@@ -131,16 +132,42 @@ const valueHtml = (value: string) =>
 const wasHtml = (was: string) =>
   `<s title="${esc(was)}">was: ${esc(was.length > 40 ? `${was.slice(0, 40)}…` : was)}</s>`
 
-function tableHtml(columns: Column[]) {
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'evar', label: 'eVar' },
+  { id: 'prop', label: 'prop' },
+  { id: 'other', label: 'Others' },
+] as const
+const CATEGORIES = { eVars: 'evar', props: 'prop', other: 'other' } as const
+
+/** Filters are hidden radio inputs; CSS hides rows of other categories (no script, SOURCE.md §12.3). */
+function comparisonHtml(columns: Column[]) {
+  // Each display key's category, from the wire key of its first sighting.
+  const categories = new Map<string, string>()
+  for (const { event } of columns)
+    for (const { displayKey, key } of event.params)
+      if (!categories.has(displayKey)) categories.set(displayKey, CATEGORIES[adobeGroup(key)])
+  const count = (id: string) =>
+    [...categories.values()].filter((category) => id === 'all' || category === id).length
+  const radios = FILTERS.map(
+    ({ id }, i) =>
+      `<input type="radio" name="filter" id="filter-${id}" class="visually-hidden"${i === 0 ? ' checked' : ''}>`,
+  ).join('')
+  const labels = FILTERS.map(
+    ({ id, label }) =>
+      `<label for="filter-${id}">${label} <span class="muted">${count(id)}</span></label>`,
+  ).join('')
+  return `${radios}<nav>${labels}</nav><main>${tableHtml(columns, categories)}</main>`
+}
+
+function tableHtml(columns: Column[], categories: Map<string, string>) {
   const previous = previousOf(columns)
-  const keys = [
-    ...new Set(columns.flatMap(({ event }) => event.params.map((p) => p.displayKey))),
-  ].sort()
+  const keys = [...categories.keys()].sort()
   const head = columns.map(({ event }, i) => `<th>#${i + 1} ${esc(event.name)}</th>`).join('')
   const rows = keys
     .map(
       (key) =>
-        `<tr data-key="${esc(key)}"><th>${esc(key)}</th>${columns
+        `<tr data-key="${esc(key)}" data-category="${categories.get(key)}"><th>${esc(key)}</th>${columns
           .map((column, i) =>
             cellHtml(paramValue(column, key), previous[i], paramValue(previous[i], key)),
           )
@@ -151,7 +178,19 @@ function tableHtml(columns: Column[]) {
 }
 
 const COMPARISON_STYLES = `
-body{max-width:none}
+body{max-width:none;display:grid;grid-template-columns:auto 1fr;gap:0 16px;align-items:start}
+header{grid-column:1/-1}
+nav{display:flex;flex-direction:column;gap:2px;margin-top:8px;position:sticky;top:8px}
+nav label{padding:2px 8px;cursor:pointer;white-space:nowrap}
+main{overflow-x:auto}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+${FILTERS.map(({ id }) => `#filter-${id}:checked~nav label[for="filter-${id}"]{background:var(--primary-tint);color:var(--primary)}#filter-${id}:focus-visible~nav label[for="filter-${id}"]{outline:2px solid var(--primary)}`).join('\n')}
+${FILTERS.slice(1)
+  .map(
+    ({ id }) =>
+      `#filter-${id}:checked~main tr[data-category]:not([data-category="${id}"]){display:none}`,
+  )
+  .join('\n')}
 .card{margin-top:8px;padding:12px;border:1px solid var(--border);color:var(--text-muted)}
 table{margin-top:8px;border-collapse:collapse;font-size:12px}
 th,td{border:1px solid var(--border);padding:2px 6px;text-align:left;vertical-align:top;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-width:320px;word-break:break-all}

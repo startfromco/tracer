@@ -98,14 +98,12 @@ const GA4_GROUPS = {
   unrecognized: 'other',
 } as const
 
+/** An Adobe wire key's group: eVars are `v<N>`, props `c<N>`. */
+export const adobeGroup = (key: string) =>
+  /^v[1-9]\d{0,2}$/.test(key) ? 'eVars' : /^c[1-9]\d{0,2}$/.test(key) ? 'props' : 'other'
+
 const groupOf = (vendor: Vendor, { key, category }: DecodedParam) =>
-  vendor.id === 'ga'
-    ? GA4_GROUPS[category]
-    : /^v[1-9]\d{0,2}$/.test(key)
-      ? 'eVars'
-      : /^c[1-9]\d{0,2}$/.test(key)
-        ? 'props'
-        : 'other'
+  vendor.id === 'ga' ? GA4_GROUPS[category] : adobeGroup(key)
 
 /**
  * The Hit's parameters in their file groups; every group is present, even when empty. A repeated

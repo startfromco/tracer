@@ -162,3 +162,46 @@ test('a value over 80 characters or on several lines collapses into a details el
   expect(doc.querySelector('tr[data-key="eVar2"] td details')?.textContent).toContain('one\ntwo')
   expect(doc.querySelector('tr[data-key="eVar3"] td details')).toBeNull()
 })
+
+const doc = (page: string) => new DOMParser().parseFromString(page, 'text/html')
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
+
+test('the sidebar filters All, eVar, prop and Others with row counts, through radio inputs and CSS only', () => {
+  const page = doc(html([adobe('v1=a&v2=b&c1=x&pageName=Home&events=e1')]))
+  const radios = [...page.querySelectorAll('input[type="radio"][name="filter"]')]
+  expect(radios.map((r) => r.id)).toEqual([
+    'filter-all',
+    'filter-evar',
+    'filter-prop',
+    'filter-other',
+  ])
+  expect(radios[0].hasAttribute('checked')).toBe(true)
+  expect(
+    [...page.querySelectorAll('nav label')].map((label) => [
+      label.getAttribute('for'),
+      text(label),
+    ]),
+  ).toEqual([
+    ['filter-all', 'All 5'],
+    ['filter-evar', 'eVar 2'],
+    ['filter-prop', 'prop 1'],
+    ['filter-other', 'Others 2'],
+  ])
+  const category = (key: string) =>
+    page.querySelector(`tr[data-key="${key}"]`)?.getAttribute('data-category')
+  expect([category('eVar1'), category('prop1'), category('pageName')]).toEqual([
+    'evar',
+    'prop',
+    'other',
+  ])
+  const css = page.querySelector('style')?.textContent
+  expect(css).toContain(
+    '#filter-evar:checked~main tr[data-category]:not([data-category="evar"]){display:none}',
+  )
+  expect(css).toContain(
+    '#filter-prop:checked~main tr[data-category]:not([data-category="prop"]){display:none}',
+  )
+  expect(css).toContain(
+    '#filter-other:checked~main tr[data-category]:not([data-category="other"]){display:none}',
+  )
+})
