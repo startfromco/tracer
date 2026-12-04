@@ -1,6 +1,8 @@
-import { Search } from 'lucide-react'
+import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { highlightMatches } from './find-highlight'
+import { Button } from './ui/button'
+import { Tooltip } from './ui/tooltip'
 
 /** The Find bar: `Cmd/Ctrl+F` searches the text under `target` (SOURCE.md §15, §17). */
 export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
@@ -12,14 +14,17 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
   const input = useRef<HTMLInputElement>(null)
   const returnFocus = useRef<Element | null>(null)
 
+  const close = () => {
+    setOpen(false)
+    if (returnFocus.current instanceof HTMLElement) returnFocus.current.focus()
+  }
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         // A modal dialog owns Escape while it is open.
-        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
-        if (!open) return
-        setOpen(false)
-        if (returnFocus.current instanceof HTMLElement) returnFocus.current.focus()
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+        if (open) close()
         return
       }
       const mac = navigator.platform.startsWith('Mac')
@@ -31,7 +36,7 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  })
 
   useEffect(() => {
     if (!opened) return
@@ -60,6 +65,20 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
     }
   }, [open, query, target])
 
+  useEffect(() => {
+    const mark = marks[active]
+    if (!mark) return
+    mark.dataset.findActive = ''
+    mark.scrollIntoView({ block: 'nearest' })
+    return () => {
+      delete mark.dataset.findActive
+    }
+  }, [marks, active])
+
+  const step = (by: number) => {
+    if (marks.length) setActive((active + by + marks.length) % marks.length)
+  }
+
   if (!open) return null
   return (
     <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background p-1">
@@ -72,6 +91,11 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
           placeholder="Find in request…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            step(event.shiftKey ? -1 : 1)
+          }}
           className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none"
         />
       </label>
@@ -80,6 +104,21 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
           {marks.length ? `${active + 1} of ${marks.length}` : '0 matches'}
         </span>
       )}
+      <Tooltip label="Previous match">
+        <Button variant="icon" aria-label="Previous match" onClick={() => step(-1)}>
+          <ChevronUp />
+        </Button>
+      </Tooltip>
+      <Tooltip label="Next match">
+        <Button variant="icon" aria-label="Next match" onClick={() => step(1)}>
+          <ChevronDown />
+        </Button>
+      </Tooltip>
+      <Tooltip label="Close Find">
+        <Button variant="icon" aria-label="Close Find" onClick={close}>
+          <X />
+        </Button>
+      </Tooltip>
     </div>
   )
 }

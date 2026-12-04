@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import { RequestDetails } from './RequestDetails'
 import { TooltipProvider } from './ui/tooltip'
@@ -28,6 +28,15 @@ const platform = (value: string) =>
   Object.defineProperty(navigator, 'platform', { value, configurable: true })
 
 afterEach(() => platform(''))
+
+// jsdom does not scroll; this records what the Find bar scrolls into view.
+const scrolled: Element[] = []
+beforeEach(() => {
+  scrolled.length = 0
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this)
+  }
+})
 
 const findInput = () => screen.queryByRole('searchbox', { name: 'Find in request' })
 
@@ -149,8 +158,33 @@ test('Escape leaves the Find bar open while a modal dialog is open', () => {
   openFind('page')
   const dialog = document.body.appendChild(document.createElement('div'))
   dialog.setAttribute('role', 'dialog')
-  dialog.setAttribute('aria-modal', 'true')
   fireEvent.keyDown(dialog, { key: 'Escape' })
   expect(findInput()).not.toBeNull()
   dialog.remove()
+})
+
+test('Enter and Shift+Enter step through matches in the Raw view, wrapping and scrolling the active one into view', () => {
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://api.example.com/v1',
+      query: '',
+      requestBody: '{"a":"qq","b":"qq","c":"qq"}',
+    }),
+  )
+  openFind('qq')
+  const input = findInput() as HTMLElement
+  const active = () => marks().indexOf(document.querySelector('mark[data-find-active]') as Element)
+  expect(screen.getByText('1 of 3')).toBeDefined()
+  expect(active()).toBe(0)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getByText('3 of 3')).toBeDefined()
+  expect(active()).toBe(2)
+  expect(scrolled.at(-1)).toBe(marks()[2])
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(active()).toBe(0)
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+  expect(screen.getByText('3 of 3')).toBeDefined()
+  expect(scrolled.at(-1)).toBe(marks()[2])
 })
