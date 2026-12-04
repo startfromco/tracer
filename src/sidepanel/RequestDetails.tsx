@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import {
   type CapturedRequest,
   isJsonDocument,
@@ -10,6 +10,7 @@ import {
 import { hitPairs, splitHits } from '../domain/hit'
 import { requestVendor } from '../domain/vendors'
 import { DecodedPayloadView } from './DecodedPayloadView'
+import { FindBar } from './FindBar'
 import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
 import { ResponseView } from './ResponseView'
@@ -52,45 +53,49 @@ export function RequestDetails({
   ) : (
     <RawPayloadView payload={payload} />
   )
+  const searched = useRef<HTMLElement>(null)
   return (
-    <article className="border p-3">
-      <header className="flex items-start gap-2">
-        {inFlight && <InFlightIndicator />}
-        <div className="min-w-0 flex-1">
-          <h1 className={cn('text-lg font-bold', !untitled && 'font-mono')}>
-            {events.length > 1 ? (
-              <Tooltip label={events.map((event) => event.name).join(', ')}>
-                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
-                <span tabIndex={0}>{`${events[0].name} +${events.length - 1}`}</span>
-              </Tooltip>
-            ) : (
-              title
-            )}
-          </h1>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {summary.filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        {stepping && (
-          <>
-            <StepButton label="Previous request" onClick={onPrevious}>
-              <ChevronUp />
-            </StepButton>
-            <StepButton label="Next request" onClick={onNext}>
-              <ChevronDown />
-            </StepButton>
-          </>
+    <>
+      <FindBar target={searched} />
+      <article ref={searched} className="border p-3">
+        <header className="flex items-start gap-2">
+          {inFlight && <InFlightIndicator />}
+          <div className="min-w-0 flex-1">
+            <h1 className={cn('text-lg font-bold', !untitled && 'font-mono')}>
+              {events.length > 1 ? (
+                <Tooltip label={events.map((event) => event.name).join(', ')}>
+                  {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
+                  <span tabIndex={0}>{`${events[0].name} +${events.length - 1}`}</span>
+                </Tooltip>
+              ) : (
+                title
+              )}
+            </h1>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {summary.filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          {stepping && (
+            <>
+              <StepButton label="Previous request" onClick={onPrevious}>
+                <ChevronUp />
+              </StepButton>
+              <StepButton label="Next request" onClick={onNext}>
+                <ChevronDown />
+              </StepButton>
+            </>
+          )}
+        </header>
+        {pasted ? (
+          // SOURCE.md §8.4: a Manual Paste shows its Payload only.
+          <div className="mt-3">{payloadView}</div>
+        ) : (
+          <CapturedSections request={request} inFlight={inFlight} vendor={!!vendor}>
+            {payloadView}
+          </CapturedSections>
         )}
-      </header>
-      {pasted ? (
-        // SOURCE.md §8.4: a Manual Paste shows its Payload only.
-        <div className="mt-3">{payloadView}</div>
-      ) : (
-        <CapturedSections request={request} inFlight={inFlight} vendor={!!vendor}>
-          {payloadView}
-        </CapturedSections>
-      )}
-    </article>
+      </article>
+    </>
   )
 }
 
