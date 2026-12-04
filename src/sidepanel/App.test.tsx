@@ -753,6 +753,9 @@ const DAY = 24 * 60 * 60 * 1000
 
 test('the history groups requests by day, then by Page Visit with its path, start time, hostname and counts', async () => {
   setWide(true)
+  // Midday, so "a minute ago" and "a day ago" never cross midnight.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 10, 25, 12))
   const now = Date.now()
   const home = onPage('v1', 'https://shop.com/?utm=1')
   await putCapturedRequest({ ...hit('a', 'page_view', now - 60_000), ...home })
