@@ -72,8 +72,6 @@ const inFlight = (panel: FakePort) =>
       .at(-1) as { requests: CapturedRequest[] } | undefined
   )?.requests
 
-const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
-
 async function savePattern(pattern: string) {
   await chrome.storage.local.set({ matchPatternConfig: { custom: [pattern] } })
 }
@@ -254,7 +252,8 @@ test('page scripts are registered while any tab is monitored, and removed after 
     { id: 'tracer-bridge', js: [bridgePath], world: 'ISOLATED', ...PAGE_SCRIPT_OPTIONS },
   ])
   first.disconnect()
-  await settled()
+  // The script queue is promises over the fake's async calls; nothing later goes through it to wait on.
+  await new Promise((resolve) => setImmediate(resolve))
   expect(unregisterContentScripts).not.toHaveBeenCalled()
   second.disconnect()
   await vi.waitFor(() =>
@@ -294,7 +293,11 @@ test('injection into a restricted page fails silently', async () => {
   fake.chrome.scripting.executeScript.mockRejectedValue(new Error('Cannot access a chrome:// URL'))
   fake.chrome.tabs.sendMessage.mockRejectedValue(new Error('Receiving end does not exist'))
   fake.connect(monitorPortName(5))
-  await settled()
+  await vi.waitFor(() =>
+    expect(fake.chrome.tabs.sendMessage).toHaveBeenCalledWith(5, {
+      type: 'TAB_MONITORING_STARTED',
+    }),
+  )
   expect(error).not.toHaveBeenCalled()
 })
 
@@ -361,8 +364,7 @@ test('a fetch seen by both channels is saved once, with the real Cookie and the 
     statusLine: 'HTTP/1.1 200 OK',
     responseHeaders: [],
   })
-  await settled()
-  expect(captured(port)).toEqual([])
+  // Saves are announced in order, so had webRequest alone saved it, that record would be announced first.
   fromBridge(5, pageObservation)
   const [message] = await announced(port, 1)
   expect(await getCapturedRequest((message as { id: string }).id)).toMatchObject({
@@ -371,8 +373,12 @@ test('a fetch seen by both channels is saved once, with the real Cookie and the 
     statusCode: 200,
     responseBody: '{"ok":true}',
   })
-  await settled()
-  expect(captured(port)).toHaveLength(1)
+  // A later request down the same path: once it is announced, a second save would have been too.
+  observe(request(5, 'https://a.com/g/collect?after'))
+  const [, after] = await announced(port, 2)
+  expect(await getCapturedRequest((after as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/g/collect?after',
+  })
 })
 
 test('malformed, stray or unmatched page observations are not captured', async () => {
@@ -461,7 +467,12 @@ test('a matching request is broadcast in flight to its tab, never saved, then co
   const [pending] = inFlight(port) ?? []
   expect(pending).toMatchObject({ tabId: 5, url: 'https://a.com/g/collect?v=2' })
   expect(inFlight(other)).toBeUndefined()
-  await settled()
+  // Saves are announced in order, so this later request's announcement means none came before it.
+  observe(request(5, 'https://a.com/g/collect?later'))
+  const [later] = await announced(port, 1)
+  expect(await getCapturedRequest((later as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/g/collect?later',
+  })
   expect(await getCapturedRequest(pending.id)).toBeUndefined()
 
   const late = fake.connect(monitorPortName(5))
@@ -470,7 +481,7 @@ test('a matching request is broadcast in flight to its tab, never saved, then co
 
   fake.chrome.webRequest.onCompleted.dispatch({ ...details, statusCode: 204, responseHeaders: [] })
   fromBridge(5, { ...pageObservation, url: 'https://a.com/g/collect?v=2' })
-  const [message] = await announced(port, 1)
+  const [, message] = await announced(port, 2)
   expect(message).toEqual({ type: 'REQUEST_CAPTURED', id: pending.id })
   // The saved record is announced before the in-flight one goes, so the panel can swap it in place.
   expect(port.peer.sent.slice(-2)).toEqual([message, { type: 'IN_FLIGHT_CHANGED', requests: [] }])
@@ -486,8 +497,12 @@ test('an in-flight request is dropped, and not saved, once its pattern stops mat
   await savePattern('b/ss')
   expect(inFlight(port)).toEqual([expect.objectContaining({ url: 'https://a.com/b/ss' })])
   fake.chrome.webRequest.onErrorOccurred.dispatch({ ...details, error: 'net::ERR_ABORTED' })
-  await settled()
-  expect(captured(port)).toEqual([])
+  // Saves are announced in order, so only this later request's announcement means the first was dropped.
+  observe(request(5, 'https://a.com/b/ss?later'))
+  const [later] = await announced(port, 1)
+  expect(await getCapturedRequest((later as { id: string }).id)).toMatchObject({
+    url: 'https://a.com/b/ss?later',
+  })
 })
 
 test('an in-flight request is dropped when saving it fails', async () => {
@@ -720,8 +735,14 @@ describe('SAVE_MANUAL_PASTE', () => {
   ])('ignores a malformed or empty paste: %j', async (message) => {
     const port = fake.connect(monitorPortName(5))
     port.postMessage(message)
-    await settled()
-    expect(port.peer.sent).toEqual([])
+    // Messages are handled in order, so a valid paste's reply means the malformed one was ignored.
+    port.postMessage({ type: 'SAVE_MANUAL_PASTE', text: 'en=x' })
+    const [reply] = await vi.waitFor(() => {
+      expect(replies(port)).toHaveLength(1)
+      return replies(port) as { type: string; id: string }[]
+    })
+    expect(await getCapturedRequest(reply.id)).toMatchObject({ requestBody: 'en=x' })
+    expect(port.peer.sent).toEqual([{ type: 'REQUEST_CAPTURED', id: reply.id }, reply])
   })
 
   test('a storage failure is reported back to the panel', async () => {
@@ -827,8 +848,10 @@ describe('Recordings', () => {
       tab: { id: 5 } as chrome.tabs.Tab,
     })
     port.postMessage(START)
-    await settled()
-    expect(await listRecordings()).toEqual([])
+    // Commands run in order: had that Start worked, this one would fail as a second on tab 5.
+    const panel = fake.connect(monitorPortName(5))
+    expect(await command(panel, START)).toMatchObject({ type: 'RECORDING_CHANGED' })
+    expect(await listRecordings()).toHaveLength(1)
   })
 
   test('closing the panel stops its tab’s active Recording and tells every panel', async () => {

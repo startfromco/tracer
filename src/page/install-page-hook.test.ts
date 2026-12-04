@@ -56,9 +56,6 @@ function fakePage() {
   return hooked
 }
 
-// Lets body reads and MessagePort deliveries finish.
-const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
-
 /** Plays the bridge: hands the page-hook its private port and collects what it posts. */
 function connect(page: EventTarget, patterns: string[]) {
   const channel = new MessageChannel()
@@ -70,8 +67,12 @@ function connect(page: EventTarget, patterns: string[]) {
     ports: [channel.port2],
   })
   page.dispatchEvent(init)
-  return { received, port: channel.port1 }
+  return { received, port: channel.port1, hookPort: channel.port2 }
 }
+
+/** Resolves once the page-hook has handled the next message on its port: listeners run in order. */
+const handled = (hookPort: MessagePort) =>
+  new Promise((resolve) => hookPort.addEventListener('message', resolve, { once: true }))
 
 test('a matching Blob sendBeacon is reported with its body; others are not', async () => {
   const page = fakePage()
@@ -79,8 +80,8 @@ test('a matching Blob sendBeacon is reported with its body; others are not', asy
   const { received } = connect(page, ['g/collect'])
   expect(page.navigator.sendBeacon('/g/collect?v=2', new Blob(['en=page_view']))).toBe(true)
   page.navigator.sendBeacon('/other', 'y')
-  await settled()
-  expect(received).toHaveLength(1)
+  // The port delivers in order, so a report of either other beacon would arrive first.
+  await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received[0]).toEqual({
     type: 'PAGE_REQUEST_OBSERVED',
     hookId: expect.any(String),
@@ -220,8 +221,7 @@ test('a matching XHR is reported with its method, headers, body and response on 
   xhr.open('post', '/collect?v=2')
   xhr.setRequestHeader('X-Test', '1')
   xhr.send('en=page_view')
-  await settled()
-  expect(received).toHaveLength(0)
+  // The port delivers in order, so a report at send, without a response, would be received[0].
   xhr.respond(200, '{"ok":1}', { 'content-type': 'application/json' })
   await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received[0]).toMatchObject({
@@ -270,8 +270,13 @@ test('an XHR to an unmatched URL is never reported', async () => {
   xhr.open('GET', '/other')
   xhr.send()
   xhr.respond(200, 'x')
-  await settled()
-  expect(received).toHaveLength(0)
+  // The port delivers in order, so a matching XHR after it is reported only after it would be.
+  const later = new page.XMLHttpRequest()
+  later.open('GET', '/collect')
+  later.send()
+  later.respond(200, 'x')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  expect(received[0].url).toBe('https://site.com/collect')
 })
 
 test('installing twice patches once, guarded by the tracer.page-hook symbol', async () => {
@@ -282,8 +287,13 @@ test('installing twice patches once, guarded by the tracer.page-hook symbol', as
   expect(Symbol.for('tracer.page-hook') in page).toBe(true)
   const { received } = connect(page, ['collect'])
   await page.fetch('/collect')
-  await settled()
-  expect(received).toHaveLength(1)
+  // The port delivers in order, so a second report of the first fetch would arrive before this one.
+  await page.fetch('/collect?later')
+  await vi.waitFor(() => expect(received.at(-1)?.url).toBe('https://site.com/collect?later'))
+  expect(received.map((message) => message.url)).toEqual([
+    'https://site.com/collect',
+    'https://site.com/collect?later',
+  ])
 })
 
 test('requests Tracer cannot read still go out unchanged, with nothing thrown or logged', async () => {
@@ -291,7 +301,7 @@ test('requests Tracer cannot read still go out unchanged, with nothing thrown or
   const error = vi.spyOn(console, 'error')
   const warn = vi.spyOn(console, 'warn')
   const page = fakePage()
-  connect(page, ['collect'])
+  const { received } = connect(page, ['collect'])
   const circular: Record<string, unknown> = {}
   circular.self = circular
   const response = new Response()
@@ -303,18 +313,22 @@ test('requests Tracer cannot read still go out unchanged, with nothing thrown or
   const xhr = new page.XMLHttpRequest()
   xhr.open('GET', 'http://[bad')
   expect(() => xhr.send()).not.toThrow()
-  await settled()
+  // A readable request reported after them means their failed reads have run their course.
+  page.navigator.sendBeacon('/collect', 'later')
+  await vi.waitFor(() => expect(received.at(-1)?.requestBody).toBe('later'))
   expect([...log.mock.calls, ...error.mock.calls, ...warn.mock.calls]).toEqual([])
 })
 
 test('a pattern change from the bridge applies to the next request', async () => {
   const page = fakePage()
-  const { received, port } = connect(page, ['old'])
+  const { received, port, hookPort } = connect(page, ['old'])
+  const applied = handled(hookPort)
   port.postMessage({ type: 'PATTERNS_CHANGED', patterns: ['new'] })
-  await settled()
+  await applied
   page.navigator.sendBeacon('/old', 'x')
   page.navigator.sendBeacon('/new', 'x')
-  await settled()
+  // The port delivers in order, so a report of /old would arrive before /new's.
+  await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received.map((message) => message.url)).toEqual(['https://site.com/new'])
 })
 
@@ -323,8 +337,9 @@ test('a pushState is still applied and, once connected, signalled to the bridge 
   page.history.pushState(null, '', '/before')
   const { received } = connect(page, [])
   page.history.pushState({ a: 1 }, '', '/after')
-  await settled()
   expect(page.network.pushState).toHaveBeenCalledTimes(2)
   expect(page.network.pushState).toHaveBeenLastCalledWith({ a: 1 }, '', '/after')
+  // The port delivers in order, so a signal from before connecting would arrive first.
+  await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received).toEqual([{ type: 'HISTORY_PUSHED', at: expect.any(Number) }])
 })

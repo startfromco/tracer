@@ -21,7 +21,9 @@
     }
   },
   "css": {
-    "parser": { "tailwindDirectives": true }
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "javascript": {
     "formatter": {
@@ -138,5 +140,6 @@
         }
       }
     }
-  ]
+  ],
+  "plugins": ["./biome-plugins/no-real-time-wait.grit"]
 }

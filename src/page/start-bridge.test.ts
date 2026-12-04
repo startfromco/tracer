@@ -36,11 +36,16 @@ async function bridge(monitored: boolean, patterns = ['g/collect']) {
     location: { href: 'https://a.com/start' },
   })
   startBridge(page as unknown as Window)
-  await settled()
+  if (monitored) await vi.waitFor(() => expect(page.postMessage).toHaveBeenCalled())
+  else await flushed()
   return page
 }
 
-const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+/**
+ * Runs every queued promise callback and port delivery. Only for checks that nothing happened
+ * where the bridge offers no later event to wait on: the fakes it awaits are all promises.
+ */
+const flushed = () => new Promise((resolve) => setImmediate(resolve))
 
 /** Plays the page-hook on the port the bridge handed over. */
 function hook(page: { postMessage: ReturnType<typeof vi.fn> }) {
@@ -69,14 +74,14 @@ test('on an unmonitored tab the bridge stays dormant until monitoring starts', a
   const page = await bridge(false)
   expect(page.postMessage).not.toHaveBeenCalled()
   background('TAB_MONITORING_STARTED')
-  await settled()
+  await vi.waitFor(() => expect(page.postMessage).toHaveBeenCalled())
   expect(hook(page).init).toEqual({ type: PAGE_HOOK_INIT, patterns: ['g/collect'] })
 })
 
 test('a later start does not open a second channel', async () => {
   const page = await bridge(true)
   background('TAB_MONITORING_STARTED')
-  await settled()
+  await flushed()
   expect(page.postMessage).toHaveBeenCalledTimes(1)
 })
 
@@ -86,14 +91,15 @@ test('observations within the limits are relayed to the background; others are d
   port.postMessage({ ...observation, requestBody: 'x'.repeat(256 * 1024 + 1) })
   port.postMessage('garbage')
   port.postMessage(observation)
-  await settled()
+  // The port delivers in order, so a dropped one relayed by mistake would arrive first.
+  await vi.waitFor(() => expect(relayed()).toContainEqual(observation))
   expect(relayed()).toEqual([observation])
 })
 
 test('pattern changes reach the page-hook', async () => {
   const { received } = hook(await bridge(true))
   await chrome.storage.local.set({ matchPatternConfig: { custom: ['b/ss'] } })
-  await settled()
+  await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received).toEqual([{ type: 'PATTERNS_CHANGED', patterns: ['b/ss'] }])
 })
 
@@ -101,13 +107,15 @@ test('stopping silences the bridge and the page-hook; starting again wakes both'
   const { port, received } = hook(await bridge(true))
   background('TAB_MONITORING_STOPPED')
   port.postMessage(observation)
-  await settled()
+  // A stopped bridge does nothing observable with a report, so there is nothing later to wait on.
+  await flushed()
   expect(relayed()).toEqual([])
+  await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received).toEqual([{ type: 'PATTERNS_CHANGED', patterns: [] }])
   background('TAB_MONITORING_STARTED')
-  await settled()
+  await vi.waitFor(() => expect(received).toHaveLength(2))
   port.postMessage(observation)
-  await settled()
+  await vi.waitFor(() => expect(relayed()).toHaveLength(1))
   expect(relayed()).toEqual([observation])
   expect(received.at(-1)).toEqual({ type: 'PATTERNS_CHANGED', patterns: ['g/collect'] })
 })
@@ -115,7 +123,7 @@ test('stopping silences the bridge and the page-hook; starting again wakes both'
 test('a second bridge in the same frame does nothing', async () => {
   const page = await bridge(true)
   startBridge(page as unknown as Window)
-  await settled()
+  await flushed()
   expect(page.postMessage).toHaveBeenCalledTimes(1)
 })
 
@@ -146,7 +154,7 @@ test('a pushState signalled by the page-hook is reported with location, not the 
   const { port } = hook(page)
   page.location.href = 'https://a.com/pushed'
   port.postMessage({ type: 'HISTORY_PUSHED', at: 5, url: 'https://evil.com/' })
-  await settled()
+  await vi.waitFor(() => expect(routes()).toHaveLength(2))
   expect(routes().at(-1)).toEqual({ type: 'ROUTE_CHANGED', url: 'https://a.com/pushed', at: 5 })
 })
 
@@ -154,7 +162,7 @@ test('a pushState time from the future is clamped to now', async () => {
   const page = await bridge(true)
   const { port } = hook(page)
   port.postMessage({ type: 'HISTORY_PUSHED', at: Date.now() + 60_000 })
-  await settled()
+  await vi.waitFor(() => expect(routes()).toHaveLength(2))
   expect(routes().at(-1)?.at).toBeLessThanOrEqual(Date.now())
 })
 

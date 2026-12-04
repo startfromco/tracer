@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -10,6 +10,7 @@ const biome = resolve('node_modules/.bin/biome')
 function lintFails(path: string, source: string): boolean {
   const root = mkdtempSync(join(tmpdir(), 'tracer-boundaries-'))
   copyFileSync('biome.json', join(root, 'biome.json'))
+  cpSync('biome-plugins', join(root, 'biome-plugins'), { recursive: true })
   mkdirSync(dirname(join(root, path)), { recursive: true })
   writeFileSync(join(root, path), source)
   const run = spawnSync(biome, ['lint', '--vcs-enabled=false', path], { cwd: root })

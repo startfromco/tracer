@@ -1,0 +1,5 @@
+`new Promise($args)` where {
+  $args <: contains `setTimeout($_, $ms)` where { $ms <: r"\d+" },
+  $filename <: r".*\.test\.tsx?$",
+  register_diagnostic(span=$args, message="Tests wait on what they check, not on real time. See docs/agents/testing.md.")
+}
