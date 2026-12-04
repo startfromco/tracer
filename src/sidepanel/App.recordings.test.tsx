@@ -228,7 +228,7 @@ test('a failed start shows an inline error with Retry and Dismiss', async () => 
   render(<App tabId={3} />)
   openRecordings()
   await fromBackground({ type: 'RECORDING_FAILED', command: 'START_RECORDING' })
-  const alert = screen.getByRole('alert')
+  const alert = await screen.findByRole('alert')
   expect(alert.textContent).toContain("Couldn't start the recording")
   fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
   expect(commands()).toEqual([{ type: 'START_RECORDING' }])
