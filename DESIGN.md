@@ -155,4 +155,3 @@ Do:
 - Do keep blue for state and the single primary action.
 - Do explain empty or limited data in one plain sentence ("The body wasn't text, or the page couldn't read it").
 - Do match Chrome in dark mode: charcoal surfaces, light-blue primary, outlined badges.
-Full: .impeccable/design-full.md (read a section when you need its detail)
