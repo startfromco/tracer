@@ -49,7 +49,7 @@ function HeaderSection({
       <h2 className="font-semibold">
         {title}{' '}
         <span className="text-xs font-normal text-muted-foreground tabular-nums">
-          {headers.length}
+          {shown.length}
         </span>
       </h2>
       {pageHookOnly && (

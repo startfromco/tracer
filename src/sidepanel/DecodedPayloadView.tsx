@@ -9,6 +9,7 @@ import {
   Table2,
 } from 'lucide-react'
 import { useContext, useState } from 'react'
+import { anyMatches } from '../domain/find'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { FindFilter } from './FindBar'
 import { Button } from './ui/button'
@@ -34,7 +35,20 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
   const pins = { keys: pinnedKeys, toggle: togglePin }
   const hitParams = events[index]?.params ?? []
   const findFilter = useContext(FindFilter)
-  const params = hitParams.filter((param) => matches(param, filter) && matches(param, findFilter))
+  // Find filters on the text each view shows, so a row never stays for a hidden wire key.
+  const params = hitParams.filter(
+    (param) =>
+      matches(param, filter) &&
+      (!findFilter ||
+        anyMatches(
+          [
+            param.displayKey,
+            param.label,
+            mode === 'table' ? param.decodedValue : (param.prettyValue ?? param.decodedValue),
+          ],
+          findFilter,
+        )),
+  )
   return (
     <section className="flex flex-col gap-2">
       {events.length > 1 && (
@@ -84,7 +98,7 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
             </Tooltip>
           )
         })}
-        <CopyButton text={paramsToJson(hitParams)} label="Copy all as JSON" />
+        <CopyButton text={paramsToJson(params)} label="Copy all as JSON" />
       </div>
       {mode === 'table' ? (
         <ParamsTable params={params} sections={vendor.paramSections} pins={pins} />

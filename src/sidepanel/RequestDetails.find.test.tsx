@@ -283,3 +283,104 @@ test('Filter matches shows decoded parameters matching both the Find query and t
   fireEvent.click(screen.getByRole('button', { name: 'Table view' }))
   await vi.waitFor(() => expect(keys()).toEqual(all))
 })
+
+test('the count drops when filtering hides a match', async () => {
+  const keys = () =>
+    [...screen.getByRole('tabpanel').querySelectorAll('code')].map((code) => code.textContent)
+  show(
+    captured({
+      url: 'https://www.google-analytics.com/g/collect?v=2&en=page_view&dl=https%3A%2F%2Fqq.example&dt=qq%20title',
+      query: 'v=2&en=page_view&dl=https%3A%2F%2Fqq.example&dt=qq%20title',
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Table view' }))
+  openFind('qq')
+  fireEvent.click(filterToggle())
+  await vi.waitFor(() => expect(keys()).toEqual(['dl', 'dt']))
+  const before = marks().length
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filter parameters' }), {
+    target: { value: 'title' },
+  })
+  await vi.waitFor(() => expect(keys()).toEqual(['dt']))
+  expect(marks().length).toBe(before - 1)
+  await screen.findByText(`1 of ${before - 1}`)
+})
+
+test('Filter matches hides a decoded parameter that matches only on its hidden wire key', async () => {
+  show(
+    captured({
+      url: 'https://www.google-analytics.com/g/collect?v=2&en=page_view&ep.color=red',
+      query: 'v=2&en=page_view&ep.color=red',
+    }),
+  )
+  const keys = () =>
+    [...screen.getByRole('tabpanel').querySelectorAll('code')].map((code) => code.textContent)
+  openFind('ep.')
+  fireEvent.click(filterToggle())
+  await vi.waitFor(() => expect(keys()).not.toContain('color'))
+})
+
+test('the Headers counts are what Filter matches shows', async () => {
+  show(
+    captured({
+      requestHeaders: [
+        { name: 'X-Qq', value: '1' },
+        { name: 'Other', value: 'x' },
+      ],
+    }),
+  )
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Headers' }))
+  openFind('qq')
+  const heading = () =>
+    screen.getByRole('region', { name: 'Request headers' }).querySelector('h2')?.textContent
+  expect(heading()).toBe('Request headers 2')
+  fireEvent.click(filterToggle())
+  await vi.waitFor(() => expect(heading()).toBe('Request headers 1'))
+})
+
+test('with Filter matches on, Copy copies what is shown', async () => {
+  const writeText = vi.fn(async (_: string) => {})
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://api.example.com/v1',
+      query: '',
+      requestBody: 'alpha qq\nbeta',
+    }),
+  )
+  openFind('qq')
+  fireEvent.click(filterToggle())
+  fireEvent.click(screen.getByRole('button', { name: 'Copy payload' }))
+  await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('alpha qq'))
+})
+
+test('with Filter matches on, Copy raw payload and Copy all as JSON copy the shown parameters', async () => {
+  const writeText = vi.fn(async (_: string) => {})
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const { unmount } = show(
+    captured({
+      method: 'POST',
+      url: 'https://api.example.com/v1',
+      query: '',
+      requestBody: 'a=qq&b=2',
+    }),
+  )
+  openFind('qq')
+  fireEvent.click(filterToggle())
+  fireEvent.click(screen.getByRole('button', { name: 'Copy raw payload' }))
+  await vi.waitFor(() => expect(writeText).toHaveBeenLastCalledWith('a=qq'))
+  unmount()
+  show(
+    captured({
+      url: 'https://www.google-analytics.com/g/collect?v=2&en=page_view&dt=qq',
+      query: 'v=2&en=page_view&dt=qq',
+    }),
+  )
+  openFind('qq')
+  fireEvent.click(filterToggle())
+  fireEvent.click(screen.getByRole('button', { name: 'Copy all as JSON' }))
+  await vi.waitFor(() =>
+    expect(JSON.parse(writeText.mock.lastCall?.[0] ?? '')).toEqual({ dt: 'qq' }),
+  )
+})
