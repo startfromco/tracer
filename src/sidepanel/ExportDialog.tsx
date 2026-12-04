@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import { Dialog, RadioGroup, Switch } from 'radix-ui'
+import { Dialog, RadioGroup } from 'radix-ui'
 import { useState } from 'react'
 import {
   type AnalyticsComparisonInput,
@@ -8,11 +8,31 @@ import {
 import { type AnalyticsExportInput, analyticsJson } from '../domain/analytics-export'
 import { exportFilename, type TimelineExportInput, timelineHtml } from '../domain/timeline-export'
 import { readPinnedKeys } from './DecodedPayloadView'
+import { SettingSwitch } from './SettingsPage'
 import { Button } from './ui/button'
+import { cn } from './ui/cn'
 import { Tooltip } from './ui/tooltip'
 
 /** Which file to build, chosen in the dialog (SOURCE.md §12). */
 export type ExportFormat = 'timeline' | 'analytics-data' | 'analytics-comparison'
+const FORMATS: { value: ExportFormat; name: string; description: string }[] = [
+  {
+    value: 'timeline',
+    name: 'Timeline',
+    description: 'One offline HTML file with every request and Snapshot.',
+  },
+  {
+    value: 'analytics-data',
+    name: 'Analytics Data',
+    description: 'Every GA4 and Adobe Event as JSON, grouped by Page Visit.',
+  },
+  {
+    value: 'analytics-comparison',
+    name: 'Analytics Comparison',
+    description: 'Every Adobe Hit side by side, each change marked.',
+  },
+]
+
 export interface ExportOptions {
   format: ExportFormat
   includeCredentials: boolean
@@ -79,59 +99,30 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
         aria-label="Export"
         className="flex flex-col border"
       >
-        <RadioGroup.Item
-          value="timeline"
-          className="flex items-start gap-2 p-2 text-left aria-checked:bg-accent"
-        >
-          <span>
-            <span className="block font-semibold">Timeline</span>
-            <span className="block text-muted-foreground">
-              One offline HTML file with every request and Snapshot.
+        {FORMATS.map(({ value, name, description }, i) => (
+          <RadioGroup.Item
+            key={value}
+            value={value}
+            className={cn(
+              'flex items-start gap-2 p-2 text-left aria-checked:bg-accent',
+              i > 0 && 'border-t',
+            )}
+          >
+            <span>
+              <span className="block font-semibold">{name}</span>
+              <span className="block text-muted-foreground">{description}</span>
             </span>
-          </span>
-        </RadioGroup.Item>
-        <RadioGroup.Item
-          value="analytics-data"
-          className="flex items-start gap-2 border-t p-2 text-left aria-checked:bg-accent"
-        >
-          <span>
-            <span className="block font-semibold">Analytics Data</span>
-            <span className="block text-muted-foreground">
-              Every GA4 and Adobe Event as JSON, grouped by Page Visit.
-            </span>
-          </span>
-        </RadioGroup.Item>
-        <RadioGroup.Item
-          value="analytics-comparison"
-          className="flex items-start gap-2 border-t p-2 text-left aria-checked:bg-accent"
-        >
-          <span>
-            <span className="block font-semibold">Analytics Comparison</span>
-            <span className="block text-muted-foreground">
-              Every Adobe Hit side by side, each change marked.
-            </span>
-          </span>
-        </RadioGroup.Item>
+          </RadioGroup.Item>
+        ))}
       </RadioGroup.Root>
       {format === 'timeline' && (
-        <div className="flex items-center gap-2 border-t pt-2">
-          <div className="flex-1">
-            <p id="export-credentials" className="font-semibold">
-              Include credentials
-            </p>
-            <p className="text-muted-foreground">
-              Off hides cookie, auth, token and session header values.
-            </p>
-          </div>
-          <Switch.Root
-            checked={includeCredentials}
-            onCheckedChange={setIncludeCredentials}
-            aria-labelledby="export-credentials"
-            className="h-4 w-7 shrink-0 bg-input p-0.5 data-[state=checked]:bg-primary"
-          >
-            <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
-          </Switch.Root>
-        </div>
+        <SettingSwitch
+          id="export-credentials"
+          name="Include credentials"
+          description="Off hides cookie, auth, token and session header values."
+          checked={includeCredentials}
+          onCheckedChange={setIncludeCredentials}
+        />
       )}
       {failed && (
         <p role="alert" className="text-xs text-destructive">

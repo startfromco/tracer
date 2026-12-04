@@ -1,7 +1,7 @@
 {
   "name": "tracer",
   "private": true,
-  "version": "0.74.13",
+  "version": "0.74.14",
   "type": "module",
   "scripts": {
     "dev": "vite",

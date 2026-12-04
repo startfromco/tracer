@@ -76,12 +76,12 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   )
 }
 
-function SettingSwitch(props: {
+export function SettingSwitch(props: {
   id: string
   name: string
   description: string
   checked: boolean
-  disabled: boolean
+  disabled?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   return (

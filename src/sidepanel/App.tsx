@@ -46,7 +46,12 @@ import {
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { ConsolePage } from './ConsolePage'
 import { EmptyState } from './EmptyState'
-import { exportAnalyticsComparison, exportAnalyticsData, exportTimeline } from './ExportDialog'
+import {
+  type ExportFormat,
+  exportAnalyticsComparison,
+  exportAnalyticsData,
+  exportTimeline,
+} from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
@@ -556,26 +561,22 @@ export function App({ tabId }: { tabId: number }) {
                           const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
                           port.current?.postMessage(remove)
                         }}
-                        onExport={async ({ format, includeCredentials }) =>
-                          format === 'analytics-data'
-                            ? exportAnalyticsData({
-                                recording: timeline,
-                                requests: timelineRows ?? [],
-                              })
-                            : format === 'analytics-comparison'
-                              ? exportAnalyticsComparison({
-                                  recording: timeline,
-                                  requests: timelineRows ?? [],
-                                })
-                              : exportTimeline({
-                                  recording: timeline,
-                                  requests: timelineRows ?? [],
-                                  snapshots: timelineSnapshots.filter(
-                                    ({ recordingId }) => recordingId === timeline.id,
-                                  ),
-                                  includeCredentials,
-                                })
-                        }
+                        onExport={async ({ format, includeCredentials }) => {
+                          const input = { recording: timeline, requests: timelineRows ?? [] }
+                          const exporters: Record<ExportFormat, () => unknown> = {
+                            timeline: () =>
+                              exportTimeline({
+                                ...input,
+                                snapshots: timelineSnapshots.filter(
+                                  ({ recordingId }) => recordingId === timeline.id,
+                                ),
+                                includeCredentials,
+                              }),
+                            'analytics-data': () => exportAnalyticsData(input),
+                            'analytics-comparison': () => exportAnalyticsComparison(input),
+                          }
+                          await exporters[format]()
+                        }}
                         sections={sections ?? []}
                         collapsed={collapsed}
                         onToggle={toggleSection}
