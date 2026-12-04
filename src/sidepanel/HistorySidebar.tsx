@@ -43,28 +43,27 @@ export function HistorySidebar({
   onTogglePin,
   label = 'Captured requests',
   offsetFrom,
-  onOpenSnapshot,
 }: {
   /** Days with an empty label get no day header; only a timeline has Snapshots. */
   days: HistoryDay<Row | SnapshotItem>[]
   collapsed: ReadonlySet<string>
   onToggle: (sectionKey: string) => void
   selectedId?: string
-  onSelect: (row: Row) => void
+  /** A Snapshot selected opens in the viewer. */
+  onSelect: (item: Row | SnapshotItem) => void
   onPick: () => void
   /** Pinned requests, kept out of `days`. */
   pinnedRows: Row[]
   /** The rows in the order the arrow keys walk. */
-  order: Row[]
+  order: (Row | SnapshotItem)[]
   /** Rows get a Pin button only with this. */
   onTogglePin?: (id: string) => void
   label?: string
   /** Rows show their offset from this time instead of their Sent Time. */
   offsetFrom?: number
-  onOpenSnapshot?: (item: SnapshotItem) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
-  const step = (row: Row, by: 1 | -1) => {
+  const step = (row: Row | SnapshotItem, by: 1 | -1) => {
     const next = order[order.indexOf(row) + by]
     if (!next) return
     onSelect(next)
@@ -79,9 +78,10 @@ export function HistorySidebar({
         selected={request.id === selectedId}
         offsetFrom={offsetFrom ?? 0}
         onPick={() => {
-          onOpenSnapshot?.(request)
+          onSelect(request)
           onPick()
         }}
+        onStep={(by) => step(request, by)}
       />
     ) : (
       <HistoryRow
@@ -171,11 +171,13 @@ function SnapshotRow({
   selected,
   offsetFrom,
   onPick,
+  onStep,
 }: {
   item: SnapshotItem
   selected: boolean
   offsetFrom: number
   onPick: () => void
+  onStep: (by: 1 | -1) => void
 }) {
   return (
     <div
@@ -185,9 +187,11 @@ function SnapshotRow({
       tabIndex={selected ? 0 : -1}
       onClick={onPick}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
+        if (event.key === 'Enter' || event.key === ' ') onPick()
+        else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+          onStep(event.key === 'ArrowDown' ? 1 : -1)
+        else return
         event.preventDefault()
-        onPick()
       }}
       className={cn(
         'flex cursor-default items-center gap-2 py-1 pr-2 pl-6',

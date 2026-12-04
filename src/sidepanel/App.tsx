@@ -14,7 +14,13 @@ import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
-import { groupHistory, isSnapshotItem, timelineSections, visibleRows } from '../domain/history'
+import {
+  groupHistory,
+  isSnapshotItem,
+  type SnapshotItem,
+  timelineSections,
+  visibleRows,
+} from '../domain/history'
 import { filterHistory, historyKinds } from '../domain/history-search'
 import {
   type BackgroundMessage,
@@ -169,11 +175,9 @@ export function App({ tabId }: { tabId: number }) {
     (request) => shown.has(request) && !pinnedIds.includes(request.id),
   )
   const list: Row[] = timelineRows ?? all
-  // Stepping walks the shown, filtered order and skips collapsed sections.
-  const requests: Row[] = sections
-    ? visibleRows([{ label: '', sections }], collapsed).filter(
-        (item): item is Row => !isSnapshotItem(item),
-      )
+  // Stepping walks the shown, filtered order, a timeline's Snapshots included, and skips collapsed sections.
+  const requests: (Row | SnapshotItem)[] = sections
+    ? visibleRows([{ label: '', sections }], collapsed)
     : [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
@@ -187,7 +191,10 @@ export function App({ tabId }: { tabId: number }) {
   const current =
     list.find((request) => request.id === selectedId) ??
     list.find((request) => request.id === newestOwn)
-  const shownAt = current ? requests.indexOf(current) : -1
+  // An open Snapshot in the shown order is where stepping starts.
+  const viewedAt =
+    view === 'snapshot' && viewed ? requests.findIndex(({ id }) => id === viewed.id) : -1
+  const shownAt = viewedAt >= 0 ? viewedAt : current ? requests.indexOf(current) : -1
   // A hidden selection steps from where it would sit: before the first older unpinned row, or the first newer one in a timeline.
   const older = current
     ? requests.findIndex((row) =>
@@ -198,7 +205,12 @@ export function App({ tabId }: { tabId: number }) {
     : -1
   const before = shownAt >= 0 ? shownAt - 1 : (older < 0 ? requests.length : older) - 1
   const after = shownAt >= 0 ? shownAt + 1 : older
-  const select = (row: Row) => {
+  const select = (row: Row | SnapshotItem) => {
+    if (isSnapshotItem(row)) {
+      setViewed(row.snapshot)
+      setView('snapshot')
+      return
+    }
     setSelectedId(row.id)
     setFollow(row.id === newestOwn)
     setView('details')
@@ -207,7 +219,7 @@ export function App({ tabId }: { tabId: number }) {
   const onNext = current && after >= 0 && after <= last ? () => select(requests[after]) : undefined
 
   useEffect(() => {
-    if (view !== 'details') return
+    if (view !== 'details' && view !== 'snapshot') return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as Element
@@ -481,14 +493,10 @@ export function App({ tabId }: { tabId: number }) {
                         sections={sections ?? []}
                         collapsed={collapsed}
                         onToggle={toggleSection}
-                        selectedId={current?.id}
+                        selectedId={viewedAt >= 0 ? viewed?.id : current?.id}
                         onSelect={select}
                         onPick={() => wide || setSidebarOpen(false)}
                         order={requests}
-                        onOpenSnapshot={({ snapshot }) => {
-                          setViewed(snapshot)
-                          setView('snapshot')
-                        }}
                       />
                     )
                   }
