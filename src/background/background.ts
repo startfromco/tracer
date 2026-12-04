@@ -25,6 +25,9 @@ import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
 
+/** A resumed Recording whose panel has not reconnected by then is stopped (SOURCE.md §11.1). */
+export const PANEL_RECONNECT_GRACE_MS = 15_000
+
 /** An In-flight Request not completed by then is dropped (SOURCE.md §5.4). */
 export const IN_FLIGHT_EXPIRY_MS = 15_000
 
@@ -153,6 +156,7 @@ export function startBackground(): void {
     // Its pattern was removed while it was in flight.
     if (!firstMatch(request.url, patterns)) return untrack(request)
     try {
+      await restored // so a request captured after a resume is tagged
       // Iframe requests share the tab id, so they land in the top-level Page Visit too.
       const page = visitAt(await landings, request.tabId, request.sentAt)
       await putCapturedRequest(tagged(page ? { ...request, page } : request))
@@ -180,6 +184,9 @@ export function startBackground(): void {
               () => false,
             )
             if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
+            setTimeout(() => {
+              if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
+            }, PANEL_RECONNECT_GRACE_MS)
           }),
       ),
     )
@@ -232,13 +239,16 @@ export function startBackground(): void {
     command: RecordingCommand,
   ) {
     const run = command === 'START_RECORDING' ? startRecording : stopRecording
-    run(tabId).then(
-      (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
-      (err) => {
-        console.error(`${command} failed`, err)
-        if (monitored.get(tabId)?.has(port)) port.postMessage({ type: 'RECORDING_FAILED', command })
-      },
-    )
+    restored
+      .then(() => run(tabId))
+      .then(
+        (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
+        (err) => {
+          console.error(`${command} failed`, err)
+          if (monitored.get(tabId)?.has(port))
+            port.postMessage({ type: 'RECORDING_FAILED', command })
+        },
+      )
   }
   async function saveManualPaste(port: chrome.runtime.Port, tabId: number, text: string) {
     const request = manualPaste(text, { id: crypto.randomUUID(), tabId, sentAt: Date.now() })

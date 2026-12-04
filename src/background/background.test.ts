@@ -849,27 +849,6 @@ describe('Recordings', () => {
     expect(await getRecording(id)).toMatchObject({ stoppedAt: 3000 })
   })
 
-  describe('after a service-worker restart', () => {
-    const open = { id: 'rec', tabId: 5, url: 'https://a.com/', name: 'a.com', startedAt: 1000 }
-    /** Starts a fresh worker at `now` with `open` left active in storage; a panel on tab 6 listens. */
-    async function restart(now: number, tabGone = false) {
-      await putRecording(open)
-      fake = installFakeChrome()
-      if (tabGone) fake.chrome.tabs.get.mockRejectedValue(new Error('No tab with id: 5'))
-      vi.spyOn(Date, 'now').mockReturnValue(now)
-      startBackground()
-      return fake.connect(monitorPortName(6))
-    }
-
-    test('an open Recording whose tab is gone stops at the time the worker started', async () => {
-      const listener = await restart(50_000, true)
-      await vi.waitFor(() =>
-        expect(changes(listener)).toEqual([{ type: 'RECORDING_CHANGED', id: 'rec' }]),
-      )
-      expect(await getRecording('rec')).toMatchObject({ stoppedAt: 50_000 })
-    })
-  })
-
   const sentAt = (timeStamp: number) => ({
     ...request(5, `https://a.com/g/collect?t=${timeStamp}`),
     timeStamp,
@@ -923,5 +902,65 @@ describe('Recordings', () => {
     const { id } = await command(panel, START, 1000)
     fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?v=2'))
     expect(inFlight(panel)).toEqual([expect.objectContaining({ recordingId: id })])
+  })
+
+  describe('after a service-worker restart', () => {
+    const open = { id: 'rec', tabId: 5, url: 'https://a.com/', name: 'a.com', startedAt: 1000 }
+    /** Starts a fresh worker at `now` with `open` left active in storage; a panel on tab 6 listens. */
+    async function restart(now: number, tabGone = false) {
+      await putRecording(open)
+      fake = installFakeChrome()
+      if (tabGone) fake.chrome.tabs.get.mockRejectedValue(new Error('No tab with id: 5'))
+      vi.spyOn(Date, 'now').mockReturnValue(now)
+      startBackground()
+      return fake.connect(monitorPortName(6))
+    }
+    /** Waits until the reconnect grace timer is armed; vi.waitFor would advance the fake clock. */
+    async function graceStarted() {
+      while (vi.getTimerCount() === 0) await new Promise((resolve) => setImmediate(resolve))
+    }
+
+    test('an open Recording whose tab is gone stops at the time the worker started', async () => {
+      const listener = await restart(50_000, true)
+      await vi.waitFor(() =>
+        expect(changes(listener)).toEqual([{ type: 'RECORDING_CHANGED', id: 'rec' }]),
+      )
+      expect(await getRecording('rec')).toMatchObject({ stoppedAt: 50_000 })
+    })
+
+    test('an open Recording whose panel does not reconnect within 15 s is stopped', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        const listener = await restart(50_000)
+        await graceStarted()
+        vi.advanceTimersByTime(14_999)
+        expect(changes(listener)).toEqual([])
+        vi.spyOn(Date, 'now').mockReturnValue(65_000)
+        vi.advanceTimersByTime(1)
+        await vi.waitFor(() =>
+          expect(changes(listener)).toEqual([{ type: 'RECORDING_CHANGED', id: 'rec' }]),
+        )
+        expect(await getRecording('rec')).toMatchObject({ stoppedAt: 65_000 })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('a Recording whose panel reconnects resumes and keeps tagging requests', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await restart(50_000)
+        await savePattern('g/collect')
+        const panel = fake.connect(monitorPortName(5))
+        await graceStarted()
+        vi.advanceTimersByTime(15_000)
+        observe(sentAt(60_000))
+        expect(await saved(panel, 1)).toEqual([[5, 60_000, 'rec']])
+        expect(changes(panel)).toEqual([])
+        expect((await getRecording('rec'))?.stoppedAt).toBeUndefined()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })
