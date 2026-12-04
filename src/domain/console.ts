@@ -147,3 +147,51 @@ export function addConsoleEntry(buffer: ConsoleBuffer, entry: NewConsoleEntry): 
     ? { entries: entries.slice(over), truncated: true }
     : { entries, truncated: buffer.truncated }
 }
+
+/** True when `query` appears, ignoring case, in the entry's message, stack, URLs or arguments (SOURCE §13.3). */
+export function consoleEntryMatches(entry: ConsoleEntry, query: string): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  const { message, stack, sourceUrl, pageUrl, args } = entry
+  return [message, stack, sourceUrl, pageUrl, ...args].some((text) =>
+    text?.toLowerCase().includes(needle),
+  )
+}
+
+/** `url:line:col`, with what is known of it. */
+export const sourceLocation = ({ sourceUrl, lineNumber, columnNumber }: SourceLocation) =>
+  [sourceUrl, lineNumber, columnNumber].filter((part) => part !== undefined).join(':')
+
+/** `filename:line` for a row; the full URL goes in its tooltip. */
+export function shortLocation({ sourceUrl, lineNumber }: SourceLocation): string | undefined {
+  if (!sourceUrl) return undefined
+  let name = sourceUrl
+  try {
+    const url = new URL(sourceUrl)
+    name = url.pathname.split('/').at(-1) || url.host
+  } catch {}
+  return lineNumber === undefined ? name : `${name}:${lineNumber}`
+}
+
+const CLAMP_CHARS = 120
+
+/** True when a row has more to show than its clamped message (SOURCE §13.3). */
+export const isExpandable = ({ stack, args, sourceUrl, message }: ConsoleEntry) =>
+  Boolean(stack || sourceUrl) ||
+  args.length > 1 ||
+  message.includes('\n') ||
+  message.length > CLAMP_CHARS
+
+/** The entry written out for a bug report (SOURCE §13.3). */
+export function consoleEntryText(entry: ConsoleEntry): string {
+  const { level, timestamp, count, message, args, sourceUrl, pageUrl, stack } = entry
+  const header = `[${level.toUpperCase()}] ${new Date(timestamp).toISOString()}`
+  return [
+    count > 1 ? `${header} (×${count})` : header,
+    message,
+    ...(args.length > 1 ? ['Arguments:', ...args] : []),
+    ...(sourceUrl ? [`Source: ${sourceLocation(entry)}`] : []),
+    `Page: ${pageUrl}`,
+    ...(stack ? [stack] : []),
+  ].join('\n')
+}

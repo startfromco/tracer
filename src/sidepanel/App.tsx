@@ -105,6 +105,7 @@ export function App({ tabId }: { tabId: number }) {
     entries: [],
     truncated: false,
   })
+  const errorCount = consoleBuffer.entries.filter(({ level }) => level === 'error').length
   const tabUrl = useTabUrl(tabId)
   const [sidebarTab, setSidebarTab] = useState('requests')
   const [timelineId, setTimelineId] = useState<string>()
@@ -318,6 +319,9 @@ export function App({ tabId }: { tabId: number }) {
       next.onDisconnect.addListener(connect)
       const list: PanelMessage = { type: 'LIST_IN_FLIGHT' }
       next.postMessage(list)
+      // The rail's error dot needs the Console before it is opened.
+      const listConsole: PanelMessage = { type: 'LIST_CONSOLE' }
+      next.postMessage(listConsole)
     }
     connect()
     // An open port alone no longer keeps the service worker alive; messages do.
@@ -386,14 +390,24 @@ export function App({ tabId }: { tabId: number }) {
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
             </Button>
           </Tooltip>
-          <Tooltip label="Console">
+          <Tooltip
+            label={
+              errorCount > 0
+                ? `Console · ${errorCount} error${errorCount === 1 ? '' : 's'}`
+                : 'Console'
+            }
+          >
             <Button
               variant="icon"
               aria-label="Console"
               aria-pressed={view === 'console'}
               onClick={toggleConsole}
+              className="relative"
             >
               <Terminal />
+              {errorCount > 0 && view !== 'console' && (
+                <span className="absolute top-1 right-1 size-2 bg-destructive" />
+              )}
             </Button>
           </Tooltip>
           <Tooltip label="Match patterns">
@@ -582,6 +596,7 @@ export function App({ tabId }: { tabId: number }) {
           {view === 'console' ? (
             <ConsolePage
               buffer={consoleBuffer}
+              blocked={!tabId || Boolean(tabUrl?.startsWith('chrome://'))}
               onBack={() => setView('details')}
               onClear={() => {
                 const clear: PanelMessage = { type: 'CLEAR_CONSOLE' }

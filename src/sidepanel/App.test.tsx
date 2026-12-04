@@ -161,11 +161,15 @@ test('connects to the background for its tab and pings every 20 s', () => {
   expect(fake.chrome.runtime.connect).toHaveBeenCalledWith({ name: 'tracer:monitor:3' })
   const port = panelPort()
   vi.advanceTimersByTime(19_999)
-  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'LIST_CONSOLE' }])
   vi.advanceTimersByTime(1)
-  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'PING' }])
+  expect(port.sent).toEqual([
+    { type: 'LIST_IN_FLIGHT' },
+    { type: 'LIST_CONSOLE' },
+    { type: 'PING' },
+  ])
   vi.advanceTimersByTime(20_000)
-  expect(port.sent).toHaveLength(3)
+  expect(port.sent).toHaveLength(4)
 })
 
 test('closing the panel disconnects and stops pinging', () => {
@@ -175,7 +179,7 @@ test('closing the panel disconnects and stops pinging', () => {
   unmount()
   expect(port.connected).toBe(false)
   vi.advanceTimersByTime(40_000)
-  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+  expect(port.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'LIST_CONSOLE' }])
 })
 
 test('when the service worker restarts, the panel reconnects and pings on the new port', () => {
@@ -187,8 +191,12 @@ test('when the service worker restarts, the panel reconnects and pings on the ne
   expect(fake.chrome.runtime.connect).toHaveBeenLastCalledWith({ name: 'tracer:monitor:3' })
   const second = fake.chrome.runtime.connect.mock.results[1].value as FakePort
   vi.advanceTimersByTime(20_000)
-  expect(first.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
-  expect(second.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'PING' }])
+  expect(first.sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'LIST_CONSOLE' }])
+  expect(second.sent).toEqual([
+    { type: 'LIST_IN_FLIGHT' },
+    { type: 'LIST_CONSOLE' },
+    { type: 'PING' },
+  ])
   unmount()
   expect(second.connected).toBe(false)
   expect(fake.chrome.runtime.connect).toHaveBeenCalledTimes(2)
@@ -255,9 +263,9 @@ const hit = (id: string, en: string, sentAt = 1000) => ({
   resourceType: 'xmlhttprequest',
 })
 
-test('the panel asks for in-flight requests when it connects', () => {
+test('the panel asks for in-flight requests and the Console when it connects', () => {
   render(<App tabId={3} />)
-  expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+  expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'LIST_CONSOLE' }])
 })
 
 const title = () => screen.getByRole('heading', { level: 1 }).textContent
@@ -680,7 +688,7 @@ describe('Manual Paste', () => {
     type('  \n ')
     expect(decode().disabled).toBe(true)
     fireEvent.keyDown(screen.getByLabelText('Payload'), { key: 'Enter', ctrlKey: true })
-    expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }])
+    expect(panelPort().sent).toEqual([{ type: 'LIST_IN_FLIGHT' }, { type: 'LIST_CONSOLE' }])
   })
 
   test('Decode sends SAVE_MANUAL_PASTE, then selects the new request and closes the dialog', async () => {
