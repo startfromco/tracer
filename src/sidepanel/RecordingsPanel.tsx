@@ -73,7 +73,7 @@ export function RecordingsPanel({
             variant="outline"
             aria-disabled={blockedReason !== undefined}
             onClick={() => blockedReason === undefined && onCommand('START_RECORDING')}
-            className="aria-disabled:opacity-50"
+            className="w-full text-primary aria-disabled:opacity-50"
           >
             {/* DESIGN.md: the record dot is the one round shape, so the Opaque Rule's class ban is sidestepped. */}
             <span aria-hidden className="size-2 bg-destructive" style={{ borderRadius: '50%' }} />

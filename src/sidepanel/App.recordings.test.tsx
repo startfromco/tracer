@@ -83,6 +83,9 @@ test('idle, the Recordings tab offers Record journey with a red dot and says wha
   await vi.waitFor(() => expect(record().getAttribute('aria-disabled')).toBe('false'))
   const dot = record().querySelector<HTMLElement>('.bg-destructive')
   expect(dot?.style.borderRadius).toBe('50%')
+  // DESIGN.md Record journey: full width, blue label.
+  expect(record().classList).toContain('w-full')
+  expect(record().classList).toContain('text-primary')
   fireEvent.focus(record())
   expect((await screen.findByRole('tooltip')).textContent).toBe(
     'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.',
