@@ -222,3 +222,36 @@ test('credential headers read [hidden] unless credentials are included', () => {
   for (const name of SECRET_NAMES) expect(shown).toContain(`secret-${name}`)
   expect(shown).toContain('response-secret')
 })
+
+test('every interpolated value is HTML-escaped', () => {
+  const evil = "\"><b x='1'>&evil</b>"
+  const hostile: CapturedRequest = {
+    ...request(`/api?q=${evil}`, 1_000, 'home'),
+    method: evil,
+    matchedPattern: evil,
+    resourceType: evil,
+    requestBody: evil,
+    requestHeaders: [{ name: evil, value: evil }],
+    statusCode: 500,
+    statusLine: `HTTP/1.1 500 ${evil}`,
+    responseBody: evil,
+    page: { visitId: 'home', url: `https://shop.example.com/${evil}` },
+  }
+  const pasted: CapturedRequest = {
+    ...request('', 2_000, 'home'),
+    url: '',
+    source: 'manual',
+    query: `en=${encodeURIComponent(evil)}&v=2&tid=G-1&ep.x=${encodeURIComponent(evil)}`,
+    error: evil,
+  }
+  const page = html({
+    recording: { ...recording, name: evil },
+    requests: [hostile, pasted],
+    snapshots: [snapshot('shot', 500, 'home', { url: `https://shop.example.com/${evil}` })],
+    pngBase64: { shot: evil },
+  })
+  expect(page).not.toContain('<b ')
+  expect(page).not.toContain("'1'")
+  expect(page).not.toMatch(/&evil/)
+  expect(page).toContain('&quot;&gt;&lt;b x=&#39;1&#39;&gt;&amp;evil&lt;/b&gt;')
+})
