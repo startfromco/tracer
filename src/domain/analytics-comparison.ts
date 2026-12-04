@@ -168,8 +168,11 @@ function comparisonHtml(columns: Column[], pinnedKeys: readonly string[], record
   for (const { event } of columns)
     for (const { displayKey, key } of event.params)
       if (!categories.has(displayKey)) categories.set(displayKey, CATEGORIES[adobeGroup(key)])
+  const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
+  // Pinned rows show under every filter, so each count includes them.
   const count = (id: string) =>
-    [...categories.values()].filter((category) => id === 'all' || category === id).length
+    [...categories].filter(([key, category]) => id === 'all' || category === id || pinned(key))
+      .length
   const radios = FILTERS.map(
     ({ id }, i) =>
       `<input type="radio" name="filter" id="filter-${id}" class="visually-hidden"${i === 0 ? ' checked' : ''}>`,
