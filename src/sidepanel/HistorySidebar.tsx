@@ -1,6 +1,7 @@
 import { Camera, ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
+import { timeWithSeconds } from '../domain/format'
 import {
   type HistoryDay,
   type HistorySection,
@@ -17,15 +18,6 @@ import { Tooltip } from './ui/tooltip'
 
 /** A Captured Request in the list; `inFlight` until its saved record replaces it. */
 export type Row = CapturedRequest & { inFlight?: true }
-
-/** HH:MM:SS, as the history rows and the capture lamp show times. */
-export const timeWithSeconds = (time: number) =>
-  new Date(time).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
 
 /**
  * The history list (SOURCE.md §10.3): a Pinned section, then days, then collapsible Page Visit

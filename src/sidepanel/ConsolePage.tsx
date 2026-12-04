@@ -11,9 +11,9 @@ import {
   shortLocation,
   sourceLocation,
 } from '../domain/console'
+import { timeWithSeconds } from '../domain/format'
 import { pagePath } from '../domain/page-visits'
 import { EmptyState } from './EmptyState'
-import { timeWithSeconds } from './HistorySidebar'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'

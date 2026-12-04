@@ -1,6 +1,7 @@
 import { Radio, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
+import { plural } from '../domain/format'
 import type { RecordingCommand } from '../domain/messages'
 import type { Recording } from '../domain/recording'
 import {
@@ -182,8 +183,6 @@ function ActiveControl({
     </div>
   )
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** DESIGN.md Recording row: start time, then the host over duration and counts; it opens the timeline. */
 function RecordingRow({

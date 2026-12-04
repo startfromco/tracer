@@ -1,6 +1,7 @@
 // The Pending Restore banner (#9, ADR-0004): the one place the panel changes browser state itself,
 // because only its click carries the user gesture Chrome may require to turn an extension back on.
 import { useEffect, useState } from 'react'
+import { plural } from '../domain/format'
 import { FOCUS_MODE_KEY, readFocusModeState, turnBackOn } from '../storage/focus-mode'
 import { Button } from './ui/button'
 import { usePermission } from './usePermission'
@@ -81,9 +82,7 @@ export function PendingRestoreBanner({
   if (ids.length === 0) return null
   return (
     <section aria-label="Pending Restore" className="flex flex-col gap-1 border-b px-2 py-1.5">
-      <p className="font-medium">
-        Focus Mode left {ids.length} {ids.length === 1 ? 'extension' : 'extensions'} off
-      </p>
+      <p className="font-medium">Focus Mode left {plural(ids.length, 'extension')} off</p>
       <ul>
         {ids.map((id) => (
           <li key={id} className="flex h-7 items-center gap-1">

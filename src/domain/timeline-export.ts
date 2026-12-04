@@ -1,6 +1,7 @@
 // The Timeline Export (SOURCE.md §12.1, §12.2): a Recording as one offline HTML file.
 
 import { type CapturedRequest, requestPayload, requestTitle } from './captured-request'
+import { plural } from './format'
 import { isSnapshotItem, type SnapshotItem, timelineSections } from './history'
 import { type Recording, twoDigits } from './recording'
 import { recordingHost, recordingLength, recordingOffset } from './recording-list'
@@ -179,8 +180,6 @@ const pairs = (rows: [string, string, boolean?][]) =>
 
 const offset = (at: number, { recording }: TimelineExportInput) =>
   `<span class="muted">${esc(recordingOffset(at - recording.startedAt))}</span>`
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',

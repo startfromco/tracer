@@ -16,6 +16,7 @@ import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
 import { FOCUS_MODE_PERMISSIONS, focusModeMessage } from '../domain/focus-mode'
+import { plural } from '../domain/format'
 import {
   groupHistory,
   isSnapshotItem,
@@ -31,7 +32,7 @@ import {
   PING_INTERVAL_MS,
   type RecordingCommand,
 } from '../domain/messages'
-import { activeOnTab, type Recording, recordBlockedReason } from '../domain/recording'
+import { activeOnTab, isActive, type Recording, recordBlockedReason } from '../domain/recording'
 import type { Snapshot, SnapshotRef } from '../domain/snapshot'
 import {
   getCapturedRequest,
@@ -396,13 +397,7 @@ export function App({ tabId }: { tabId: number }) {
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
             </Button>
           </Tooltip>
-          <Tooltip
-            label={
-              errorCount > 0
-                ? `Console · ${errorCount} error${errorCount === 1 ? '' : 's'}`
-                : 'Console'
-            }
-          >
+          <Tooltip label={errorCount > 0 ? `Console · ${plural(errorCount, 'error')}` : 'Console'}>
             <Button
               variant="icon"
               aria-label="Console"
@@ -599,7 +594,7 @@ export function App({ tabId }: { tabId: number }) {
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
-          {!recordings.some(({ stoppedAt }) => !stoppedAt) && (
+          {!recordings.some(isActive) && (
             <PendingRestoreBanner
               primary={!viewHasPrimary}
               onForget={(ids) => {

@@ -20,6 +20,7 @@ import {
 import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
 import {
   activeOnTab,
+  isActive,
   isRecorded,
   type Recording,
   recordBlockedReason,
@@ -222,20 +223,18 @@ export function startBackground(): void {
   const restored = listRecordings()
     .then((stored) =>
       Promise.all(
-        stored
-          .filter((recording) => !recording.stoppedAt)
-          .map(async (recording) => {
-            recordings.push(recording)
-            const tabExists = await chrome.tabs.get(recording.tabId).then(
-              () => true,
-              () => false,
-            )
-            if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
-            snapshots.start(recording, true)
-            setTimeout(() => {
-              if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
-            }, PANEL_RECONNECT_GRACE_MS)
-          }),
+        stored.filter(isActive).map(async (recording) => {
+          recordings.push(recording)
+          const tabExists = await chrome.tabs.get(recording.tabId).then(
+            () => true,
+            () => false,
+          )
+          if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
+          snapshots.start(recording, true)
+          setTimeout(() => {
+            if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
+          }, PANEL_RECONNECT_GRACE_MS)
+        }),
       ),
     )
     .catch((err) => console.error('resuming Recordings failed', err))
@@ -246,7 +245,7 @@ export function startBackground(): void {
     focusModeQueue = next
     return next
   }
-  const live = () => recordings.some((recording) => !recording.stoppedAt)
+  const live = () => recordings.some(isActive)
   /** The toolbar badge says "!" while a Pending Restore exists (#9). */
   async function showPendingRestore() {
     try {
@@ -264,7 +263,7 @@ export function startBackground(): void {
     })
   void restored.then(restoreUnlessLive)
   const activeOnOtherTab = (tabId: number) => (recording: Recording) =>
-    !recording.stoppedAt && recording.tabId !== tabId
+    isActive(recording) && recording.tabId !== tabId
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
@@ -322,7 +321,7 @@ export function startBackground(): void {
   chrome.tabs.onRemoved.addListener((tabId) => autoStop(tabId))
   async function removeRecording(id: string) {
     await restored
-    if (recordings.some((recording) => recording.id === id && !recording.stoppedAt))
+    if (recordings.some((recording) => recording.id === id && isActive(recording)))
       throw new Error('stop the Recording before deleting it')
     await deleteRecording(id)
     // A late-completing request must not be tagged with a Recording that is gone.

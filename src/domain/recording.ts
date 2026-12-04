@@ -40,7 +40,10 @@ export interface Recording {
 
 /** Matches the tab's active Recording, for find, some and findIndex. */
 export const activeOnTab = (tabId: number) => (recording: Recording) =>
-  recording.tabId === tabId && !recording.stoppedAt
+  recording.tabId === tabId && isActive(recording)
+
+/** Whether `recording` is still running. */
+export const isActive = (recording: Recording) => !recording.stoppedAt
 
 const WEB_STORE = /^https:\/\/(chromewebstore\.google\.com\/|chrome\.google\.com\/webstore)/
 
