@@ -50,19 +50,22 @@ export function RecordingTimeline({
         <p className="text-xs text-muted-foreground tabular-nums">
           {new Date(startedAt).toLocaleString()} · {recordingLength(recording)}
         </p>
-        <ExportDialog onExport={onExport} />
-        <Tooltip label={active ? 'Stop recording before deleting it' : 'Delete recording'}>
-          {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
-          <Button
-            variant="icon"
-            aria-label="Delete recording"
-            aria-disabled={active}
-            onClick={() => active || setConfirming(true)}
-            className="aria-disabled:opacity-50"
-          >
-            <Trash2 />
-          </Button>
-        </Tooltip>
+        {/* -ml-1 cancels the icon buttons' inset, so the first glyph lines up with the text above. */}
+        <div className="-ml-1 flex items-center gap-1">
+          <ExportDialog onExport={onExport} />
+          <Tooltip label={active ? 'Stop recording before deleting it' : 'Delete recording'}>
+            {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
+            <Button
+              variant="icon"
+              aria-label="Delete recording"
+              aria-disabled={active}
+              onClick={() => active || setConfirming(true)}
+              className="aria-disabled:opacity-50"
+            >
+              <Trash2 />
+            </Button>
+          </Tooltip>
+        </div>
         {recording.snapshotsUnavailable && (
           <p role="status" className="mt-2 text-xs text-muted-foreground">
             {UNAVAILABLE[recording.snapshotsUnavailable]} Requests are still recorded.
