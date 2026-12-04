@@ -73,7 +73,8 @@ function sectionHtml(
   const items = requests
     .map((item) => (isSnapshotItem(item) ? snapshotHtml(item, input) : requestHtml(item, input)))
     .join('')
-  if (!visit) return `<section>${items}</section>\n`
+  if (!visit)
+    return `<details class="visit" open><summary>No Page Visit</summary>${items}</details>\n`
   const facts = `${visit.hostname} · ${visit.analytics} analytics · ${visit.api} API`
   return `<details class="visit" open><summary>${esc(visit.path)} <span class="muted">${esc(facts)}</span></summary>${items}</details>\n`
 }

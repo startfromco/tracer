@@ -255,3 +255,10 @@ test('every interpolated value is HTML-escaped', () => {
   expect(page).not.toMatch(/&evil/)
   expect(page).toContain('&quot;&gt;&lt;b x=&#39;1&#39;&gt;&amp;evil&lt;/b&gt;')
 })
+
+test('requests with no Page Visit sit in an open section of their own', () => {
+  const { page: _, ...pasted } = request('/pasted', 1_000, 'home')
+  expect(html({ requests: [pasted] })).toMatch(
+    /<details class="visit" open><summary>No Page Visit<\/summary>.*\/pasted/s,
+  )
+})
