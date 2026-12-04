@@ -211,3 +211,16 @@ test('on a narrow panel, opening a Snapshot closes the sidebar overlay', async (
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(viewer()).toBeDefined()
 })
+
+test('selecting a request while a Snapshot is open shows it in Request Details', async () => {
+  await putRecording(recording)
+  await putSnapshot(snapshot('s1', 5_000, 'home'))
+  await putCapturedRequest(request('/home-api', 12_345, 'home'))
+  render(<App tabId={3} />)
+  await openTimeline()
+  await waitFor(() => expect(items()).toHaveLength(2))
+  fireEvent.click(within(timelineList()).getAllByRole('option')[0])
+  expect(viewer()).toBeDefined()
+  fireEvent.click(within(timelineList()).getAllByRole('option')[1])
+  expect(screen.queryByRole('region', { name: 'Snapshot' })).toBeNull()
+})

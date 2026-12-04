@@ -201,6 +201,7 @@ export function App({ tabId }: { tabId: number }) {
   const select = (row: Row) => {
     setSelectedId(row.id)
     setFollow(row.id === newestOwn)
+    setView('details')
   }
   const onPrevious = current && before >= 0 ? () => select(requests[before]) : undefined
   const onNext = current && after >= 0 && after <= last ? () => select(requests[after]) : undefined
