@@ -62,6 +62,16 @@ test('a narrow panel hides the Pin button', () => {
   expect(screen.queryByRole('button', { name: 'Pin sidebar' })).toBeNull()
 })
 
+test('on a narrow panel opening the Console closes the sidebar overlay', () => {
+  wide = false
+  render(<App tabId={3} />)
+  fireEvent.click(sidebarToggle())
+  expect(screen.getByRole('listbox')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Console' }))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(screen.getByRole('region', { name: 'Console' })).toBeDefined()
+})
+
 const handle = () => screen.getByRole('separator')
 const width = () => (screen.getByRole('listbox').closest('aside') as HTMLElement).style.width
 const press = (key: string, shiftKey = false) => fireEvent.keyDown(handle(), { key, shiftKey })
