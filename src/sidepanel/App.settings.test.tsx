@@ -67,3 +67,12 @@ test('the Record tooltip says whether Snapshots will be saved', async () => {
     ),
   )
 })
+
+const focusMode = () => screen.getByRole('switch', { name: 'Focus Mode' })
+
+test('the Recording card has a Focus Mode switch, off by default', async () => {
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  await vi.waitFor(() => expect(focusMode().hasAttribute('disabled')).toBe(false))
+  expect(focusMode().getAttribute('aria-checked')).toBe('false')
+})

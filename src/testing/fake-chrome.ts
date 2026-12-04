@@ -90,6 +90,12 @@ export function installFakeChrome() {
       onDetach: new FakeEvent(),
       onEvent: new FakeEvent(),
     },
+    management: {
+      getAll: vi.fn(async (): Promise<chrome.management.ExtensionInfo[]> => []),
+    },
+    permissions: {
+      request: vi.fn(async (_: chrome.permissions.Permissions) => true),
+    },
     sidePanel: {
       setPanelBehavior: vi.fn(async (_: chrome.sidePanel.PanelBehavior) => {}),
       setOptions: vi.fn(async (_: chrome.sidePanel.PanelOptions) => {}),
