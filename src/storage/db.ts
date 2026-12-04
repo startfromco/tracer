@@ -2,7 +2,7 @@ import { type DBSchema, openDB } from 'idb'
 import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
 import { isRecording, type Recording } from '../domain/recording'
 import type { SnapshotRef } from '../domain/recording-list'
-import type { Snapshot } from '../domain/snapshot'
+import { isSnapshot, type Snapshot } from '../domain/snapshot'
 
 // Layout decided in #7.
 interface TracerDb extends DBSchema {
@@ -118,12 +118,12 @@ export async function putSnapshot(snapshot: Snapshot): Promise<void> {
   db.close()
 }
 
-/** A Recording's Snapshots, oldest first. */
+/** A Recording's Snapshots, oldest first; malformed records are skipped. */
 export async function listSnapshots(recordingId: string): Promise<Snapshot[]> {
   const db = await openTracerDb()
-  const snapshots = await db.getAllFromIndex('snapshots', 'by-recordingId', recordingId)
+  const records: unknown[] = await db.getAllFromIndex('snapshots', 'by-recordingId', recordingId)
   db.close()
-  return snapshots.sort((a, b) => a.at - b.at)
+  return records.filter(isSnapshot).sort((a, b) => a.at - b.at)
 }
 
 /** Every request inside a Recording; malformed records are skipped. */

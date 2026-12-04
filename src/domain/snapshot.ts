@@ -1,4 +1,5 @@
 // Snapshots (SOURCE §11.3, ADR-0003): full-page PNGs taken during a Recording.
+import { isPageVisitRef } from './captured-request'
 import type { PageVisitRef } from './page-visits'
 
 /** One Snapshot, stored in `snapshots` (SOURCE §16.1). */
@@ -16,6 +17,21 @@ export interface Snapshot {
   /** Another extension's frame blocked a full-page capture, so only the visible area was taken. */
   visibleAreaOnly?: true
   png: Blob
+}
+
+/** Guard on records read back from IndexedDB (ADR-0006). */
+export function isSnapshot(value: unknown): value is Snapshot {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  return (
+    ['id', 'recordingId', 'url'].every((key) => typeof record[key] === 'string') &&
+    ['at', 'width', 'height'].every((key) => typeof record[key] === 'number') &&
+    (record.page === undefined || isPageVisitRef(record.page)) &&
+    (record.visibleAreaOnly === undefined || record.visibleAreaOnly === true) &&
+    // Not instanceof Blob: a Blob from another realm (e.g. a jsdom test's) is still a Blob.
+    typeof record.png === 'object' &&
+    record.png !== null
+  )
 }
 
 /** A Route change reported further than this from the background's clock takes no Snapshot. */

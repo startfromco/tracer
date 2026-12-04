@@ -95,7 +95,7 @@ export function isCapturedRequest(value: unknown): value is CapturedRequest {
   )
 }
 
-const isPageVisitRef = (value: unknown) =>
+export const isPageVisitRef = (value: unknown) =>
   typeof value === 'object' &&
   value !== null &&
   typeof (value as PageVisitRef).visitId === 'string' &&

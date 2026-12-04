@@ -115,6 +115,32 @@ test('Snapshots read back by Recording, oldest first, with their PNG', async () 
   expect(new Uint8Array(await saved[0].png.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50]))
 })
 
+test("a Recording's Snapshots skip malformed records", async () => {
+  const db = await openDB('tracer')
+  await db.put('snapshots', { id: 'bad1', recordingId: 'rec7', at: 1000 })
+  await db.put('snapshots', {
+    id: 'bad2',
+    recordingId: 'rec7',
+    url: 'https://a.com/',
+    at: 2000,
+    width: 1,
+    height: 1,
+    png: 'not a blob',
+  })
+  await db.put('snapshots', {
+    id: 'good',
+    recordingId: 'rec7',
+    url: 'https://a.com/',
+    at: 3000,
+    width: 1,
+    height: 1,
+    png: new Blob(),
+  })
+  db.close()
+  expect((await listSnapshots('rec7')).map(({ id }) => id)).toEqual(['good'])
+  await deleteRecording('rec7')
+})
+
 test('recorded requests list only those with a Recording, skipping malformed ones', async () => {
   await putCapturedRequest({ ...request, id: 'loose-r' })
   await putCapturedRequest({ ...request, id: 'in-rec', recordingId: 'rec9' })
