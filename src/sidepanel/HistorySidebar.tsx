@@ -94,7 +94,7 @@ export function HistorySidebar({
     <div ref={list} aria-label={label} role="listbox">
       {pinnedRows.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
-        <div role="group" aria-label="Pinned" className="divide-y border-b">
+        <div role="group" aria-label="Pinned" className="border-b">
           <p aria-hidden className="bg-muted px-2 py-1 font-semibold">
             Pinned
           </p>
@@ -103,7 +103,7 @@ export function HistorySidebar({
       )}
       {days.map((day) => (
         <div key={day.label} role="presentation">
-          {day.label && <p className="border-b bg-muted px-2 py-1 font-semibold">{day.label}</p>}
+          {day.label && <p className="bg-muted px-2 py-1 font-semibold">{day.label}</p>}
           {day.sections.map((section) => (
             <Section
               key={section.key}
@@ -132,7 +132,7 @@ function Section({
   onToggle: () => void
   children: React.ReactNode
 }) {
-  if (!visit) return <div className="divide-y border-b">{children}</div>
+  if (!visit) return <div className="border-b">{children}</div>
   const Chevron = open ? ChevronDown : ChevronRight
   return (
     // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
@@ -152,7 +152,7 @@ function Section({
           </span>
         </span>
       </button>
-      {open && <div className="divide-y">{children}</div>}
+      {open && <div>{children}</div>}
     </div>
   )
 }
@@ -314,7 +314,7 @@ export function HistoryFilters({
   onKind: (kind?: string) => void
 }) {
   return (
-    <div className="space-y-1 border-b p-2">
+    <div className="space-y-1 p-2">
       <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
         <Search className="size-4 shrink-0" aria-hidden />
         <input

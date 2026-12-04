@@ -97,7 +97,7 @@ export function ConsolePage({
         ))}
       </div>
       {blocked && (
-        <p className="mb-2 border px-2 py-1 text-xs">
+        <p className="mb-2 bg-muted px-2 py-1 text-xs">
           Tracer can't observe this tab, so no Console Entries will show here.
         </p>
       )}
@@ -116,7 +116,7 @@ export function ConsolePage({
         <ol
           ref={list}
           onScroll={onScroll}
-          className="max-h-[calc(100vh-8rem)] divide-y overflow-y-auto border-y"
+          className="max-h-[calc(100vh-8rem)] divide-y overflow-y-auto"
         >
           {visible.map((entry, i) => (
             <Fragment key={entry.id}>

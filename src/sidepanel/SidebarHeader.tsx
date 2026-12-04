@@ -41,7 +41,7 @@ export function SidebarHeader({
       ? `Capturing · last ${describeRequest(last).title} at ${timeWithSeconds(last.sentAt)}`
       : 'Capturing · waiting for a matching request'
   return (
-    <header className="border-b px-2 py-1.5">
+    <header className="px-2 py-1.5">
       <div className="flex items-center gap-2">
         <Tooltip label={status}>
           <span

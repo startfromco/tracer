@@ -97,7 +97,7 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
         value={format}
         onValueChange={(value) => setFormat(value as ExportFormat)}
         aria-label="Export"
-        className="flex flex-col border"
+        className="flex flex-col"
       >
         {FORMATS.map(({ value, name, description }, i) => (
           <RadioGroup.Item

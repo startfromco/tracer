@@ -41,7 +41,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   }
   return (
     <SecondaryView title="Settings" onBack={onBack}>
-      <section aria-labelledby="settings-recording" className="border p-3">
+      <section aria-labelledby="settings-recording">
         <h2 id="settings-recording" className="font-semibold">
           Recording
         </h2>

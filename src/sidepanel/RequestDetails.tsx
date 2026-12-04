@@ -58,7 +58,7 @@ export function RequestDetails({
   return (
     <FindFilter value={filter}>
       <FindBar target={searched} onFilter={setFilter} />
-      <article ref={searched} className="border p-3">
+      <article ref={searched}>
         <header className="flex items-start gap-2">
           {inFlight && <InFlightIndicator />}
           <div className="min-w-0 flex-1">

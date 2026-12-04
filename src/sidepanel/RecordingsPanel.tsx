@@ -96,7 +96,7 @@ export function RecordingsPanel({
         </Tooltip>
       )}
       {failed && (
-        <div role="alert" className="flex items-center gap-1 border px-2 py-1">
+        <div role="alert" className="flex items-center gap-1 bg-muted px-2 py-1">
           <p className="flex-1 text-destructive">
             Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the recording
           </p>
@@ -127,13 +127,11 @@ export function RecordingsPanel({
               className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
             />
           </label>
-          <ul aria-label="Recordings" className="border-t">
+          <ul aria-label="Recordings" className="mt-2">
             {groupRecordings(shown, Date.now()).map((day) => (
               <li key={day.label} role="none">
-                <h3 className="sticky top-0 border-b bg-muted px-2 py-1 font-semibold">
-                  {day.label}
-                </h3>
-                <ul className="divide-y border-b">
+                <h3 className="sticky top-0 bg-muted px-2 py-1 font-semibold">{day.label}</h3>
+                <ul className="border-b">
                   {day.recordings.map((recording) => (
                     <RecordingRow
                       key={recording.id}

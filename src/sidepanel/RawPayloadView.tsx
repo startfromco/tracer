@@ -2,7 +2,7 @@ import { type ReactNode, useContext } from 'react'
 import { anyMatches, filterJson, filterLines } from '../domain/find'
 import { detectValueType, hitPairs, safeDecode, splitHits } from '../domain/hit'
 import { FindFilter } from './FindBar'
-import { cn } from './ui/cn'
+import { cn, REVEAL } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
 /** A Payload that is not a recognised analytics Hit, shown raw (SOURCE.md §8.6). */
@@ -35,7 +35,7 @@ export function CodeBlock({
       ? filterLines(text, filter)
       : (JSON.stringify(filterJson(JSON.parse(text), filter), null, 2) ?? '')
   return (
-    <div className={cn('relative border', className)}>
+    <div className={cn('relative', className)}>
       <pre className="h-full overflow-auto bg-muted p-2 pr-8 font-mono text-xs whitespace-pre-wrap break-all">
         {pretty === undefined ? shown : <JsonTokens json={shown} />}
       </pre>
@@ -96,13 +96,18 @@ function Parameters({ payload }: { payload: string }) {
           label="Copy raw payload"
         />
       </div>
-      <dl className="border">
+      <dl>
         {pairs.map(([key, value], index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
-          <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
+            key={index}
+            className="group flex items-start gap-2 border-b px-2 py-1 last:border-b-0"
+          >
             <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
             <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
-            <CopyButton text={value} label={`Copy ${key}`} />
+            <span className={REVEAL}>
+              <CopyButton text={value} label={`Copy ${key}`} />
+            </span>
           </div>
         ))}
       </dl>

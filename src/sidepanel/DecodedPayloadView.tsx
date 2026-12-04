@@ -14,7 +14,7 @@ import { stringItems } from '../domain/guards'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { FindFilter } from './FindBar'
 import { Button } from './ui/button'
-import { cn } from './ui/cn'
+import { cn, REVEAL } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
 
@@ -196,7 +196,7 @@ function ParamsTable({
   const SortIcon = SORT_ICON[sort]
   return (
     <div className="@container/params">
-      <table className={cn('block w-full table-fixed border', WIDE.table)}>
+      <table className={cn('block w-full table-fixed', WIDE.table)}>
         <thead className={cn('block', WIDE.head)}>
           <tr className={cn('block bg-muted text-left text-xs', WIDE.row)}>
             <th
@@ -301,7 +301,7 @@ function ParamsList({
           <section
             key={section.id}
             aria-label={section.title}
-            className={cn('border', tinted && 'bg-accent')}
+            className={cn(tinted && 'bg-accent')}
           >
             <h3 className={cn('px-2 py-1 text-xs font-semibold', !tinted && 'bg-muted')}>
               {section.plumbing ? (
@@ -350,10 +350,6 @@ function ParamsList({
     </div>
   )
 }
-
-// Hover or focus reveals a row action; touch devices have no hover, so it always shows there.
-const REVEAL =
-  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'
 
 /** Pin and Copy value float over the row's top-right corner; Pin stays visible while pinned. */
 function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {

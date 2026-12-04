@@ -3,6 +3,7 @@ import type { CapturedRequest, HttpHeader } from '../domain/captured-request'
 import { anyMatches } from '../domain/find'
 import { FindFilter } from './FindBar'
 import { WaitingForResponse } from './ResponseView'
+import { REVEAL } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
 /** The Headers tab (SOURCE.md §8.7). */
@@ -14,7 +15,7 @@ export function HeadersView({
   inFlight?: boolean
 }) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <HeaderSection
         title="Request headers"
         headers={request.requestHeaders}
@@ -60,13 +61,18 @@ function HeaderSection({
       {headers.length === 0 ? (
         <div className="mt-1 text-muted-foreground">{empty}</div>
       ) : (
-        <dl className="mt-1 border">
+        <dl className="mt-1">
           {shown.map(({ name, value = '' }, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: names may repeat and the list never reorders
-            <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: names may repeat and the list never reorders
+              key={index}
+              className="group flex items-start gap-2 border-b px-2 py-1 last:border-b-0"
+            >
               <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{name}</dt>
               <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
-              <CopyButton text={value} label={`Copy ${name}`} />
+              <span className={REVEAL}>
+                <CopyButton text={value} label={`Copy ${name}`} />
+              </span>
             </div>
           ))}
         </dl>
