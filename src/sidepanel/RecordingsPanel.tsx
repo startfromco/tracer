@@ -22,6 +22,7 @@ export function RecordingsPanel({
   active,
   blockedReason,
   recordSnapshots,
+  focusMode,
   failed,
   onCommand,
   onDismiss,
@@ -39,6 +40,8 @@ export function RecordingsPanel({
   blockedReason?: string
   /** Whether Record Snapshots is on. */
   recordSnapshots: boolean
+  /** Whether Focus Mode is on. */
+  focusMode: boolean
   /** The command that last failed, until retried or dismissed. */
   failed?: RecordingCommand
   onCommand: (command: RecordingCommand) => void
@@ -63,9 +66,15 @@ export function RecordingsPanel({
         <Tooltip
           label={
             blockedReason ??
-            (recordSnapshots
-              ? 'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.'
-              : 'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.')
+            `${
+              recordSnapshots
+                ? 'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.'
+                : 'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.'
+            } ${
+              focusMode
+                ? 'Focus Mode turns off your other extensions and blocks site notifications until the last Recording stops.'
+                : 'Focus Mode is off.'
+            }`
           }
         >
           {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
