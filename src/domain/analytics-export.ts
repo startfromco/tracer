@@ -107,14 +107,32 @@ const groupOf = (vendor: Vendor, { key, category }: DecodedParam) =>
         ? 'props'
         : 'other'
 
-/** The Hit's parameters in their file groups; every group is present, even when empty. */
+/**
+ * The Hit's parameters in their file groups; every group is present, even when empty. A repeated
+ * key becomes an array, and display keys shared by different wire keys fall back to the wire keys.
+ */
 function properties(vendor: Vendor, params: DecodedParam[]) {
-  const groups: Record<string, Record<string, unknown>> = Object.fromEntries(
-    (vendor.id === 'ga' ? Object.values(GA4_GROUPS) : ['eVars', 'props', 'other']).map((g) => [
-      g,
-      {},
-    ]),
-  )
-  for (const param of params) groups[groupOf(vendor, param)][param.displayKey] = param.decodedValue
+  const names = vendor.id === 'ga' ? Object.values(GA4_GROUPS) : ['eVars', 'props', 'other']
+  const groups: Record<string, Record<string, unknown>> = {}
+  for (const name of names) {
+    // Each wire key's values, in first-sent order.
+    const byKey = new Map<string, DecodedParam[]>()
+    for (const param of params)
+      if (groupOf(vendor, param) === name)
+        byKey.set(param.key, [...(byKey.get(param.key) ?? []), param])
+    const displayKeys = [...byKey.values()].map(([first]) => first.displayKey)
+    const shared = (displayKey: string) =>
+      displayKeys.indexOf(displayKey) !== displayKeys.lastIndexOf(displayKey)
+    groups[name] = Object.fromEntries(
+      [...byKey].map(([key, [first, ...rest]]) => [
+        shared(first.displayKey) ? key : first.displayKey,
+        rest.length === 0 ? value(first) : [first, ...rest].map(value),
+      ]),
+    )
+  }
   return groups
 }
+
+/** Wire fidelity (ADR-0005): only values that parse as JSON objects or arrays are expanded. */
+const value = ({ decodedValue, valueType }: DecodedParam): unknown =>
+  valueType === 'json' ? JSON.parse(decodedValue) : decodedValue

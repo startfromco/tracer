@@ -152,3 +152,36 @@ test('Adobe properties are grouped as eVars, props and other', () => {
     other: { AQB: '1', pageName: 'Cart', hier1: 'a|b', AQE: '1' },
   })
 })
+
+test('JSON object and array values are written as JSON; numeric and boolean strings stay strings', () => {
+  const items = encodeURIComponent('[{"id":"001"}]')
+  const cart = encodeURIComponent('{"total":12.5}')
+  const broken = encodeURIComponent('{not json')
+  expect(
+    properties(
+      hit(
+        'a',
+        1_000,
+        `v=2&tid=G-1&en=x&ep.items=${items}&ep.cart=${cart}&ep.code=001&ep.ok=true&ep.raw=${broken}`,
+      ),
+    ).eventParams,
+  ).toEqual({
+    items: [{ id: '001' }],
+    cart: { total: 12.5 },
+    code: '001',
+    ok: 'true',
+    raw: '{not json',
+  })
+})
+
+test('a repeated key is written as an array of its values', () => {
+  expect(
+    properties(hit('a', 1_000, 'v=2&tid=G-1&en=x&ep.tag=a&ep.tag=b&ep.tag=c')).eventParams,
+  ).toEqual({ tag: ['a', 'b', 'c'] })
+})
+
+test('display keys that collide are told apart by their raw wire keys', () => {
+  expect(
+    properties(hit('a', 1_000, 'v=2&tid=G-1&en=x&ep.qty=two&epn.qty=2&ep.sku=A1')).eventParams,
+  ).toEqual({ 'ep.qty': 'two', 'epn.qty': '2', sku: 'A1' })
+})
