@@ -185,3 +185,14 @@ test('display keys that collide are told apart by their raw wire keys', () => {
     properties(hit('a', 1_000, 'v=2&tid=G-1&en=x&ep.qty=two&epn.qty=2&ep.sku=A1')).eventParams,
   ).toEqual({ 'ep.qty': 'two', 'epn.qty': '2', sku: 'A1' })
 })
+
+test('requests with no recognised Vendor are left out', () => {
+  const api: CapturedRequest = {
+    ...hit('api', 500, 'id=7'),
+    url: 'https://shop.example.com/api/cart?id=7',
+  }
+  const { data } = exported([api, hit('a', 1_000, 'v=2&tid=G-1&en=page_view')])
+  expect(data.pages).toHaveLength(1)
+  expect(data.pages[0].events).toEqual([expect.objectContaining({ name: 'page_view' })])
+  expect(exported([api]).data.pages).toEqual([])
+})
