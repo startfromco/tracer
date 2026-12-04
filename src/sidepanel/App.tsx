@@ -14,7 +14,7 @@ import { Tabs } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
-import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
+import { type ConsoleBuffer, EMPTY_CONSOLE, mergeConsoleEntry } from '../domain/console'
 import { FOCUS_MODE_PERMISSIONS, focusModeMessage } from '../domain/focus-mode'
 import { plural } from '../domain/format'
 import {
@@ -108,10 +108,7 @@ export function App({ tabId }: { tabId: number }) {
   // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
-  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>({
-    entries: [],
-    truncated: false,
-  })
+  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>(EMPTY_CONSOLE)
   const errorCount = consoleBuffer.entries.filter(({ level }) => level === 'error').length
   const tabUrl = useTabUrl(tabId)
   const [sidebarTab, setSidebarTab] = useState('requests')
@@ -291,13 +288,7 @@ export function App({ tabId }: { tabId: number }) {
       } else if (message.type === 'CONSOLE_LISTED') setConsoleBuffer(message)
       else if (message.type === 'CONSOLE_ENTRY_ADDED') {
         const { entry, truncated } = message
-        // A counted duplicate keeps its id, so it replaces its entry in place.
-        setConsoleBuffer(({ entries }) => ({
-          entries: entries.some(({ id }) => id === entry.id)
-            ? entries.map((old) => (old.id === entry.id ? entry : old))
-            : [...entries, entry].slice(-MAX_CONSOLE_ENTRIES),
-          truncated,
-        }))
+        setConsoleBuffer((buffer) => mergeConsoleEntry(buffer, entry, truncated))
       }
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.

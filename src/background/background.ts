@@ -1,5 +1,5 @@
 import type { CapturedRequest } from '../domain/captured-request'
-import { addConsoleEntry, type ConsoleBuffer } from '../domain/console'
+import { addConsoleEntry, type ConsoleBuffer, EMPTY_CONSOLE } from '../domain/console'
 import { createCorrelator } from '../domain/correlator'
 import { manualPaste } from '../domain/manual-paste'
 import { firstMatch } from '../domain/match'
@@ -106,7 +106,7 @@ export function startBackground(): void {
   const consoles = new Map<number, ConsoleBuffer>()
   const consoleListed = (tabId: number): BackgroundMessage => ({
     type: 'CONSOLE_LISTED',
-    ...(consoles.get(tabId) ?? { entries: [], truncated: false }),
+    ...(consoles.get(tabId) ?? EMPTY_CONSOLE),
   })
 
   // Timers are looked up per call so tests can swap in fake time after start.
@@ -467,7 +467,7 @@ export function startBackground(): void {
       snapshots.routeChanged(tabId, message.url, message.at)
     } else if (monitored.has(tabId) && isConsoleObserved(message)) {
       const { type: _, ...entry } = message
-      const buffer = addConsoleEntry(consoles.get(tabId) ?? { entries: [], truncated: false }, {
+      const buffer = addConsoleEntry(consoles.get(tabId) ?? EMPTY_CONSOLE, {
         ...entry,
         id: crypto.randomUUID(),
       })
