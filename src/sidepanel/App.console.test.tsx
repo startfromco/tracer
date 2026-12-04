@@ -100,7 +100,7 @@ test('a truncated buffer shows a notice', async () => {
   fromBackground({ type: 'CONSOLE_ENTRY_ADDED', entry: entry('b', 'next'), truncated: true })
   await vi.waitFor(() =>
     expect(within(consoleView()).getByRole('status').textContent).toBe(
-      'Older entries were dropped. The Console keeps the latest 500.',
+      'Older Console Entries were dropped. The Console keeps the latest 500.',
     ),
   )
 })
@@ -270,7 +270,7 @@ test('Copy copies the entry formatted for a bug report', async () => {
   )
 })
 
-const BLOCKED = "Tracer can't observe this tab, so no console messages will show here."
+const BLOCKED = "Tracer can't observe this tab, so no Console Entries will show here."
 
 test('a chrome:// tab shows a notice that it cannot be observed', async () => {
   fake.chrome.tabs.get.mockResolvedValue({ id: 3, url: 'chrome://extensions/' } as chrome.tabs.Tab)

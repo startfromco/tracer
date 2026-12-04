@@ -97,16 +97,16 @@ export function ConsolePage({
       </div>
       {blocked && (
         <p className="mb-2 border px-2 py-1 text-xs">
-          Tracer can't observe this tab, so no console messages will show here.
+          Tracer can't observe this tab, so no Console Entries will show here.
         </p>
       )}
       {truncated && (
         <p role="status" className="mb-2 text-xs text-muted-foreground">
-          Older entries were dropped. The Console keeps the latest {MAX_CONSOLE_ENTRIES}.
+          Older Console Entries were dropped. The Console keeps the latest {MAX_CONSOLE_ENTRIES}.
         </p>
       )}
       {entries.length === 0 ? (
-        <p className="text-muted-foreground">No console messages yet</p>
+        <p className="text-muted-foreground">No Console Entries yet</p>
       ) : (
         // shortcut: the height leaves room for the header, search and chips; measure it if notices grow.
         <ol

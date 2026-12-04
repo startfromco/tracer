@@ -41,7 +41,7 @@ export function ExportDialog({
           aria-describedby={undefined}
           className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border bg-background p-3"
         >
-          <Dialog.Title className="font-semibold">Export recording</Dialog.Title>
+          <Dialog.Title className="font-semibold">Export Recording</Dialog.Title>
           {/* Inside Content, so each opening starts with credentials off. */}
           <ExportForm
             onExport={async (options) => {
@@ -97,7 +97,7 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
           <span>
             <span className="block font-semibold">Analytics Data</span>
             <span className="block text-muted-foreground">
-              Every GA4 and Adobe event as JSON, grouped by Page Visit.
+              Every GA4 and Adobe Event as JSON, grouped by Page Visit.
             </span>
           </span>
         </RadioGroup.Item>

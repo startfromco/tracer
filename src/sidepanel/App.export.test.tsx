@@ -75,7 +75,7 @@ const openTimeline = async (row: RegExp = /saved-hit/) => {
 const openExport = () => {
   const header = screen.getByRole('region', { name: 'Recording' })
   fireEvent.click(within(header).getByRole('button', { name: 'Export' }))
-  return screen.getByRole('dialog', { name: 'Export recording' })
+  return screen.getByRole('dialog', { name: 'Export Recording' })
 }
 
 test('Export opens a dialog offering the Timeline, with Include credentials off', async () => {

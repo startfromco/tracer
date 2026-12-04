@@ -241,7 +241,7 @@ function headerHtml(
     newPage ? ' <span class="tag">New page</span>' : ''
   } <span class="muted line">${esc(new Date(request.sentAt).toLocaleTimeString())} ${esc(
     recordingOffset(request.sentAt - startedAt),
-  )} · hit ${hit} of ${of}</span> <span class="muted line">${esc(versus)}</span></th>`
+  )} · Hit ${hit} of ${of}</span> <span class="muted line">${esc(versus)}</span></th>`
 }
 
 const pageHost = ({ request }: Column) => request.page && new URL(request.page.url).hostname

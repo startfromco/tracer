@@ -318,8 +318,8 @@ test('each column header shows #N, the Page Path, time, offset, batch position a
   )
   const headers = [...page.querySelectorAll('thead th')].slice(1)
   expect(headers.map(text)).toEqual([
-    `#1 / ${new Date(START + 1_500).toLocaleTimeString()} +00:01.5 · hit 1 of 1 Baseline`,
-    `#2 /cart New page ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · hit 1 of 2 vs #1 · +1 ~1 −1`,
-    `#3 /cart ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · hit 2 of 2 vs #2 · +0 ~1 −0`,
+    `#1 / ${new Date(START + 1_500).toLocaleTimeString()} +00:01.5 · Hit 1 of 1 Baseline`,
+    `#2 /cart New page ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · Hit 1 of 2 vs #1 · +1 ~1 −1`,
+    `#3 /cart ${new Date(START + 62_000).toLocaleTimeString()} +01:02.0 · Hit 2 of 2 vs #2 · +0 ~1 −0`,
   ])
 })
