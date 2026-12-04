@@ -193,7 +193,9 @@ function tableHtml(
 ) {
   const previous = previousOf(columns)
   const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
-  const sorted = [...categories.keys()].sort()
+  const sorted = [...categories.keys()].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
+  )
   const keys = [...sorted.filter(pinned), ...sorted.filter((key) => !pinned(key))]
   const details = hitDetailsHtml(columns)
   const head = columns
