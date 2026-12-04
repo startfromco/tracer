@@ -1,4 +1,5 @@
 import type { CapturedRequest } from '../domain/captured-request'
+import { addConsoleEntry, type ConsoleBuffer } from '../domain/console'
 import { createCorrelator } from '../domain/correlator'
 import { manualPaste } from '../domain/manual-paste'
 import { firstMatch } from '../domain/match'
@@ -10,6 +11,7 @@ import {
   tabIdFromPortName,
 } from '../domain/messages'
 import {
+  isConsoleObserved,
   isPageRequestObserved,
   isRouteChanged,
   REQUEST_BODY_LIMIT,
@@ -97,6 +99,13 @@ export function startBackground(): void {
     chrome.sidePanel
       .open({ tabId: tab.id })
       .catch((err) => console.error('sidePanel.open failed', err))
+  })
+
+  // Console Entries live only here, per tab, never in IndexedDB (SOURCE §13.2).
+  const consoles = new Map<number, ConsoleBuffer>()
+  const consoleListed = (tabId: number): BackgroundMessage => ({
+    type: 'CONSOLE_LISTED',
+    ...(consoles.get(tabId) ?? { entries: [], truncated: false }),
   })
 
   // Timers are looked up per call so tests can swap in fake time after start.
@@ -409,7 +418,11 @@ export function startBackground(): void {
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
     port.onMessage.addListener((message: PanelMessage) => {
       if (message.type === 'LIST_IN_FLIGHT') port.postMessage(inFlightChanged(tabId))
-      else if (message.type === 'DELETE_CAPTURED_REQUESTS')
+      else if (message.type === 'LIST_CONSOLE') port.postMessage(consoleListed(tabId))
+      else if (message.type === 'CLEAR_CONSOLE') {
+        consoles.delete(tabId)
+        tell(tabId, consoleListed(tabId))
+      } else if (message.type === 'DELETE_CAPTURED_REQUESTS')
         deleteHistory().then(
           (ids) => tellAll({ type: 'REQUESTS_DELETED', ids }),
           (err) => {
@@ -434,6 +447,7 @@ export function startBackground(): void {
       ports?.delete(port)
       if (ports?.size === 0) {
         monitored.delete(tabId)
+        consoles.delete(tabId)
         autoStop(tabId)
         updateLandings((current) => current.filter((landing) => landing.tabId !== tabId))
         tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
@@ -454,6 +468,16 @@ export function startBackground(): void {
     else if (monitored.has(tabId) && sender.frameId === 0 && isRouteChanged(message)) {
       land(tabId, message.url, message.at)
       snapshots.routeChanged(tabId, message.url, message.at)
+    } else if (monitored.has(tabId) && isConsoleObserved(message)) {
+      const { type: _, ...entry } = message
+      const buffer = addConsoleEntry(consoles.get(tabId) ?? { entries: [], truncated: false }, {
+        ...entry,
+        id: crypto.randomUUID(),
+      })
+      consoles.set(tabId, buffer)
+      const added = buffer.entries.at(-1)
+      if (added)
+        tell(tabId, { type: 'CONSOLE_ENTRY_ADDED', entry: added, truncated: buffer.truncated })
     } else if (monitored.has(tabId) && isPageRequestObserved(message)) {
       // The page-hook filters too, but it runs in the page and is not trusted.
       const matchedPattern = firstMatch(message.url, patterns)

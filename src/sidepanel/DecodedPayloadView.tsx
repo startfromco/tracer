@@ -8,8 +8,9 @@ import {
   Search,
   Table2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
+import { FindFilter } from './FindBar'
 import { Button } from './ui/button'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
@@ -32,7 +33,8 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
   const [pinnedKeys, togglePin] = useStoredList(PINNED_KEYS_KEY)
   const pins = { keys: pinnedKeys, toggle: togglePin }
   const hitParams = events[index]?.params ?? []
-  const params = hitParams.filter((param) => matches(param, filter))
+  const findFilter = useContext(FindFilter)
+  const params = hitParams.filter((param) => matches(param, filter) && matches(param, findFilter))
   return (
     <section className="flex flex-col gap-2">
       {events.length > 1 && (
@@ -87,7 +89,12 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
       {mode === 'table' ? (
         <ParamsTable params={params} sections={vendor.paramSections} pins={pins} />
       ) : (
-        <ParamsList params={params} vendor={vendor} filtering={filter !== ''} pins={pins} />
+        <ParamsList
+          params={params}
+          vendor={vendor}
+          filtering={filter !== '' || findFilter !== ''}
+          pins={pins}
+        />
       )}
     </section>
   )

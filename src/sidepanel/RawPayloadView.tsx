@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
+import { anyMatches, filterJson, filterLines } from '../domain/find'
 import { detectValueType, hitPairs, safeDecode, splitHits } from '../domain/hit'
+import { FindFilter } from './FindBar'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
@@ -26,10 +28,16 @@ export function CodeBlock({
   className?: string
 }) {
   const pretty = prettyJson(text)
+  const filter = useContext(FindFilter)
+  const shown = !filter
+    ? (pretty ?? text)
+    : pretty === undefined
+      ? filterLines(text, filter)
+      : (JSON.stringify(filterJson(JSON.parse(text), filter), null, 2) ?? '')
   return (
     <div className={cn('relative border', className)}>
       <pre className="h-full overflow-auto bg-muted p-2 pr-8 font-mono text-xs whitespace-pre-wrap break-all">
-        {pretty === undefined ? text : <JsonTokens json={pretty} />}
+        {pretty === undefined ? shown : <JsonTokens json={shown} />}
       </pre>
       <div className="absolute top-1 right-1">
         <CopyButton text={pretty ?? text} label={label} />
@@ -74,7 +82,11 @@ function JsonTokens({ json }: { json: string }) {
 }
 
 function Parameters({ payload }: { payload: string }) {
-  const pairs = splitHits(payload).flatMap(hitPairs)
+  const filter = useContext(FindFilter)
+  const pairs = splitHits(payload)
+    .flatMap(hitPairs)
+    .map(([key, value]) => [safeDecode(key), safeDecode(value)])
+    .filter((pair) => !filter || anyMatches(pair, filter))
   return (
     <section>
       <div className="flex items-center justify-between">
@@ -82,18 +94,14 @@ function Parameters({ payload }: { payload: string }) {
         <CopyButton text={payload} label="Copy raw payload" />
       </div>
       <dl className="border">
-        {pairs.map(([rawKey, rawValue], index) => {
-          const key = safeDecode(rawKey)
-          const value = safeDecode(rawValue)
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
-            <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
-              <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
-              <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
-              <CopyButton text={value} label={`Copy ${key}`} />
-            </div>
-          )
-        })}
+        {pairs.map(([key, value], index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
+          <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
+            <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
+            <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
+            <CopyButton text={value} label={`Copy ${key}`} />
+          </div>
+        ))}
       </dl>
     </section>
   )

@@ -1,7 +1,8 @@
 // Runs in the ISOLATED world beside the page-hook (SOURCE §4.2, §5.2). Opens the private
 // channel only once the background confirms the tab is monitored, and size-checks what
-// the page-hook reports before relaying it.
+// the page-hook reports before relaying it. A Console Entry's page URL is read here, from location.
 import {
+  type ConsoleObserved,
   type HistoryPushed,
   type IsTabMonitored,
   PAGE_HOOK_INIT,
@@ -11,6 +12,7 @@ import {
   type RouteChanged,
   type TabMonitoringMessage,
   withinBridgeLimits,
+  withinConsoleLimits,
 } from '../domain/page-messages'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 
@@ -65,6 +67,16 @@ export function startBridge(page: Window): void {
       // The page-hook's time is kept: the port delivers later than requests the page sends next.
       if (type === 'HISTORY_PUSHED')
         return reportRoute(Number.isFinite(at) ? Math.min(at, Date.now()) : Date.now())
+      if (type === 'CONSOLE_OBSERVED') {
+        if (active && withinConsoleLimits(message as ConsoleObserved)) {
+          const entry: ConsoleObserved = {
+            ...(message as ConsoleObserved),
+            pageUrl: page.location.href,
+          }
+          chrome.runtime.sendMessage(entry).catch(() => {})
+        }
+        return
+      }
       if (active && withinBridgeLimits(message as PageRequestObserved)) {
         chrome.runtime.sendMessage(message).catch(() => {})
       }

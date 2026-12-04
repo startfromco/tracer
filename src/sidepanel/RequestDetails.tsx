@@ -10,7 +10,7 @@ import {
 import { hitPairs, splitHits } from '../domain/hit'
 import { requestVendor } from '../domain/vendors'
 import { DecodedPayloadView } from './DecodedPayloadView'
-import { FindBar } from './FindBar'
+import { FindBar, FindFilter } from './FindBar'
 import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
 import { ResponseView } from './ResponseView'
@@ -54,9 +54,10 @@ export function RequestDetails({
     <RawPayloadView payload={payload} />
   )
   const searched = useRef<HTMLElement>(null)
+  const [filter, setFilter] = useState('')
   return (
-    <>
-      <FindBar target={searched} />
+    <FindFilter value={filter}>
+      <FindBar target={searched} onFilter={setFilter} />
       <article ref={searched} className="border p-3">
         <header className="flex items-start gap-2">
           {inFlight && <InFlightIndicator />}
@@ -95,7 +96,7 @@ export function RequestDetails({
           </CapturedSections>
         )}
       </article>
-    </>
+    </FindFilter>
   )
 }
 

@@ -9,11 +9,13 @@ import {
   Radio,
   Settings2,
   Sun,
+  Terminal,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
+import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
 import { focusModeMessage } from '../domain/focus-mode'
 import {
   groupHistory,
@@ -42,7 +44,8 @@ import {
   listSnapshots,
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
-import { exportTimeline } from './ExportDialog'
+import { ConsolePage } from './ConsolePage'
+import { exportAnalyticsComparison, exportAnalyticsData, exportTimeline } from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
@@ -58,7 +61,7 @@ import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
-type View = 'details' | 'match-patterns' | 'settings' | 'snapshot'
+type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -98,6 +101,10 @@ export function App({ tabId }: { tabId: number }) {
   // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
+  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>({
+    entries: [],
+    truncated: false,
+  })
   const tabUrl = useTabUrl(tabId)
   const [sidebarTab, setSidebarTab] = useState('requests')
   const [timelineId, setTimelineId] = useState<string>()
@@ -273,6 +280,16 @@ export function App({ tabId }: { tabId: number }) {
         const text = focusModeMessage(message)
         if (message.failed.length > 0) toast.warning(text)
         else toast(text)
+      } else if (message.type === 'CONSOLE_LISTED') setConsoleBuffer(message)
+      else if (message.type === 'CONSOLE_ENTRY_ADDED') {
+        const { entry, truncated } = message
+        // A counted duplicate keeps its id, so it replaces its entry in place.
+        setConsoleBuffer(({ entries }) => ({
+          entries: entries.some(({ id }) => id === entry.id)
+            ? entries.map((old) => (old.id === entry.id ? entry : old))
+            : [...entries, entry].slice(-MAX_CONSOLE_ENTRIES),
+          truncated,
+        }))
       }
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
@@ -323,6 +340,13 @@ export function App({ tabId }: { tabId: number }) {
     setView(view === next ? 'details' : next)
   }
   const toggleMatchPatterns = () => toggleView('match-patterns')
+  const toggleConsole = () => {
+    if (view !== 'console') {
+      const list: PanelMessage = { type: 'LIST_CONSOLE' }
+      port.current?.postMessage(list)
+    }
+    toggleView('console')
+  }
   const recordingSettings = useRecordingSettings()
   const savePaste = (text: string) =>
     new Promise<void>((resolve, reject) => {
@@ -360,6 +384,16 @@ export function App({ tabId }: { tabId: number }) {
               className="mb-auto"
             >
               {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+            </Button>
+          </Tooltip>
+          <Tooltip label="Console">
+            <Button
+              variant="icon"
+              aria-label="Console"
+              aria-pressed={view === 'console'}
+              onClick={toggleConsole}
+            >
+              <Terminal />
             </Button>
           </Tooltip>
           <Tooltip label="Match patterns">
@@ -506,15 +540,25 @@ export function App({ tabId }: { tabId: number }) {
                           const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
                           port.current?.postMessage(remove)
                         }}
-                        onExport={({ includeCredentials }) =>
-                          exportTimeline({
-                            recording: timeline,
-                            requests: timelineRows ?? [],
-                            snapshots: timelineSnapshots.filter(
-                              ({ recordingId }) => recordingId === timeline.id,
-                            ),
-                            includeCredentials,
-                          })
+                        onExport={async ({ format, includeCredentials }) =>
+                          format === 'analytics-data'
+                            ? exportAnalyticsData({
+                                recording: timeline,
+                                requests: timelineRows ?? [],
+                              })
+                            : format === 'analytics-comparison'
+                              ? exportAnalyticsComparison({
+                                  recording: timeline,
+                                  requests: timelineRows ?? [],
+                                })
+                              : exportTimeline({
+                                  recording: timeline,
+                                  requests: timelineRows ?? [],
+                                  snapshots: timelineSnapshots.filter(
+                                    ({ recordingId }) => recordingId === timeline.id,
+                                  ),
+                                  includeCredentials,
+                                })
                         }
                         sections={sections ?? []}
                         collapsed={collapsed}
@@ -535,7 +579,16 @@ export function App({ tabId }: { tabId: number }) {
         <main className="main-pane min-w-0 flex-1">
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
           {!recordings.some(({ stoppedAt }) => !stoppedAt) && <PendingRestoreBanner />}
-          {view === 'match-patterns' ? (
+          {view === 'console' ? (
+            <ConsolePage
+              buffer={consoleBuffer}
+              onBack={() => setView('details')}
+              onClear={() => {
+                const clear: PanelMessage = { type: 'CLEAR_CONSOLE' }
+                port.current?.postMessage(clear)
+              }}
+            />
+          ) : view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : view === 'settings' ? (
             <SettingsPage onBack={() => setView('details')} />
