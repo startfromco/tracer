@@ -32,9 +32,9 @@ test('all radii are 0 and nothing is translucent', () => {
   expect(css).not.toMatch(/backdrop-filter|rgba\(|opacity:/)
 })
 
-test('main-pane padding is 12px from 560px up and 8px below', () => {
-  expect(css).toMatch(/\.main-pane \{[^}]*padding: 8px;/)
-  expect(css).toMatch(/@media \(width >= 560px\) \{\s*\.main-pane \{[^}]*padding: 12px;/)
+test('main-pane padding is 12px, and 16px at the sides from 560px up', () => {
+  expect(css).toMatch(/\.main-pane \{[^}]*padding: 12px;/)
+  expect(css).toMatch(/@media \(width >= 560px\) \{\s*\.main-pane \{[^}]*padding: 12px 16px;/)
 })
 
 test('reduced motion drops layout and transform transitions', () => {

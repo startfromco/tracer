@@ -3,11 +3,11 @@ import { cn } from './cn'
 
 // shadcn's Button, cut to the variants DESIGN.md uses so far.
 const variants = {
-  primary: 'bg-primary px-2.5 py-1 text-primary-foreground',
-  destructive: 'bg-destructive px-2.5 py-1 text-primary-foreground',
-  outline: 'border px-2.5 py-1',
-  ghost: 'px-2 py-1 text-muted-foreground hover:text-foreground',
-  icon: 'size-6 text-muted-foreground hover:text-foreground aria-pressed:text-primary',
+  primary: 'h-7 bg-primary px-3 font-medium text-primary-foreground',
+  destructive: 'h-7 bg-destructive px-3 font-medium text-primary-foreground',
+  outline: 'h-7 border border-foreground px-3 font-medium hover:bg-muted',
+  ghost: 'h-7 px-2 font-medium text-muted-foreground hover:text-foreground',
+  icon: 'size-6 text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background',
 }
 
 export function Button({

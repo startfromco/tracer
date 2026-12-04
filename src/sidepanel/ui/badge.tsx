@@ -14,6 +14,9 @@ export function Badge({
   ...props
 }: ComponentProps<'span'> & { variant?: keyof typeof variants }) {
   return (
-    <span className={cn('px-1 text-xs tabular-nums', variants[variant], className)} {...props} />
+    <span
+      className={cn('px-1.5 text-xs font-medium tabular-nums', variants[variant], className)}
+      {...props}
+    />
   )
 }
