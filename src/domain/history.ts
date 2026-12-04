@@ -79,3 +79,10 @@ export const visibleRows = <T>(days: HistoryDay<T>[], collapsed: ReadonlySet<str
   days.flatMap((day) =>
     day.sections.flatMap((section) => (collapsed.has(section.key) ? [] : section.requests)),
   )
+
+/** A Recording's timeline: its Page Visit sections, and the requests in each, oldest first. */
+export const timelineSections = <T extends CapturedRequest>(requests: T[]) =>
+  groupHistory(requests, 0)
+    .flatMap((day) => day.sections)
+    .reverse()
+    .map((section) => ({ ...section, requests: [...section.requests].reverse() }))

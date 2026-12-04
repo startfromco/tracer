@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { HistoryDay, HistorySection } from '../domain/history'
+import { recordingOffset } from '../domain/recording-list'
 import { describeRequest } from './RequestDetails'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -35,7 +36,10 @@ export function HistorySidebar({
   pinnedRows,
   order,
   onTogglePin,
+  label = 'Captured requests',
+  offsetFrom,
 }: {
+  /** Days with an empty label get no day header. */
   days: HistoryDay<Row>[]
   collapsed: ReadonlySet<string>
   onToggle: (sectionKey: string) => void
@@ -46,7 +50,11 @@ export function HistorySidebar({
   pinnedRows: Row[]
   /** The rows in the order the arrow keys walk. */
   order: Row[]
-  onTogglePin: (id: string) => void
+  /** Rows get a Pin button only with this. */
+  onTogglePin?: (id: string) => void
+  label?: string
+  /** Rows show their offset from this time instead of their Sent Time. */
+  offsetFrom?: number
 }) {
   const list = useRef<HTMLDivElement>(null)
   const step = (row: Row, by: 1 | -1) => {
@@ -62,7 +70,8 @@ export function HistorySidebar({
       row={request}
       selected={request.id === selectedId}
       pinned={pinnedRows.includes(request)}
-      onTogglePin={() => onTogglePin(request.id)}
+      onTogglePin={onTogglePin && (() => onTogglePin(request.id))}
+      offsetFrom={offsetFrom}
       onPick={() => {
         onSelect(request)
         onPick()
@@ -71,7 +80,7 @@ export function HistorySidebar({
     />
   )
   return (
-    <div ref={list} aria-label="Captured requests" role="listbox">
+    <div ref={list} aria-label={label} role="listbox">
       {pinnedRows.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
         <div role="group" aria-label="Pinned" className="divide-y border-b">
@@ -83,7 +92,7 @@ export function HistorySidebar({
       )}
       {days.map((day) => (
         <div key={day.label} role="presentation">
-          <p className="border-b bg-muted px-2 py-1 font-semibold">{day.label}</p>
+          {day.label && <p className="border-b bg-muted px-2 py-1 font-semibold">{day.label}</p>}
           {day.sections.map((section) => (
             <Section
               key={section.key}
@@ -144,11 +153,13 @@ function HistoryRow({
   onTogglePin,
   onPick,
   onStep,
+  offsetFrom,
 }: {
   row: Row
   selected: boolean
   pinned: boolean
-  onTogglePin: () => void
+  onTogglePin?: () => void
+  offsetFrom?: number
   onPick: () => void
   onStep: (by: 1 | -1) => void
 }) {
@@ -202,26 +213,30 @@ function HistoryRow({
                     <Radio aria-hidden className="size-3" />
                   </span>
                 )}
-                {timeWithSeconds(row.sentAt)}
+                {offsetFrom === undefined
+                  ? timeWithSeconds(row.sentAt)
+                  : recordingOffset(row.sentAt - offsetFrom)}
               </>
             )}
           </p>
         </div>
         <Badge>{vendor?.shortName ?? 'API'}</Badge>
-        <Button
-          variant="icon"
-          aria-label={pinned ? 'Unpin' : 'Pin'}
-          aria-pressed={pinned}
-          onClick={(event) => {
-            event.stopPropagation()
-            onTogglePin()
-          }}
-          className={cn(
-            !pinned && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
-          )}
-        >
-          <Pin />
-        </Button>
+        {onTogglePin && (
+          <Button
+            variant="icon"
+            aria-label={pinned ? 'Unpin' : 'Pin'}
+            aria-pressed={pinned}
+            onClick={(event) => {
+              event.stopPropagation()
+              onTogglePin()
+            }}
+            className={cn(
+              !pinned && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+            )}
+          >
+            <Pin />
+          </Button>
+        )}
       </div>
     </Tooltip>
   )

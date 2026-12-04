@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, expect, test } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
@@ -80,4 +80,31 @@ test('clicking a Recording opens its timeline, whose header has a back button, h
 
   fireEvent.click(within(header).getByRole('button', { name: 'All recordings' }))
   expect(screen.getByRole('list', { name: 'Recordings' })).toBeDefined()
+})
+
+const timelineList = () => screen.getByRole('listbox', { name: 'Recording timeline' })
+const items = () =>
+  within(timelineList())
+    .getAllByRole('option')
+    .map((option) => option.textContent)
+
+test('the timeline lists requests oldest first in collapsible Page Visit sections, each with its offset', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('/cart-api', 3_723_400, 'cart'))
+  await putCapturedRequest(request('/home-api', 12_345, 'home'))
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  render(<App tabId={3} />)
+  await openTimeline()
+  await waitFor(() => expect(items()).toHaveLength(3))
+  const sections = within(timelineList()).getAllByRole('group')
+  expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual(['/home', '/cart'])
+  expect(items()[0]).toContain('/home-hit')
+  expect(items()[0]).toContain('+00:00.5')
+  expect(items()[1]).toContain('+00:12.3')
+  expect(items()[2]).toContain('+1:02:03.4')
+  // Recorded requests can't be pinned.
+  expect(within(timelineList()).queryByRole('button', { name: 'Pin' })).toBeNull()
+
+  fireEvent.click(within(sections[0]).getByRole('button', { expanded: true }))
+  expect(items()).toHaveLength(1)
 })

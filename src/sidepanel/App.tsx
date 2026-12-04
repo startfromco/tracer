@@ -13,7 +13,7 @@ import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
-import { groupHistory, visibleRows } from '../domain/history'
+import { groupHistory, timelineSections, visibleRows } from '../domain/history'
 import { filterHistory, historyKinds } from '../domain/history-search'
 import {
   type BackgroundMessage,
@@ -88,6 +88,8 @@ export function App({ tabId }: { tabId: number }) {
   const tabUrl = useTabUrl(tabId)
   const [timelineId, setTimelineId] = useState<string>()
   const timeline = recordings.find(({ id }) => id === timelineId)
+  const sections =
+    timeline && timelineSections(recorded.filter((request) => request.recordingId === timeline.id))
   const sendCommand = (command: RecordingCommand) => {
     setFailedCommand(undefined)
     const message: PanelMessage = { type: command }
@@ -103,6 +105,12 @@ export function App({ tabId }: { tabId: number }) {
       .map((request) => ({ ...request, inFlight: true as const })),
   ].sort((a, b) => b.sentAt - a.sentAt)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const toggleSection = (key: string) =>
+    setCollapsed((keys) => {
+      const next = new Set(keys)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
   const [search, setSearch] = useState('')
   const [chosenKind, setKind] = useState<string>()
   const kinds = historyKinds(all)
@@ -347,13 +355,7 @@ export function App({ tabId }: { tabId: number }) {
                 <HistorySidebar
                   days={days}
                   collapsed={collapsed}
-                  onToggle={(key) =>
-                    setCollapsed((keys) => {
-                      const next = new Set(keys)
-                      if (!next.delete(key)) next.add(key)
-                      return next
-                    })
-                  }
+                  onToggle={toggleSection}
                   selectedId={current?.id}
                   onSelect={select}
                   onPick={() => wide || setSidebarOpen(false)}
@@ -384,6 +386,12 @@ export function App({ tabId }: { tabId: number }) {
                       <RecordingTimeline
                         recording={timeline}
                         onBack={() => setTimelineId(undefined)}
+                        sections={sections ?? []}
+                        collapsed={collapsed}
+                        onToggle={toggleSection}
+                        onSelect={() => {}}
+                        onPick={() => {}}
+                        order={[]}
                       />
                     )
                   }
