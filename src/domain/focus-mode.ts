@@ -15,7 +15,25 @@ export function focusModeMessage({ disabled, failed }: FocusModeSummary): string
     : `${turnedOff} and blocked site notifications.`
 }
 
+/** The extensions Focus Mode may turn off: every other enabled extension Chrome lets it disable. */
+export const isFocusModeTarget = (item: chrome.management.ExtensionInfo) =>
+  item.type === 'extension' && item.enabled && item.mayDisable && item.id !== chrome.runtime.id
+
 /** The optional permissions Focus Mode needs; requested when it is switched on (ADR-0004). */
 export const FOCUS_MODE_PERMISSIONS: chrome.permissions.Permissions = {
   permissions: ['management', 'contentSettings'],
+}
+
+/**
+ * Tries to turn `id` back on; true once it is on, or no longer exists (#9). Shared by the background's silent
+ * restore and the panel's click, which Chrome may require.
+ */
+export async function turnBackOn(id: string): Promise<boolean> {
+  await chrome.management
+    .setEnabled(id, true)
+    .catch((err) => console.error(`turning ${id} back on failed`, err))
+  return chrome.management.get(id).then(
+    ({ enabled }) => enabled,
+    () => true,
+  )
 }

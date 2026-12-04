@@ -1,5 +1,7 @@
 // Settings that apply to Recordings started afterwards (SOURCE §14.1, §16.2).
 
+import { stringItems } from '../domain/guards'
+
 export const RECORDING_SETTINGS_KEY = 'recordingSettings'
 
 export interface RecordingSettings {
@@ -13,13 +15,10 @@ export interface RecordingSettings {
 
 const toRecordingSettings = (value: unknown): RecordingSettings => {
   const stored = value as Partial<RecordingSettings> | undefined
-  const excluded = stored?.focusModeExcludedExtensionIds
   return {
     snapshots: stored?.snapshots === true,
     focusMode: stored?.focusMode === true,
-    focusModeExcludedExtensionIds: Array.isArray(excluded)
-      ? excluded.filter((id): id is string => typeof id === 'string')
-      : [],
+    focusModeExcludedExtensionIds: stringItems(stored?.focusModeExcludedExtensionIds),
   }
 }
 

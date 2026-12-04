@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { anyMatches } from '../domain/find'
+import { stringItems } from '../domain/guards'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { FindFilter } from './FindBar'
 import { Button } from './ui/button'
@@ -141,8 +142,7 @@ function useStoredList(key: string) {
 
 function readList(key: string): string[] {
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? '[]')
-    return Array.isArray(value) ? value.filter((i) => typeof i === 'string') : []
+    return stringItems(JSON.parse(localStorage.getItem(key) ?? '[]'))
   } catch {
     return []
   }

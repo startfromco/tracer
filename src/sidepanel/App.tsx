@@ -17,6 +17,7 @@ import type { CapturedRequest } from '../domain/captured-request'
 import { type ConsoleBuffer, EMPTY_CONSOLE, mergeConsoleEntry } from '../domain/console'
 import { FOCUS_MODE_PERMISSIONS, focusModeMessage } from '../domain/focus-mode'
 import { plural } from '../domain/format'
+import { stringItems } from '../domain/guards'
 import {
   groupHistory,
   isSnapshotItem,
@@ -691,8 +692,7 @@ const PINNED_IDS_KEY = 'tracer:pinned-entries'
 /** Saved request pins; anything but an array of ids reads as none. */
 function readPinnedIds(): string[] {
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(PINNED_IDS_KEY) ?? '[]')
-    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
+    return stringItems(JSON.parse(localStorage.getItem(PINNED_IDS_KEY) ?? '[]'))
   } catch {
     return []
   }

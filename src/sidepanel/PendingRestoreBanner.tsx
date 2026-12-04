@@ -1,8 +1,9 @@
 // The Pending Restore banner (#9, ADR-0004): the one place the panel changes browser state itself,
 // because only its click carries the user gesture Chrome may require to turn an extension back on.
 import { useEffect, useState } from 'react'
+import { turnBackOn } from '../domain/focus-mode'
 import { plural } from '../domain/format'
-import { FOCUS_MODE_KEY, readFocusModeState, turnBackOn } from '../storage/focus-mode'
+import { FOCUS_MODE_KEY, readFocusModeState } from '../storage/focus-mode'
 import { Button } from './ui/button'
 import { usePermission } from './usePermission'
 

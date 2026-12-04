@@ -1,6 +1,6 @@
 import { Switch } from 'radix-ui'
 import { useEffect, useState } from 'react'
-import { FOCUS_MODE_PERMISSIONS } from '../domain/focus-mode'
+import { FOCUS_MODE_PERMISSIONS, isFocusModeTarget } from '../domain/focus-mode'
 import {
   onRecordingSettingsChanged,
   type RecordingSettings,
@@ -112,17 +112,7 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
     void chrome.management
       .getAll()
       .then((all) =>
-        setExtensions(
-          all
-            .filter(
-              (ext) =>
-                ext.type === 'extension' &&
-                ext.enabled &&
-                ext.mayDisable &&
-                ext.id !== chrome.runtime.id,
-            )
-            .sort((a, b) => a.name.localeCompare(b.name)),
-        ),
+        setExtensions(all.filter(isFocusModeTarget).sort((a, b) => a.name.localeCompare(b.name))),
       )
       .catch(() => setExtensions([]))
   }, [])
