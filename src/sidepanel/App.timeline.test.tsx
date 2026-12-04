@@ -134,3 +134,45 @@ test('on a narrow panel, selecting a timeline request closes the sidebar overlay
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(title()).toBe('/home-hit')
 })
+
+/** Saves a request as the background would, then announces it. */
+async function capture(next: CapturedRequest) {
+  await putCapturedRequest(next)
+  await fromBackground({ type: 'REQUEST_CAPTURED', id: next.id })
+}
+
+test("while recording, this tab's newest request is added live and selected, unless the user picked an older one", async () => {
+  await putRecording({ ...recording, stoppedAt: undefined })
+  render(<App tabId={3} />)
+  await openTimeline()
+  await capture(request('/one', 1000, 'home'))
+  expect(title()).toBe('/one')
+  await capture(request('/two', 2000, 'home'))
+  expect(items()).toHaveLength(2)
+  expect(title()).toBe('/two')
+  // Another tab's request in the same Recording doesn't take the selection.
+  await capture({ ...request('/elsewhere', 3000, 'home'), tabId: 9 })
+  expect(title()).toBe('/two')
+
+  fireEvent.click(within(timelineList()).getAllByRole('option')[0])
+  await capture(request('/three', 4000, 'home'))
+  expect(items()).toHaveLength(4)
+  expect(title()).toBe('/one')
+})
+
+test('j and k step through the timeline in its order', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('/cart-hit', 60_000, 'cart'))
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  await putCapturedRequest(request('/home-api', 12_345, 'home'))
+  render(<App tabId={3} />)
+  await openTimeline()
+  await waitFor(() => expect(items()).toHaveLength(3))
+  fireEvent.click(within(timelineList()).getAllByRole('option')[0])
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/home-api')
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/cart-hit')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/home-api')
+})
