@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import { RequestDetails } from './RequestDetails'
 import { TooltipProvider } from './ui/tooltip'
@@ -69,4 +69,88 @@ test('matches in the decoded payload are marked and counted', () => {
   openFind('nothing like this')
   expect(marks()).toEqual([])
   expect(screen.getByText('0 matches')).toBeDefined()
+})
+
+const markText = () => marks().map((mark) => mark.textContent)
+
+const panelText = () =>
+  [...document.querySelectorAll('[role="tabpanel"] mark[data-find-match]')].map(
+    (mark) => mark.parentElement?.textContent,
+  )
+
+test('marks re-apply as the Headers and Response tabs, the List view and Hits change the content', async () => {
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://www.google-analytics.com/g/collect?v=2',
+      query: 'v=2',
+      requestBody: 'en=first_zz\nen=second_zz',
+      requestHeaders: [{ name: 'X-Zz', value: 'header_zz' }],
+      statusCode: 200,
+      responseBody: 'body_zz',
+    }),
+  )
+  openFind('zz')
+  expect(panelText()).toContain('first_zz')
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Headers' }))
+  await vi.waitFor(() => expect(panelText()).toEqual(['X-Zz', 'header_zz']))
+  // The heading, `first_zz +1`, matches too.
+  expect(screen.getByText('1 of 3')).toBeDefined()
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Response' }))
+  await vi.waitFor(() => expect(panelText()).toEqual(['body_zz']))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Payload' }))
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+  fireEvent.click(screen.getByRole('button', { name: /second_zz/ }))
+  await vi.waitFor(() => expect(panelText()).toContain('second_zz'))
+  expect(panelText()).not.toContain('first_zz')
+})
+
+test('marks follow a new request', async () => {
+  const { rerender } = show()
+  openFind('zebra')
+  expect(marks()).toEqual([])
+  rerender(
+    <TooltipProvider>
+      <RequestDetails
+        request={captured({
+          id: 'r2',
+          url: 'https://api.example.com/v1?x=zebra',
+          query: 'x=zebra',
+        })}
+      />
+    </TooltipProvider>,
+  )
+  await vi.waitFor(() => expect(markText()).toContain('zebra'))
+})
+
+test('closing the Find bar leaves the content exactly as it was', () => {
+  const { container } = show()
+  const before = container.innerHTML
+  openFind('page')
+  expect(marks().length).toBeGreaterThan(1)
+  fireEvent.keyDown(findInput() as HTMLElement, { key: 'Escape' })
+  expect(findInput()).toBeNull()
+  expect(container.innerHTML).toBe(before)
+})
+
+test('Escape closes the Find bar and returns focus to where it was', () => {
+  show()
+  const copy = screen.getByRole('button', { name: 'Copy URL' })
+  copy.focus()
+  openFind('page')
+  openFind('page')
+  fireEvent.keyDown(findInput() as HTMLElement, { key: 'Escape' })
+  expect(findInput()).toBeNull()
+  expect(document.activeElement).toBe(copy)
+})
+
+test('Escape leaves the Find bar open while a modal dialog is open', () => {
+  show()
+  openFind('page')
+  const dialog = document.body.appendChild(document.createElement('div'))
+  dialog.setAttribute('role', 'dialog')
+  dialog.setAttribute('aria-modal', 'true')
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(findInput()).not.toBeNull()
+  dialog.remove()
 })

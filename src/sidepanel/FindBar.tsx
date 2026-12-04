@@ -10,18 +10,28 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
   const [marks, setMarks] = useState<HTMLElement[]>([])
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const returnFocus = useRef<Element | null>(null)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        // A modal dialog owns Escape while it is open.
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+        if (!open) return
+        setOpen(false)
+        if (returnFocus.current instanceof HTMLElement) returnFocus.current.focus()
+        return
+      }
       const mac = navigator.platform.startsWith('Mac')
       if (event.key.toLowerCase() !== 'f' || !(mac ? event.metaKey : event.ctrlKey)) return
       event.preventDefault()
+      if (document.activeElement !== input.current) returnFocus.current = document.activeElement
       setOpen(true)
       setOpened((n) => n + 1)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [open])
 
   useEffect(() => {
     if (!opened) return
