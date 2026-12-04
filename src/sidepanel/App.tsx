@@ -37,6 +37,7 @@ import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
 import { RecordingsPanel } from './RecordingsPanel'
+import { RecordingTimeline } from './RecordingTimeline'
 import { RequestDetails } from './RequestDetails'
 import { SidebarHeader } from './SidebarHeader'
 import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
@@ -85,6 +86,8 @@ export function App({ tabId }: { tabId: number }) {
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const tabUrl = useTabUrl(tabId)
+  const [timelineId, setTimelineId] = useState<string>()
+  const timeline = recordings.find(({ id }) => id === timelineId)
   const sendCommand = (command: RecordingCommand) => {
     setFailedCommand(undefined)
     const message: PanelMessage = { type: command }
@@ -375,6 +378,15 @@ export function App({ tabId }: { tabId: number }) {
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}
+                  onOpen={(recording) => setTimelineId(recording.id)}
+                  timeline={
+                    timeline && (
+                      <RecordingTimeline
+                        recording={timeline}
+                        onBack={() => setTimelineId(undefined)}
+                      />
+                    )
+                  }
                 />
               </Tabs.Content>
             </Tabs.Root>

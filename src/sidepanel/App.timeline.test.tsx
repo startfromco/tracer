@@ -1,0 +1,83 @@
+import 'fake-indexeddb/auto'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, expect, test } from 'vitest'
+import type { CapturedRequest } from '../domain/captured-request'
+import type { BackgroundMessage } from '../domain/messages'
+import type { Recording } from '../domain/recording'
+import { putCapturedRequest, putRecording } from '../storage/db'
+import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { App } from './App'
+
+let fake: ReturnType<typeof installFakeChrome>
+let wide = true
+
+// jsdom has no matchMedia; `wide` answers the 560px breakpoint.
+window.matchMedia = (query: string) =>
+  ({
+    get matches() {
+      return query === '(min-width: 560px)' && wide
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  fake = installFakeChrome()
+  localStorage.clear()
+  wide = true
+})
+
+const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
+const fromBackground = (message: BackgroundMessage) =>
+  act(async () => {
+    port().peer.postMessage(message)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+
+const START = new Date(2026, 10, 21, 14, 5, 0).getTime()
+const recording: Recording = {
+  id: 'rec1',
+  tabId: 3,
+  url: 'https://shop.example.com/',
+  name: 'shop.example.com – 21 Nov 2026, 14:05',
+  startedAt: START,
+  stoppedAt: START + 125_000,
+}
+
+/** A request on `path`, `offset` ms into the Recording, during Page Visit `visit`. */
+const request = (path: string, offset: number, visit: string): CapturedRequest => ({
+  id: path,
+  tabId: 3,
+  method: 'GET',
+  url: `https://shop.example.com${path}`,
+  query: '',
+  sentAt: START + offset,
+  matchedPattern: 'shop.example.com',
+  resourceType: 'xmlhttprequest',
+  recordingId: 'rec1',
+  page: { visitId: visit, url: `https://shop.example.com/${visit}` },
+})
+
+const openRecordings = () => fireEvent.mouseDown(screen.getByRole('tab', { name: 'Recordings' }))
+const openTimeline = async () => {
+  openRecordings()
+  fireEvent.click(await screen.findByRole('button', { name: /shop\.example\.com/ }))
+}
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+
+test('clicking a Recording opens its timeline, whose header has a back button, host, start and duration', async () => {
+  await putRecording(recording)
+  render(<App tabId={3} />)
+  await openTimeline()
+  const header = screen.getByRole('region', { name: 'Recording' })
+  expect(within(header).getByRole('heading', { level: 2 }).textContent).toBe('shop.example.com')
+  expect(header.textContent).toContain(new Date(START).toLocaleString())
+  expect(header.textContent).toContain('2m 5s')
+  expect(within(header).queryByRole('button', { name: /export/i })).toBeNull()
+  expect(screen.queryByRole('list', { name: 'Recordings' })).toBeNull()
+
+  fireEvent.click(within(header).getByRole('button', { name: 'All recordings' }))
+  expect(screen.getByRole('list', { name: 'Recordings' })).toBeDefined()
+})

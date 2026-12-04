@@ -1,5 +1,5 @@
 import { Radio, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { RecordingCommand } from '../domain/messages'
 import type { Recording } from '../domain/recording'
@@ -30,6 +30,8 @@ export function RecordingsPanel({
   failed,
   onCommand,
   onDismiss,
+  onOpen,
+  timeline,
 }: {
   /** Newest first. */
   recordings: Recording[]
@@ -44,6 +46,9 @@ export function RecordingsPanel({
   failed?: RecordingCommand
   onCommand: (command: RecordingCommand) => void
   onDismiss: () => void
+  onOpen: (recording: Recording) => void
+  /** The open Recording's timeline, shown in place of the list. */
+  timeline?: ReactNode
 }) {
   const [search, setSearch] = useState('')
   const shown = filterRecordings(recordings, search, { requests, snapshots })
@@ -86,39 +91,46 @@ export function RecordingsPanel({
           <Button onClick={onDismiss}>Dismiss</Button>
         </div>
       )}
-      <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
-        <Search className="size-4 shrink-0" aria-hidden />
-        <input
-          type="search"
-          aria-label="Search recordings"
-          placeholder={`Search ${recordings.length} recordings…`}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowDown') return
-            event.preventDefault()
-            document.querySelector<HTMLElement>('[aria-label="Recordings"] [data-row]')?.focus()
-          }}
-          className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
-        />
-      </label>
-      <ul aria-label="Recordings" className="border-t">
-        {groupRecordings(shown, Date.now()).map((day) => (
-          <li key={day.label} role="none">
-            <h3 className="sticky top-0 border-b bg-muted px-2 py-1 font-semibold">{day.label}</h3>
-            <ul className="divide-y border-b">
-              {day.recordings.map((recording) => (
-                <RecordingRow
-                  key={recording.id}
-                  recording={recording}
-                  requests={countOf(requests, recording.id)}
-                  snapshots={countOf(snapshots, recording.id)}
-                />
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      {timeline ?? (
+        <>
+          <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+            <Search className="size-4 shrink-0" aria-hidden />
+            <input
+              type="search"
+              aria-label="Search recordings"
+              placeholder={`Search ${recordings.length} recordings…`}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowDown') return
+                event.preventDefault()
+                document.querySelector<HTMLElement>('[aria-label="Recordings"] [data-row]')?.focus()
+              }}
+              className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
+            />
+          </label>
+          <ul aria-label="Recordings" className="border-t">
+            {groupRecordings(shown, Date.now()).map((day) => (
+              <li key={day.label} role="none">
+                <h3 className="sticky top-0 border-b bg-muted px-2 py-1 font-semibold">
+                  {day.label}
+                </h3>
+                <ul className="divide-y border-b">
+                  {day.recordings.map((recording) => (
+                    <RecordingRow
+                      key={recording.id}
+                      recording={recording}
+                      requests={countOf(requests, recording.id)}
+                      snapshots={countOf(snapshots, recording.id)}
+                      onOpen={() => onOpen(recording)}
+                    />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }
@@ -155,15 +167,17 @@ function ActiveControl({
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** DESIGN.md Recording row: start time, then the host over duration and counts. #46 opens its timeline. */
+/** DESIGN.md Recording row: start time, then the host over duration and counts; it opens the timeline. */
 function RecordingRow({
   recording,
   requests,
   snapshots,
+  onOpen,
 }: {
   recording: Recording
   requests: number
   snapshots: number
+  onOpen: () => void
 }) {
   const { startedAt, stoppedAt } = recording
   const time = new Date(startedAt).toLocaleTimeString([], {
@@ -173,10 +187,11 @@ function RecordingRow({
   })
   return (
     <li>
-      <div
+      <button
+        type="button"
         data-row
-        tabIndex={-1}
-        className="flex gap-2 px-2 py-1 focus:bg-accent focus:outline-none"
+        onClick={onOpen}
+        className="flex w-full gap-2 px-2 py-1 text-left focus:bg-accent focus:outline-none"
       >
         <span className="text-xs text-muted-foreground tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">
@@ -195,7 +210,7 @@ function RecordingRow({
             {plural(requests, 'request')} · {plural(snapshots, 'snapshot')}
           </span>
         </span>
-      </div>
+      </button>
     </li>
   )
 }
