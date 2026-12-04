@@ -1,26 +1,12 @@
 // The Pending Restore banner (#9, ADR-0004): the one place the panel changes browser state itself,
 // because only its click carries the user gesture Chrome may require to turn an extension back on.
 import { useEffect, useState } from 'react'
-import {
-  FOCUS_MODE_KEY,
-  readFocusModeState,
-  turnBackOn,
-  writeFocusModeState,
-} from '../storage/focus-mode'
+import { FOCUS_MODE_KEY, readFocusModeState, turnBackOn } from '../storage/focus-mode'
 import { Button } from './ui/button'
 import { usePermission } from './usePermission'
 
 const MANAGEMENT: chrome.permissions.Permissions = { permissions: ['management'] }
 const EXTENSIONS_PAGE = 'chrome://extensions'
-
-/** Drops `ids` from the saved state, re-read so a change the background made meanwhile is kept. */
-async function forget(ids: (id: string) => boolean) {
-  const state = await readFocusModeState()
-  await writeFocusModeState({
-    ...state,
-    disabledExtensionIds: state.disabledExtensionIds.filter((id) => !ids(id)),
-  })
-}
 
 /** What Focus Mode left off, read from the saved state and kept current. */
 function usePendingIds() {
@@ -60,7 +46,14 @@ function useNames(ids: string[]) {
 }
 
 /** `primary` is false when the view below has its own filled button (DESIGN.md One Filled Button Rule). */
-export function PendingRestoreBanner({ primary }: { primary: boolean }) {
+export function PendingRestoreBanner({
+  primary,
+  onForget,
+}: {
+  primary: boolean
+  /** Asks the background to drop `ids` from the saved state, inside Focus Mode's queue (ADR-0004). */
+  onForget: (ids: string[]) => void
+}) {
   const ids = usePendingIds()
   const name = useNames(ids)
   // The user can revoke `management` in Chrome; asking again needs this click too.
@@ -79,7 +72,7 @@ export function PendingRestoreBanner({ primary }: { primary: boolean }) {
         if (await turnBackOn(id)) done.add(id)
         else setFailures((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
       }
-      if (done.size > 0) await forget((id) => done.has(id))
+      if (done.size > 0) onForget([...done])
     } catch (err) {
       console.error('turning extensions back on failed', err)
     }
@@ -117,13 +110,7 @@ export function PendingRestoreBanner({ primary }: { primary: boolean }) {
         ))}
       </ul>
       <div className="flex justify-end gap-1">
-        <Button
-          onClick={() =>
-            forget(() => true).catch((err) => console.error('leaving them off failed', err))
-          }
-        >
-          Leave them off
-        </Button>
+        <Button onClick={() => onForget(ids)}>Leave them off</Button>
         <Button variant={primary ? 'primary' : 'ghost'} onClick={() => void restore(ids)}>
           {permitted ? 'Turn all on' : 'Grant permission'}
         </Button>

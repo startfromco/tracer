@@ -600,7 +600,13 @@ export function App({ tabId }: { tabId: number }) {
         <main className="main-pane min-w-0 flex-1">
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
           {!recordings.some(({ stoppedAt }) => !stoppedAt) && (
-            <PendingRestoreBanner primary={!viewHasPrimary} />
+            <PendingRestoreBanner
+              primary={!viewHasPrimary}
+              onForget={(ids) => {
+                const forget: PanelMessage = { type: 'FORGET_PENDING_RESTORE', ids }
+                port.current?.postMessage(forget)
+              }}
+            />
           )}
           {view === 'console' ? (
             <ConsolePage

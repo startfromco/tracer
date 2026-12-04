@@ -88,3 +88,16 @@ export async function releaseFocusMode(): Promise<void> {
     console.error('releasing Focus Mode failed', err)
   }
 }
+
+/** Drops `ids` from the Pending Restore: the panel turned them back on, or the user left them off. Never throws. */
+export async function forgetPendingRestore(ids: string[]): Promise<void> {
+  try {
+    const state = await readFocusModeState()
+    await writeFocusModeState({
+      ...state,
+      disabledExtensionIds: state.disabledExtensionIds.filter((id) => !ids.includes(id)),
+    })
+  } catch (err) {
+    console.error('forgetting the Pending Restore failed', err)
+  }
+}

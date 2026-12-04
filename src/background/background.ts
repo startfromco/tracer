@@ -34,11 +34,11 @@ import {
   putCapturedRequest,
   putRecording,
 } from '../storage/db'
-import { FOCUS_MODE_KEY, readFocusModeState } from '../storage/focus-mode'
+import { readFocusModeState } from '../storage/focus-mode'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 import { readRecordingSettings } from '../storage/recording-settings'
-import { engageFocusMode, releaseFocusMode } from './focus-mode'
+import { engageFocusMode, forgetPendingRestore, releaseFocusMode } from './focus-mode'
 import { createSnapshots } from './snapshots'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
@@ -257,10 +257,6 @@ export function startBackground(): void {
       console.error('updating the badge failed', err)
     }
   }
-  // The panel shrinks the saved state itself ("Turn all on", "Leave them off").
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && FOCUS_MODE_KEY in changes) void showPendingRestore()
-  })
   // A Pending Restore exists only while no Recording is live; checked when its turn comes.
   const restoreUnlessLive = () =>
     focusMode(async () => {
@@ -438,6 +434,8 @@ export function startBackground(): void {
             replyIfOpen(port, tabId, { type: 'DELETE_FAILED', recordingId: message.id })
           },
         )
+      else if (message.type === 'FORGET_PENDING_RESTORE')
+        void focusMode(() => forgetPendingRestore(message.ids))
       else if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
       else if (message.type === 'START_RECORDING' || message.type === 'STOP_RECORDING')
         runRecordingCommand(port, tabId, message.type)

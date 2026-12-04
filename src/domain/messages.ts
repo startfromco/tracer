@@ -18,7 +18,8 @@ export const PING_INTERVAL_MS = 20_000
 /**
  * Panel → background. `LIST_IN_FLIGHT` asks for an `IN_FLIGHT_CHANGED` on this port; `DELETE_CAPTURED_REQUESTS` clears the history; `DELETE_RECORDING` is answered by `RECORDING_CHANGED` or `DELETE_FAILED`; `SAVE_MANUAL_PASTE` asks for a `MANUAL_PASTE_*` reply;
  * `START_RECORDING` and `STOP_RECORDING` act on the port's tab and are answered by `RECORDING_CHANGED` or `RECORDING_FAILED`;
- * `LIST_CONSOLE` is answered by `CONSOLE_LISTED`; `CLEAR_CONSOLE` empties the tab's Console and sends every panel of the tab an empty `CONSOLE_LISTED`.
+ * `LIST_CONSOLE` is answered by `CONSOLE_LISTED`; `CLEAR_CONSOLE` empties the tab's Console and sends every panel of the tab an empty `CONSOLE_LISTED`;
+ * `FORGET_PENDING_RESTORE` names extensions the panel turned back on or the user chose to leave off, which the background drops from the Pending Restore in Focus Mode's queue (ADR-0004).
  */
 export type PanelMessage =
   | { type: 'PING' }
@@ -29,6 +30,7 @@ export type PanelMessage =
   | SaveManualPaste
   | { type: 'LIST_CONSOLE' }
   | { type: 'CLEAR_CONSOLE' }
+  | { type: 'FORGET_PENDING_RESTORE'; ids: string[] }
 
 export type RecordingCommand = 'START_RECORDING' | 'STOP_RECORDING'
 

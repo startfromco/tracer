@@ -31,6 +31,11 @@ const storedState = async () => (await chrome.storage.local.get('focusMode')).fo
 const banner = () => screen.findByRole('region', { name: 'Pending Restore' })
 
 const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
+/** The ids each FORGET_PENDING_RESTORE the panel sent the background named. */
+const forgotten = () =>
+  port()
+    .sent.filter((m) => (m as { type: string }).type === 'FORGET_PENDING_RESTORE')
+    .map((m) => (m as { ids: string[] }).ids)
 const recording: Recording = {
   id: 'rec1',
   tabId: 3,
@@ -93,18 +98,19 @@ function chromeRefuses(...refused: string[]) {
 const button = (name: string) =>
   within(screen.getByRole('region', { name: 'Pending Restore' })).getByRole('button', { name })
 
-test('Turn all on turns each extension on in turn, from the panel, and saves what is left', async () => {
+test('Turn all on turns each extension on in turn, from the panel, and has the background forget those that came on', async () => {
   await leftOff('a', 'b', 'c')
   chromeRefuses('b')
   render(<App tabId={3} />)
   await banner()
   fireEvent.click(await screen.findByRole('button', { name: 'Turn all on' }))
-  await vi.waitFor(async () =>
-    expect(await storedState()).toEqual({
-      disabledExtensionIds: ['b'],
-      notificationsBlocked: false,
-    }),
-  )
+  await vi.waitFor(() => expect(forgotten()).toEqual([['a', 'c']]))
+  // The panel never writes the saved state itself (ADR-0004).
+  expect(await storedState()).toEqual({
+    disabledExtensionIds: ['a', 'b', 'c'],
+    notificationsBlocked: false,
+  })
+  await leftOff('b')
   expect(fake.chrome.management.setEnabled.mock.calls).toEqual([
     ['a', true],
     ['b', true],
@@ -125,10 +131,12 @@ test('a row that fails again links to chrome://extensions; a Retry that works cl
   expect(fake.chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions' })
   chromeRefuses()
   fireEvent.click(button('Retry Extension b'))
+  await vi.waitFor(() => expect(forgotten()).toEqual([['b']]))
+  // The background's write clears the banner.
+  await chrome.storage.local.remove('focusMode')
   await vi.waitFor(() =>
     expect(screen.queryByRole('region', { name: 'Pending Restore' })).toBeNull(),
   )
-  expect(await storedState()).toBeUndefined()
 })
 
 test('Leave them off forgets the extensions without turning any on', async () => {
@@ -138,9 +146,7 @@ test('Leave them off forgets the extensions without turning any on', async () =>
   render(<App tabId={3} />)
   await banner()
   fireEvent.click(button('Leave them off'))
-  await vi.waitFor(async () =>
-    expect(await storedState()).toEqual({ disabledExtensionIds: [], notificationsBlocked: true }),
-  )
+  await vi.waitFor(() => expect(forgotten()).toEqual([['a']]))
   expect(fake.chrome.management.setEnabled).not.toHaveBeenCalled()
 })
 
@@ -150,7 +156,7 @@ test('with the management permission revoked, the button asks for it, then resto
   render(<App tabId={3} />)
   await banner()
   fireEvent.click(await screen.findByRole('button', { name: 'Grant permission' }))
-  await vi.waitFor(async () => expect(await storedState()).toBeUndefined())
+  await vi.waitFor(() => expect(forgotten()).toEqual([['a']]))
   expect(fake.chrome.permissions.request).toHaveBeenCalledWith({ permissions: ['management'] })
   expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
 })
