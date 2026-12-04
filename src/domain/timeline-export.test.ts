@@ -118,3 +118,72 @@ test('a visible-area Snapshot carries a badge saying so', () => {
   expect(page).toContain('Visible area only')
   expect(html({ snapshots: [snapshot('shot', 1_000, 'home')] })).not.toContain('Visible area only')
 })
+
+const ga4: CapturedRequest = {
+  ...request('/g/collect', 2_000, 'home'),
+  method: 'POST',
+  url: 'https://www.google-analytics.com/g/collect?tid=G-1&en=page_view&ep.page_type=home&up.plan=pro',
+  query: 'tid=G-1&en=page_view&ep.page_type=home&up.plan=pro',
+  matchedPattern: 'google-analytics.com',
+  resourceType: 'ping',
+  statusCode: 204,
+  statusLine: 'HTTP/1.1 204 No Content',
+  requestHeaders: [{ name: 'Content-Type', value: 'text/plain' }],
+  responseHeaders: [{ name: 'Server', value: 'Golfe2' }],
+  responseBody: 'ok-body',
+}
+const at = (page: string, ...texts: string[]) => texts.map((text) => page.indexOf(text))
+
+test('a request summary shows offset, kind, method, label and status', () => {
+  const summary = html({ requests: [ga4] }).match(
+    /<details class="request"><summary>(.*?)<\/summary>/,
+  )
+  expect(summary?.[1]).toMatch(/\+00:02\.0.*GA4.*POST.*page_view.*204/)
+  const failed = { ...request('/api', 1_000, 'home'), error: 'net::ERR_FAILED' }
+  expect(html({ requests: [failed] })).toMatch(/<summary>.*API.*GET.*\/api.*Failed.*<\/summary>/)
+})
+
+test('a request lists its URL, matched pattern, how it was observed, page and Sent Time', () => {
+  const page = html({ requests: [ga4] })
+  for (const [term, value] of [
+    ['URL', ga4.url.replaceAll('&', '&amp;')],
+    ['Matched pattern', 'google-analytics.com'],
+    ['Observed via', 'ping'],
+    ['Page', 'https://shop.example.com/home'],
+    ['Sent', new Date(ga4.sentAt).toLocaleString()],
+  ])
+    expect(page).toContain(`<dt>${term}</dt><dd>${value}</dd>`)
+})
+
+test('the Payload is open, in Vendor reading order with pinned keys first', () => {
+  const unpinned = html({ requests: [ga4] })
+  expect(unpinned).toContain('<details open><summary>Payload</summary>')
+  const keys = ['<dt>page_type</dt>', '<dt>plan</dt>', '<dt>tid</dt>']
+  const order = at(unpinned, ...keys)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  const [pageType, plan, tid] = at(html({ requests: [ga4], pinnedKeys: ['tid'] }), ...keys)
+  expect(tid).toBeLessThan(pageType)
+  expect(pageType).toBeLessThan(plan)
+})
+
+test('an API Call shows its raw Payload', () => {
+  const api = { ...request('/api', 1_000, 'home'), method: 'POST', requestBody: '{"a":1}' }
+  expect(html({ requests: [api] })).toContain('<pre>{&quot;a&quot;:1}</pre>')
+})
+
+test('Headers and Response are expandable sections', () => {
+  const page = html({ requests: [ga4] })
+  const [headers, contentType, server, response, body] = at(
+    page,
+    '<details><summary>Headers</summary>',
+    '<dt>Content-Type</dt><dd>text/plain</dd>',
+    '<dt>Server</dt><dd>Golfe2</dd>',
+    '<details><summary>Response</summary>',
+    'ok-body',
+  )
+  expect(headers).toBeGreaterThan(0)
+  expect([headers, contentType, server, response, body]).toEqual(
+    [headers, contentType, server, response, body].sort((a, b) => a - b),
+  )
+  expect(page.slice(response)).toMatch(/>204<\/span> No Content/)
+})

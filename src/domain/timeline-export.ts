@@ -89,10 +89,86 @@ function snapshotHtml({ snapshot, sentAt }: SnapshotItem, input: TimelineExportI
 }
 
 function requestHtml(request: CapturedRequest, input: TimelineExportInput) {
-  const events = requestVendor(request)?.decode(requestPayload(request)) ?? []
+  const payload = requestPayload(request)
+  const vendor = requestVendor(request)
+  const events = vendor?.decode(payload) ?? []
   const label = requestTitle(request, events) ?? 'Pasted payload'
-  return `<details><summary>${offset(request.sentAt, input)} ${esc(label)}</summary></details>`
+  const summary = [
+    offset(request.sentAt, input),
+    `<span class="badge">${esc(vendor?.shortName ?? 'API')}</span>`,
+    `<span class="mono">${esc(request.method)}</span>`,
+    `<span class="mono">${esc(label)}</span>`,
+    statusBadge(request),
+  ]
+  const metadata: [string, string | undefined][] = [
+    ['URL', request.url],
+    ['Matched pattern', request.matchedPattern],
+    [
+      'Observed via',
+      request.requestHeadersSource === 'pageHook'
+        ? `${request.resourceType} (page hook only)`
+        : request.resourceType,
+    ],
+    ['Page', request.page?.url],
+    ['Sent', new Date(request.sentAt).toLocaleString()],
+  ]
+  const payloadHtml = vendor
+    ? events
+        .map(
+          (event, i) =>
+            `${events.length > 1 ? `<p class="mono">${i + 1}. ${esc(event.name)}</p>` : ''}${pairs(
+              pinnedFirst(event.params, input.pinnedKeys).map((param) => [
+                param.displayKey,
+                param.prettyValue ?? param.decodedValue,
+                input.pinnedKeys.includes(param.displayKey.toLowerCase()),
+              ]),
+            )}`,
+        )
+        .join('')
+    : `<pre>${esc(payload)}</pre>`
+  return `<details class="request"><summary>${summary.filter(Boolean).join(' ')}</summary>${pairs(
+    metadata.filter((entry): entry is [string, string] => entry[1] !== undefined),
+  )}<details open><summary>Payload</summary>${payloadHtml}</details><details><summary>Headers</summary>${headersHtml(request)}</details><details><summary>Response</summary>${responseHtml(request)}</details></details>`
 }
+
+/** Pinned parameters first, each group keeping the Vendor's reading order. */
+const pinnedFirst = <T extends { displayKey: string }>(params: T[], keys: readonly string[]) => {
+  const pinned = (param: T) => keys.includes(param.displayKey.toLowerCase())
+  return [...params.filter(pinned), ...params.filter((param) => !pinned(param))]
+}
+
+function statusBadge({ statusCode, error }: CapturedRequest) {
+  if (statusCode !== undefined && error === undefined)
+    return `<span class="badge${statusCode >= 400 ? ' error' : statusCode >= 300 ? ' grey' : ''}">${statusCode}</span>`
+  return error === undefined ? '' : '<span class="badge error">Failed</span>'
+}
+
+function headersHtml(request: CapturedRequest) {
+  return (['Request', 'Response'] as const)
+    .map((side) => {
+      const headers = (side === 'Request' ? request.requestHeaders : request.responseHeaders) ?? []
+      return `<p class="mono">${side} headers ${headers.length}</p>${pairs(
+        headers.map(({ name, value = '' }) => [name, value]),
+      )}`
+    })
+    .join('')
+}
+
+function responseHtml({ statusCode, statusLine, error, responseBody }: CapturedRequest) {
+  if (error !== undefined)
+    return `<p><span class="badge error">Failed</span> <span class="mono">${esc(error)}</span></p>`
+  if (statusCode === undefined) return '<p class="muted">No response was recorded.</p>'
+  const status = `<p>${statusBadge({ statusCode } as CapturedRequest)} ${esc(statusLine?.replace(/^\S+\s+\d+\s*/, '') ?? '')}</p>`
+  if (responseBody === undefined)
+    return `${status}<p class="muted">No response body was recorded.</p>`
+  return `${status}<pre>${esc(responseBody)}</pre>`
+}
+
+/** A `<dl>` of name/value rows; a true third entry marks a pinned row. */
+const pairs = (rows: [string, string, boolean?][]) =>
+  rows.length === 0
+    ? ''
+    : `<dl>${rows.map(([name, value, pinned]) => `<div${pinned ? ' class="pinned"' : ''}><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`
 
 const offset = (at: number, { recording }: TimelineExportInput) =>
   `<span class="muted">${esc(recordingOffset(at - recording.startedAt))}</span>`
