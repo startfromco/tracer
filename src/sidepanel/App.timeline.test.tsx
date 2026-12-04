@@ -108,3 +108,29 @@ test('the timeline lists requests oldest first in collapsible Page Visit section
   fireEvent.click(within(sections[0]).getByRole('button', { expanded: true }))
   expect(items()).toHaveLength(1)
 })
+
+test('selecting a timeline request shows it in Request Details', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  await putCapturedRequest(request('/home-api', 12_345, 'home'))
+  render(<App tabId={3} />)
+  await openTimeline()
+  await waitFor(() => expect(items()).toHaveLength(2))
+  fireEvent.click(within(timelineList()).getAllByRole('option')[0])
+  expect(title()).toBe('/home-hit')
+  expect(within(timelineList()).getAllByRole('option')[0].getAttribute('aria-selected')).toBe(
+    'true',
+  )
+})
+
+test('on a narrow panel, selecting a timeline request closes the sidebar overlay', async () => {
+  wide = false
+  await putRecording(recording)
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  render(<App tabId={3} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  await openTimeline()
+  fireEvent.click(await within(timelineList()).findByRole('option'))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(title()).toBe('/home-hit')
+})

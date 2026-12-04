@@ -86,10 +86,18 @@ export function App({ tabId }: { tabId: number }) {
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const tabUrl = useTabUrl(tabId)
+  const [sidebarTab, setSidebarTab] = useState('requests')
   const [timelineId, setTimelineId] = useState<string>()
-  const timeline = recordings.find(({ id }) => id === timelineId)
-  const sections =
-    timeline && timelineSections(recorded.filter((request) => request.recordingId === timeline.id))
+  const timeline =
+    sidebarTab === 'recordings' ? recordings.find(({ id }) => id === timelineId) : undefined
+  // The open timeline's requests, newest first like `all`; they replace it for selection and stepping.
+  const timelineRows = timeline && recorded.filter((request) => request.recordingId === timeline.id)
+  const sections = timelineRows && timelineSections(timelineRows)
+  // A new list starts by following this tab's newest request again.
+  const showList = () => {
+    setSelectedId(undefined)
+    setFollow(true)
+  }
   const sendCommand = (command: RecordingCommand) => {
     setFailedCommand(undefined)
     const message: PanelMessage = { type: command }
@@ -126,11 +134,14 @@ export function App({ tabId }: { tabId: number }) {
     Date.now(),
     (request) => shown.has(request) && !pinnedIds.includes(request.id),
   )
+  const list: Row[] = timelineRows ?? all
   // Stepping walks the shown, filtered order and skips collapsed sections.
-  const requests = [...pinnedRows, ...visibleRows(days, collapsed)]
+  const requests = sections
+    ? visibleRows([{ label: '', sections }], collapsed)
+    : [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1
   // Requests from other tabs never take the selection.
-  const newestOwn = all.find((request) => request.tabId === tabId)?.id
+  const newestOwn = list.find((request) => request.tabId === tabId)?.id
   const [followed, setFollowed] = useState(newestOwn)
   if (newestOwn !== followed) {
     setFollowed(newestOwn)
@@ -138,12 +149,16 @@ export function App({ tabId }: { tabId: number }) {
   }
   // A selection that left the list (a dropped In-flight Request) falls back to this tab's newest.
   const current =
-    all.find((request) => request.id === selectedId) ??
-    all.find((request) => request.id === newestOwn)
+    list.find((request) => request.id === selectedId) ??
+    list.find((request) => request.id === newestOwn)
   const shownAt = current ? requests.indexOf(current) : -1
-  // A hidden selection steps from where it would sit: before the first older unpinned row.
+  // A hidden selection steps from where it would sit: before the first older unpinned row, or the first newer one in a timeline.
   const older = current
-    ? requests.findIndex((row) => !pinnedIds.includes(row.id) && row.sentAt < current.sentAt)
+    ? requests.findIndex((row) =>
+        timeline
+          ? row.sentAt > current.sentAt
+          : !pinnedIds.includes(row.id) && row.sentAt < current.sentAt,
+      )
     : -1
   const before = shownAt >= 0 ? shownAt - 1 : (older < 0 ? requests.length : older) - 1
   const after = shownAt >= 0 ? shownAt + 1 : older
@@ -327,7 +342,13 @@ export function App({ tabId }: { tabId: number }) {
               }}
               onPaste={() => setPasting(true)}
             />
-            <Tabs.Root defaultValue="requests">
+            <Tabs.Root
+              value={sidebarTab}
+              onValueChange={(value) => {
+                setSidebarTab(value)
+                showList()
+              }}
+            >
               <Tabs.List className="flex border-b">
                 {(['Requests', 'Recordings'] as const).map((label) => (
                   <Tabs.Trigger
@@ -380,18 +401,25 @@ export function App({ tabId }: { tabId: number }) {
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}
-                  onOpen={(recording) => setTimelineId(recording.id)}
+                  onOpen={(recording) => {
+                    setTimelineId(recording.id)
+                    showList()
+                  }}
                   timeline={
                     timeline && (
                       <RecordingTimeline
                         recording={timeline}
-                        onBack={() => setTimelineId(undefined)}
+                        onBack={() => {
+                          setTimelineId(undefined)
+                          showList()
+                        }}
                         sections={sections ?? []}
                         collapsed={collapsed}
                         onToggle={toggleSection}
-                        onSelect={() => {}}
-                        onPick={() => {}}
-                        order={[]}
+                        selectedId={current?.id}
+                        onSelect={select}
+                        onPick={() => wide || setSidebarOpen(false)}
+                        order={requests}
                       />
                     )
                   }
