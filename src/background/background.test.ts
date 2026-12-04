@@ -1169,6 +1169,58 @@ describe('Recordings', () => {
         }),
       )
     })
+
+    const LEFT_OVER = { disabledExtensionIds: ['a'], notificationsBlocked: true }
+    /** Starts a fresh worker with LEFT_OVER saved, and `recording` left active when given. */
+    async function restartWithLeftOver(recording?: Recording) {
+      if (recording) await putRecording(recording)
+      fake = installFakeChrome()
+      await chrome.storage.local.set({ focusMode: LEFT_OVER })
+      startBackground()
+    }
+
+    test('a restarted worker with no surviving Recording restores what was left behind', async () => {
+      await restartWithLeftOver()
+      await released()
+      expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
+      expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalledWith({})
+    })
+
+    test('a restarted worker leaves Focus Mode engaged while a Recording survived', async () => {
+      await restartWithLeftOver({
+        id: 'rec',
+        tabId: 5,
+        url: 'https://a.com/',
+        name: 'a.com',
+        startedAt: 1000,
+      })
+      // Chrome refuses, so every restore attempt shows up as a call.
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, STOP)
+      await vi.waitFor(() =>
+        expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalled(),
+      )
+      expect(fake.chrome.management.setEnabled).toHaveBeenCalledTimes(1)
+      expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalledTimes(1)
+    })
+
+    test('a panel connecting retries the restore, dropping what the user turned on by hand', async () => {
+      const panel = await engaged('a')
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      fake.chrome.contentSettings.notifications.clear.mockRejectedValueOnce(new Error('busy'))
+      await command(panel, STOP)
+      await vi.waitFor(() =>
+        expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalled(),
+      )
+      expect(await storedState()).toEqual(LEFT_OVER)
+      fake.chrome.management.get.mockResolvedValue({
+        id: 'a',
+        enabled: true,
+      } as chrome.management.ExtensionInfo)
+      fake.connect(monitorPortName(6))
+      await released()
+    })
   })
 
   describe('Snapshots', () => {

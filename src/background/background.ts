@@ -236,6 +236,13 @@ export function startBackground(): void {
     focusModeQueue = next
     return next
   }
+  const live = () => recordings.some((recording) => !recording.stoppedAt)
+  // A Pending Restore exists only while no Recording is live; checked when its turn comes.
+  const restoreUnlessLive = () =>
+    focusMode(async () => {
+      if (!live()) await releaseFocusMode()
+    })
+  void restored.then(restoreUnlessLive)
   const activeOnOtherTab = (tabId: number) => (recording: Recording) =>
     !recording.stoppedAt && recording.tabId !== tabId
   const tagged = (request: CapturedRequest): CapturedRequest => {
@@ -280,7 +287,7 @@ export function startBackground(): void {
     const stopped = { ...recordings[at], stoppedAt }
     recordings[at] = stopped
     snapshots.stop(tabId)
-    if (!recordings.some((recording) => !recording.stoppedAt)) void focusMode(releaseFocusMode)
+    if (!live()) void restoreUnlessLive()
     await putRecording(stopped)
     return stopped.id
   }
@@ -366,6 +373,7 @@ export function startBackground(): void {
     const tabId = tabIdFromPortName(port.name)
     if (tabId === undefined) return
     if (!isExtensionPage(port.sender)) return port.disconnect()
+    void restored.then(restoreUnlessLive)
     if (monitored.size === 0) {
       observeWebRequests()
       queuePageScripts(() =>
