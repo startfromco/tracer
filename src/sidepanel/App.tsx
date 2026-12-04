@@ -2,7 +2,6 @@ import {
   Activity,
   ClipboardPaste,
   Filter,
-  type LucideIcon,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -12,7 +11,7 @@ import {
   Terminal,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
@@ -45,6 +44,7 @@ import {
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { ConsolePage } from './ConsolePage'
+import { EmptyState } from './EmptyState'
 import { exportAnalyticsComparison, exportAnalyticsData, exportTimeline } from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
@@ -728,22 +728,4 @@ function useWide() {
     return () => query.removeEventListener('change', onChange)
   }, [])
   return wide
-}
-
-function EmptyState({
-  icon: Icon,
-  title,
-  children,
-}: {
-  icon: LucideIcon
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center text-center">
-      <Icon aria-hidden className="mb-2 size-5 text-muted-foreground" />
-      <p className="font-semibold">{title}</p>
-      <p className="flex flex-col items-center text-muted-foreground">{children}</p>
-    </div>
-  )
 }

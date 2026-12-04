@@ -65,6 +65,18 @@ test('the back button returns to Request Details', () => {
   expect(screen.queryByRole('region', { name: 'Console' })).toBeNull()
 })
 
+test('an empty Console says what will show up and when, under an icon', () => {
+  render(<App tabId={3} />)
+  fireEvent.click(consoleButton())
+  const title = within(consoleView()).getByText('No Console Entries yet')
+  expect(title.classList).toContain('font-semibold')
+  const state = title.parentElement as HTMLElement
+  expect(state.querySelector('svg')).not.toBeNull()
+  expect(state.textContent).toContain(
+    'Console messages, uncaught exceptions and unhandled rejections from this tab show up here while the panel is open.',
+  )
+})
+
 test('a new entry is added; a counted duplicate replaces its entry and shows its count', async () => {
   render(<App tabId={3} />)
   fireEvent.click(consoleButton())

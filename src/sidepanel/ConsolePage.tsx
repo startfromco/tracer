@@ -1,4 +1,4 @@
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, Search, Terminal } from 'lucide-react'
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import {
   type ConsoleBuffer,
@@ -12,6 +12,7 @@ import {
   sourceLocation,
 } from '../domain/console'
 import { pagePath } from '../domain/page-visits'
+import { EmptyState } from './EmptyState'
 import { timeWithSeconds } from './HistorySidebar'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
@@ -106,7 +107,10 @@ export function ConsolePage({
         </p>
       )}
       {entries.length === 0 ? (
-        <p className="text-muted-foreground">No Console Entries yet</p>
+        <EmptyState icon={Terminal} title="No Console Entries yet">
+          Console messages, uncaught exceptions and unhandled rejections from this tab show up here
+          while the panel is open.
+        </EmptyState>
       ) : (
         // shortcut: the height leaves room for the header, search and chips; measure it if notices grow.
         <ol
