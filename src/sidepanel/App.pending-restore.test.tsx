@@ -74,3 +74,95 @@ test('the banner goes once the saved state is empty', async () => {
     expect(screen.queryByRole('region', { name: 'Pending Restore' })).toBeNull(),
   )
 })
+
+/** Chrome turns on every id but `refused`; `get` reports what it did. */
+function chromeRefuses(...refused: string[]) {
+  const { management } = fake.chrome
+  management.setEnabled.mockImplementation(async (id) => {
+    if (refused.includes(id)) throw new Error('needs a user gesture')
+  })
+  management.get.mockImplementation(
+    async (id) =>
+      ({
+        id,
+        name: `Extension ${id}`,
+        enabled: !refused.includes(id),
+      }) as chrome.management.ExtensionInfo,
+  )
+}
+const button = (name: string) =>
+  within(screen.getByRole('region', { name: 'Pending Restore' })).getByRole('button', { name })
+
+test('Turn all on turns each extension on in turn, from the panel, and saves what is left', async () => {
+  await leftOff('a', 'b', 'c')
+  chromeRefuses('b')
+  render(<App tabId={3} />)
+  await banner()
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn all on' }))
+  await vi.waitFor(async () =>
+    expect(await storedState()).toEqual({
+      disabledExtensionIds: ['b'],
+      notificationsBlocked: false,
+    }),
+  )
+  expect(fake.chrome.management.setEnabled.mock.calls).toEqual([
+    ['a', true],
+    ['b', true],
+    ['c', true],
+  ])
+  expect(await screen.findByRole('button', { name: 'Retry Extension b' })).toBeDefined()
+  expect(screen.queryByText('Extension a')).toBeNull()
+})
+
+test('a row that fails again links to chrome://extensions; a Retry that works clears the banner', async () => {
+  await leftOff('b')
+  chromeRefuses('b')
+  render(<App tabId={3} />)
+  await banner()
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn all on' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry Extension b' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Open chrome://extensions' }))
+  expect(fake.chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions' })
+  chromeRefuses()
+  fireEvent.click(button('Retry Extension b'))
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Pending Restore' })).toBeNull(),
+  )
+  expect(await storedState()).toBeUndefined()
+})
+
+test('Leave them off forgets the extensions without turning any on', async () => {
+  await chrome.storage.local.set({
+    focusMode: { disabledExtensionIds: ['a'], notificationsBlocked: true },
+  })
+  render(<App tabId={3} />)
+  await banner()
+  fireEvent.click(button('Leave them off'))
+  await vi.waitFor(async () =>
+    expect(await storedState()).toEqual({ disabledExtensionIds: [], notificationsBlocked: true }),
+  )
+  expect(fake.chrome.management.setEnabled).not.toHaveBeenCalled()
+})
+
+test('with the management permission revoked, the button asks for it, then restores', async () => {
+  await leftOff('a')
+  fake.chrome.permissions.contains.mockResolvedValue(false)
+  render(<App tabId={3} />)
+  await banner()
+  fireEvent.click(await screen.findByRole('button', { name: 'Grant permission' }))
+  await vi.waitFor(async () => expect(await storedState()).toBeUndefined())
+  expect(fake.chrome.permissions.request).toHaveBeenCalledWith({ permissions: ['management'] })
+  expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
+})
+
+test('a refused permission leaves everything saved', async () => {
+  await leftOff('a')
+  fake.chrome.permissions.contains.mockResolvedValue(false)
+  fake.chrome.permissions.request.mockResolvedValue(false)
+  render(<App tabId={3} />)
+  await banner()
+  fireEvent.click(await screen.findByRole('button', { name: 'Grant permission' }))
+  await vi.waitFor(() => expect(fake.chrome.permissions.request).toHaveBeenCalled())
+  expect(fake.chrome.management.setEnabled).not.toHaveBeenCalled()
+  expect(await storedState()).toEqual({ disabledExtensionIds: ['a'], notificationsBlocked: false })
+})
