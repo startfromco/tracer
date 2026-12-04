@@ -106,7 +106,7 @@ test('the empty state follows pattern changes', async () => {
   expect(screen.getByText('Waiting for a request')).toBeDefined()
 })
 
-test('the rail holds the sidebar toggle, Match patterns and the theme toggle', () => {
+test('the rail holds the sidebar toggle, Match patterns, Settings and the theme toggle', () => {
   render(<App tabId={3} />)
   const rail = screen.getByRole('navigation')
   // jsdom has no layout, so check the Tailwind classes: w-8 is 32px.
@@ -115,7 +115,7 @@ test('the rail holds the sidebar toggle, Match patterns and the theme toggle', (
   const names = within(rail)
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label'))
-  expect(names).toEqual(['Show captured requests', 'Match patterns', 'Dark theme'])
+  expect(names).toEqual(['Show captured requests', 'Match patterns', 'Settings', 'Dark theme'])
 })
 
 test('Match patterns opens a secondary view and the back button returns', async () => {

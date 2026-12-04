@@ -7,6 +7,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
+  Settings2,
   Sun,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
@@ -39,13 +40,14 @@ import { PasteDialog } from './PasteDialog'
 import { RecordingsPanel } from './RecordingsPanel'
 import { RecordingTimeline } from './RecordingTimeline'
 import { RequestDetails } from './RequestDetails'
+import { SettingsPage, useRecordingSettings } from './SettingsPage'
 import { SidebarHeader } from './SidebarHeader'
 import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 
-type View = 'details' | 'match-patterns'
+type View = 'details' | 'match-patterns' | 'settings'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -82,7 +84,7 @@ export function App({ tabId }: { tabId: number }) {
   const active = recordings.find((recording) => recording.tabId === tabId && !recording.stoppedAt)
   // Every request saved into a Recording.
   const [recorded, setRecorded] = useState<CapturedRequest[]>([])
-  // shortcut: read once on open; refresh on SNAPSHOT_SAVED when #48 adds it.
+  // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const tabUrl = useTabUrl(tabId)
@@ -225,6 +227,7 @@ export function App({ tabId }: { tabId: number }) {
           ].sort((a, b) => b.startedAt - a.startedAt),
         )
       } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
+      else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
     let queue = Promise.all([
@@ -269,10 +272,12 @@ export function App({ tabId }: { tabId: number }) {
     return onActivePatternsChanged(setPatterns)
   }, [])
 
-  const toggleMatchPatterns = () => {
+  const toggleView = (next: View) => {
     if (!wide || !sidebarPinned) setSidebarOpen(false)
-    setView(view === 'match-patterns' ? 'details' : 'match-patterns')
+    setView(view === next ? 'details' : next)
   }
+  const toggleMatchPatterns = () => toggleView('match-patterns')
+  const recordingSettings = useRecordingSettings()
   const savePaste = (text: string) =>
     new Promise<void>((resolve, reject) => {
       pasteReply.current = (message) => {
@@ -319,6 +324,16 @@ export function App({ tabId }: { tabId: number }) {
               onClick={toggleMatchPatterns}
             >
               <Filter />
+            </Button>
+          </Tooltip>
+          <Tooltip label="Settings">
+            <Button
+              variant="icon"
+              aria-label="Settings"
+              aria-pressed={view === 'settings'}
+              onClick={() => toggleView('settings')}
+            >
+              <Settings2 />
             </Button>
           </Tooltip>
           <Tooltip label={theme.dark ? 'Light theme' : 'Dark theme'}>
@@ -416,6 +431,7 @@ export function App({ tabId }: { tabId: number }) {
                   snapshots={snapshots}
                   active={active}
                   blockedReason={recordBlockedReason(tabUrl)}
+                  recordSnapshots={recordingSettings?.snapshots ?? false}
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}
@@ -454,6 +470,8 @@ export function App({ tabId }: { tabId: number }) {
         <main className="main-pane min-w-0 flex-1">
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
+          ) : view === 'settings' ? (
+            <SettingsPage onBack={() => setView('details')} />
           ) : (
             <Details
               request={current}

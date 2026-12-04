@@ -27,6 +27,7 @@ export function RecordingsPanel({
   snapshots,
   active,
   blockedReason,
+  recordSnapshots,
   failed,
   onCommand,
   onDismiss,
@@ -42,6 +43,8 @@ export function RecordingsPanel({
   active?: Recording
   /** Why this tab cannot record, if it cannot. */
   blockedReason?: string
+  /** Whether Record Snapshots is on. */
+  recordSnapshots: boolean
   /** The command that last failed, until retried or dismissed. */
   failed?: RecordingCommand
   onCommand: (command: RecordingCommand) => void
@@ -66,7 +69,9 @@ export function RecordingsPanel({
         <Tooltip
           label={
             blockedReason ??
-            'Saves every request that matches your patterns on this tab until you stop.'
+            (recordSnapshots
+              ? 'Saves every request that matches your patterns on this tab, and a Snapshot of each page, until you stop.'
+              : 'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.')
           }
         >
           {/* aria-disabled keeps it focusable, so the reason stays reachable. */}

@@ -36,7 +36,7 @@ export function isSaveManualPaste(message: unknown): message is SaveManualPaste 
 }
 
 /**
- * Background → panel. `REQUEST_CAPTURED`, `REQUESTS_DELETED` and `RECORDING_CHANGED` (a Recording started, stopped or was deleted) go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab;
+ * Background → panel. `REQUEST_CAPTURED`, `REQUESTS_DELETED`, `RECORDING_CHANGED` (a Recording started, stopped or was deleted) and `SNAPSHOT_SAVED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab;
  * `DELETE_FAILED`, `MANUAL_PASTE_*` and `RECORDING_FAILED` go to the panel that asked.
  */
 export type BackgroundMessage =
@@ -49,3 +49,4 @@ export type BackgroundMessage =
   | { type: 'MANUAL_PASTE_FAILED' }
   | { type: 'RECORDING_CHANGED'; id: string }
   | { type: 'RECORDING_FAILED'; command: RecordingCommand }
+  | { type: 'SNAPSHOT_SAVED'; id: string; recordingId: string }
