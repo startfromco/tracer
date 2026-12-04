@@ -55,12 +55,15 @@ export function installFakeChrome() {
   function area(name: 'local' | 'session') {
     const store: Record<string, unknown> = {}
     return {
-      get: vi.fn(async (key: string) => (key in store ? { [key]: store[key] } : {})),
+      // Copies in and out, as Chrome serialises what it stores.
+      get: vi.fn(async (key: string) =>
+        key in store ? { [key]: structuredClone(store[key]) } : {},
+      ),
       set: vi.fn(async (items: Record<string, unknown>) => {
         const changes: Record<string, chrome.storage.StorageChange> = {}
         for (const [key, newValue] of Object.entries(items)) {
           changes[key] = { oldValue: store[key], newValue }
-          store[key] = newValue
+          store[key] = structuredClone(newValue)
         }
         onChanged.dispatch(changes, name)
       }),

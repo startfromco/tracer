@@ -998,6 +998,67 @@ describe('Recordings', () => {
         notificationsBlocked: true,
       })
     })
+
+    test('the state is saved before each change', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      const seen: unknown[] = []
+      fake.chrome.contentSettings.notifications.set.mockImplementation(async () => {
+        seen.push(await storedState())
+      })
+      fake.chrome.management.setEnabled.mockImplementation(async () => {
+        seen.push(await storedState())
+      })
+      await command(fake.connect(monitorPortName(5)), START)
+      await vi.waitFor(() => expect(seen).toHaveLength(3))
+      expect(seen).toEqual([
+        { disabledExtensionIds: [], notificationsBlocked: true },
+        { disabledExtensionIds: ['a'], notificationsBlocked: true },
+        { disabledExtensionIds: ['a', 'b'], notificationsBlocked: true },
+      ])
+    })
+
+    /** Waits until the background has put back what Focus Mode saved. */
+    const released = () => vi.waitFor(async () => expect(await storedState()).toBeUndefined())
+
+    test('overlapping Recordings engage once and release when the last one stops', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a')])
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      await command(panel, START)
+      await vi.waitFor(() => expect(disabledIds()).toEqual(['a']))
+      await command(other, START)
+      await command(panel, STOP)
+      await command(fake.connect(monitorPortName(7)), START)
+      await command(other, STOP)
+      // Tab 7 is still recording.
+      expect(fake.chrome.management.setEnabled).not.toHaveBeenCalledWith('a', true)
+      expect(fake.chrome.management.getAll).toHaveBeenCalledTimes(1)
+      fake.chrome.tabs.onRemoved.dispatch(7, { windowId: 1, isWindowClosing: false })
+      await released()
+      expect(fake.chrome.management.setEnabled).toHaveBeenLastCalledWith('a', true)
+      expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalledWith({})
+    })
+
+    test('an id Chrome will not turn back on stays saved; the rest are removed', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('stuck')])
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() => expect(disabledIds()).toEqual(['a', 'stuck']))
+      fake.chrome.management.setEnabled.mockImplementation(async (id, enabled) => {
+        if (id === 'stuck' && enabled) throw new Error('needs a user gesture')
+      })
+      await command(panel, STOP)
+      await vi.waitFor(async () =>
+        expect(await storedState()).toEqual({
+          disabledExtensionIds: ['stuck'],
+          notificationsBlocked: false,
+        }),
+      )
+      expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
+    })
   })
 
   describe('Snapshots', () => {
