@@ -1,14 +1,24 @@
-import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronRight, Search } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import {
   type ConsoleBuffer,
+  type ConsoleEntry,
   type ConsoleLevel,
   consoleEntryMatches,
+  consoleEntryText,
+  isExpandable,
   MAX_CONSOLE_ENTRIES,
+  shortLocation,
+  sourceLocation,
 } from '../domain/console'
+import { pagePath } from '../domain/page-visits'
+import { timeWithSeconds } from './HistorySidebar'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
+import { cn } from './ui/cn'
+import { CopyButton } from './ui/copy-button'
+import { Tooltip } from './ui/tooltip'
 
 const LEVELS: [ConsoleLevel, string][] = [
   ['error', 'Errors'],
@@ -90,19 +100,96 @@ export function ConsolePage({
         <p className="text-muted-foreground">No console messages yet</p>
       ) : (
         <ol className="divide-y border-y">
-          {visible.map((entry) => (
-            <li key={entry.id} className="flex items-start gap-2 py-1">
-              <Badge variant={entry.level === 'error' ? 'destructive' : 'secondary'}>
-                {entry.level}
-              </Badge>
-              <span className="min-w-0 flex-1 font-mono text-xs break-words whitespace-pre-wrap">
-                {entry.message}
-              </span>
-              {entry.count > 1 && <Badge>×{entry.count}</Badge>}
-            </li>
+          {visible.map((entry, i) => (
+            <Fragment key={entry.id}>
+              {i > 0 && visible[i - 1].pageUrl !== entry.pageUrl && (
+                <li className="flex gap-2 bg-muted px-1 py-0.5 text-xs text-muted-foreground">
+                  <span className="min-w-0 flex-1 truncate">
+                    Navigated to {pathOf(entry.pageUrl)}
+                  </span>
+                  <span className="tabular-nums">{timeWithSeconds(entry.timestamp)}</span>
+                </li>
+              )}
+              <ConsoleRow entry={entry} />
+            </Fragment>
           ))}
         </ol>
       )}
     </SecondaryView>
+  )
+}
+
+const SOURCE_BADGES = { console: undefined, exception: 'Uncaught', rejection: 'Rejection' }
+
+const pathOf = (url: string) => {
+  try {
+    return pagePath(url)
+  } catch {
+    return url
+  }
+}
+
+function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
+  const [open, setOpen] = useState(false)
+  const { level, source, count, timestamp, message, args, stack, sourceUrl } = entry
+  const location = shortLocation(entry)
+  const badge = SOURCE_BADGES[source]
+  return (
+    <li className="group py-1">
+      <div className="flex items-start gap-1.5">
+        {isExpandable(entry) ? (
+          <Button
+            variant="icon"
+            className="size-4"
+            aria-label="Details"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <ChevronRight className={open ? 'rotate-90' : undefined} />
+          </Button>
+        ) : (
+          <span className="size-4 shrink-0" />
+        )}
+        <Badge variant={level === 'error' ? 'destructive' : 'secondary'}>{level}</Badge>
+        {badge && <Badge variant="secondary">{badge}</Badge>}
+        {count > 1 && <Badge>×{count}</Badge>}
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {timeWithSeconds(timestamp)}
+        </span>
+        <span className="flex-1" />
+        {location && (
+          <Tooltip label={sourceUrl}>
+            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+              {location}
+            </span>
+          </Tooltip>
+        )}
+        <span className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+          <CopyButton text={consoleEntryText(entry)} label="Copy" />
+        </span>
+      </div>
+      <p
+        className={cn(
+          'pl-5.5 font-mono text-xs break-words whitespace-pre-wrap',
+          !open && 'line-clamp-2',
+        )}
+      >
+        {message}
+      </p>
+      {open && (
+        <div className="mt-1 space-y-1 pl-5.5 font-mono text-xs">
+          {args.length > 1 &&
+            args.map((arg, i) => (
+              // Arguments have no identity but their place in the call.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above.
+              <pre key={i} className="bg-muted p-1 break-words whitespace-pre-wrap">
+                {arg}
+              </pre>
+            ))}
+          {sourceUrl && <p className="break-all text-muted-foreground">{sourceLocation(entry)}</p>}
+          {stack && <pre className="break-words whitespace-pre-wrap">{stack}</pre>}
+        </div>
+      )}
+    </li>
   )
 }

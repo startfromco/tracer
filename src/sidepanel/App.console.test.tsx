@@ -195,3 +195,77 @@ test('search filters case-insensitively and shows "visible of total"', async () 
   expect(within(consoleView()).getByText('other')).toBeDefined()
   expect(within(consoleView()).getByText('2 of 4')).toBeDefined()
 })
+
+const rows = () => within(consoleView()).getAllByRole('listitem')
+
+test('a row shows its level, an Uncaught or Rejection badge, ×N, the time and a short source', async () => {
+  await openWith([
+    entry('a', 'boom', {
+      source: 'exception',
+      count: 3,
+      sourceUrl: 'https://cdn.a.com/js/app.js?v=2',
+      lineNumber: 42,
+    }),
+    entry('b', 'no catch', { source: 'rejection' }),
+    entry('c', 'logged'),
+  ])
+  const [uncaught, rejection, logged] = rows()
+  expect(within(uncaught).getByText('error')).toBeDefined()
+  expect(within(uncaught).getByText('Uncaught')).toBeDefined()
+  expect(within(uncaught).getByText('×3')).toBeDefined()
+  expect(uncaught.textContent).toMatch(/\d\d:\d\d:\d\d/)
+  const location = within(uncaught).getByText('app.js:42')
+  fireEvent.focus(location)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('https://cdn.a.com/js/app.js?v=2')
+  expect(within(uncaught).getByText('boom').className).toContain('line-clamp-2')
+  expect(within(rejection).getByText('Rejection')).toBeDefined()
+  expect(within(logged).queryByText(/Uncaught|Rejection|×/)).toBeNull()
+})
+
+test('a divider marks each page change between visible entries', async () => {
+  await openWith([
+    entry('a', 'home', { pageUrl: 'https://a.com/' }),
+    entry('b', 'same page', { pageUrl: 'https://a.com/' }),
+    entry('c', 'hidden', { level: 'warn', pageUrl: 'https://a.com/hidden' }),
+    entry('d', 'checkout', { pageUrl: 'https://a.com/checkout?step=2' }),
+  ])
+  const dividers = within(consoleView()).getAllByText(/^Navigated to/)
+  expect(dividers.map((divider) => divider.textContent)).toEqual(['Navigated to /checkout'])
+  expect(dividers[0].closest('li')?.textContent).toMatch(/\d\d:\d\d:\d\d$/)
+})
+
+test('a long or detailed row expands inline to its arguments, full source and stack', async () => {
+  await openWith([
+    entry('a', 'failed 404', {
+      args: ['failed', '404'],
+      sourceUrl: 'https://a.com/app.js',
+      lineNumber: 3,
+      columnNumber: 9,
+      stack: 'Error: failed\n    at load (https://a.com/app.js:3:9)',
+    }),
+    entry('b', 'short'),
+  ])
+  const [detailed, short] = rows()
+  expect(within(short).queryByRole('button', { name: 'Details' })).toBeNull()
+  const toggle = within(detailed).getByRole('button', { name: 'Details' })
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(within(detailed).queryByText('404')).toBeNull()
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(within(detailed).getByText('404')).toBeDefined()
+  expect(within(detailed).getByText('failed')).toBeDefined()
+  expect(within(detailed).getByText('https://a.com/app.js:3:9')).toBeDefined()
+  expect(within(detailed).getByText(/at load/).textContent).toBe(
+    'Error: failed\n    at load (https://a.com/app.js:3:9)',
+  )
+})
+
+test('Copy copies the entry formatted for a bug report', async () => {
+  const writeText = vi.fn(async (_: string) => {})
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  await openWith([entry('a', 'boom', { count: 2 })])
+  fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Copy' }))
+  expect(writeText).toHaveBeenCalledWith(
+    '[ERROR] 1970-01-01T00:00:01.000Z (×2)\nboom\nPage: https://a.com/',
+  )
+})
