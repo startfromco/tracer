@@ -129,9 +129,16 @@ export function createSnapshots(
     { recordingId, ready }: Session,
     { url, reportedAt }: Route,
   ) {
-    const fullPage = await ready
+    let fullPage = await ready
     const at = Date.now()
-    const data = fullPage ? await fullPagePng(tabId) : await visibleAreaPng(tabId)
+    // The frame can also block the capture itself, after the attach went through.
+    const data = fullPage
+      ? await fullPagePng(tabId).catch((err) => {
+          if (!isOtherExtensionFrame(err)) throw err
+          fullPage = false
+          return visibleAreaPng(tabId)
+        })
+      : await visibleAreaPng(tabId)
     if (data === undefined) return
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
     const size = pngSize(bytes)

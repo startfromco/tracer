@@ -1209,6 +1209,17 @@ describe('Recordings', () => {
       expect(await getRecording(id)).not.toHaveProperty('snapshotsUnavailable')
     })
 
+    test("when another extension's frame blocks the capture itself, an active tab gets a visible-area Snapshot", async () => {
+      await snapshotsOn(true)
+      fake.chrome.debugger.sendCommand.mockRejectedValue(refuse(extensionFrame))
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      await vi.advanceTimersByTimeAsync(500)
+      const [snapshot] = await snapshotsSaved(panel, id, 1)
+      expect(fake.chrome.tabs.captureVisibleTab).toHaveBeenCalledWith(1, { format: 'png' })
+      expect(snapshot).toMatchObject({ visibleAreaOnly: true })
+    })
+
     test('the visible-area fallback takes no Snapshot of a tab in the background', async () => {
       await snapshotsOn(true)
       fake.chrome.debugger.attach.mockRejectedValue(refuse(extensionFrame))
