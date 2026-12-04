@@ -1267,6 +1267,23 @@ describe('Recordings', () => {
       expect(snapshot.url).toBe('https://shop.example.com/checkout')
     })
 
+    test('after a worker restart, a debugger session Chrome kept from before is let go and re-attached', async () => {
+      const panel = await restartWith({ snapshots: true })
+      // Chrome kept the old worker's session: attach is refused until it is detached.
+      const { attach, detach } = fake.chrome.debugger
+      attach.mockImplementation(async () => {
+        if (!detach.mock.calls.length)
+          throw new Error('Another debugger is already attached to the tab with id: 5.')
+      })
+      await until(() => attach.mock.calls.length > 0)
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(detach).toHaveBeenCalledWith(tab5)
+      routeChanged('https://shop.example.com/checkout', 50_000)
+      await vi.advanceTimersByTimeAsync(500)
+      await snapshotsSaved(panel, 'rec', 1)
+      expect(await getRecording('rec')).not.toHaveProperty('snapshotsUnavailable')
+    })
+
     test.each([[{}], [{ snapshots: true, snapshotsUnavailable: 'canceled_by_user' }]])(
       'after a worker restart, a resumed Recording %o attaches nothing',
       async (recording) => {

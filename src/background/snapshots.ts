@@ -68,11 +68,15 @@ export function createSnapshots(
 
   const delay = (ms: number) => new Promise<void>((resolve) => timers.setTimeout(resolve, ms))
 
-  /** Attaches `session`'s tab after `wait` ms, retrying refusals; giving up ends the session with a cause. */
-  function connect(tabId: number, session: Session, wait = 0) {
+  /**
+   * Attaches `session`'s tab after `wait` ms, retrying refusals; giving up ends the session with a cause.
+   * `release` first lets go of a session Chrome may have kept from before a worker restart.
+   */
+  function connect(tabId: number, session: Session, wait = 0, release = false) {
     const current = () => sessions.get(tabId) === session
     session.ready = (async () => {
       if (wait) await delay(wait)
+      if (release) await chrome.debugger.detach({ tabId }).catch(() => {})
       for (const retry of [...ATTACH_RETRY_MS, undefined]) {
         if (!current()) return false
         try {
@@ -165,7 +169,7 @@ export function createSnapshots(
         ready: Promise.resolve(false),
       }
       sessions.set(tabId, session)
-      connect(tabId, session)
+      connect(tabId, session, 0, resumed)
       if (resumed) return
       session.ready.then(
         () => session.scheduler.schedule({ url: recording.url, reportedAt: recording.startedAt }),
