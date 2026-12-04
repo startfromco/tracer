@@ -51,7 +51,7 @@ test('the Console rail button, tooltip "Console", opens the Console, which lists
   expect(panelPort().sent).toContainEqual({ type: 'LIST_CONSOLE' })
   fromBackground({
     type: 'CONSOLE_LISTED',
-    entries: [entry('a', 'first'), entry('b', 'second', { level: 'warn' })],
+    entries: [entry('a', 'first'), entry('b', 'second')],
     truncated: false,
   })
   await vi.waitFor(() => expect(within(consoleView()).getByText('second')).toBeDefined())
@@ -140,4 +140,58 @@ test('one error reads "Console · 1 error"', async () => {
   await vi.waitFor(() => expect(errorDot()).not.toBeNull())
   fireEvent.focus(consoleButton())
   expect((await screen.findByRole('tooltip')).textContent).toBe('Console · 1 error')
+})
+
+const chip = (name: string) =>
+  within(consoleView()).getByRole('button', { name: new RegExp(`^${name}`) })
+const openWith = async (entries: ConsoleEntry[]) => {
+  render(<App tabId={3} />)
+  fireEvent.click(consoleButton())
+  fromBackground({ type: 'CONSOLE_LISTED', entries, truncated: false })
+  await vi.waitFor(() =>
+    expect(chip('Errors').textContent).toBe(
+      `Errors${entries.filter(({ level }) => level === 'error').length}`,
+    ),
+  )
+}
+
+test('the Console opens on errors only; each level chip counts its level and toggles it', async () => {
+  await openWith([
+    entry('a', 'broken'),
+    entry('b', 'careful', { level: 'warn' }),
+    entry('c', 'fyi', { level: 'info' }),
+    entry('d', 'plain', { level: 'log' }),
+    entry('e', 'plain too', { level: 'log' }),
+  ])
+  expect(chip('Errors').getAttribute('aria-pressed')).toBe('true')
+  expect(chip('Warnings').getAttribute('aria-pressed')).toBe('false')
+  expect([chip('Warnings'), chip('Info'), chip('Log')].map((c) => c.textContent)).toEqual([
+    'Warnings1',
+    'Info1',
+    'Log2',
+  ])
+  expect(within(consoleView()).getByText('broken')).toBeDefined()
+  expect(within(consoleView()).queryByText('careful')).toBeNull()
+  fireEvent.click(chip('Warnings'))
+  expect(within(consoleView()).getByText('careful')).toBeDefined()
+  fireEvent.click(chip('Errors'))
+  expect(within(consoleView()).queryByText('broken')).toBeNull()
+  fireEvent.click(chip('Log'))
+  expect(within(consoleView()).getByText('plain too')).toBeDefined()
+  expect(within(consoleView()).queryByText('fyi')).toBeNull()
+})
+
+test('search filters case-insensitively and shows "visible of total"', async () => {
+  await openWith([
+    entry('a', 'Cart failed'),
+    entry('b', 'other', { stack: 'at CART (x.js:1:1)' }),
+    entry('c', 'unrelated'),
+    entry('d', 'warned cart', { level: 'warn' }),
+  ])
+  const search = within(consoleView()).getByRole('searchbox', { name: 'Search console' })
+  fireEvent.change(search, { target: { value: 'cart' } })
+  expect(within(consoleView()).queryByText('unrelated')).toBeNull()
+  expect(within(consoleView()).getByText('Cart failed')).toBeDefined()
+  expect(within(consoleView()).getByText('other')).toBeDefined()
+  expect(within(consoleView()).getByText('2 of 4')).toBeDefined()
 })
