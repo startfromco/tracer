@@ -20,6 +20,7 @@ export interface AnalyticsComparisonInput {
 }
 
 interface Column {
+  request: CapturedRequest
   event: DecodedEvent
   /** Lower-cased, sorted report suites joined by commas; undefined when unknown. */
   suite?: string
@@ -40,7 +41,7 @@ export function analyticsComparisonHtml({
       const pathSuite = /\/b\/ss\/([^/]+)\//.exec(request.url)?.[1]
       return vendor.decode(requestPayload(request)).map((event) => {
         const raw = pathSuite ?? event.params.find((p) => p.key === 'rsid')?.decodedValue
-        return { event, suite: raw && suiteKey(raw) }
+        return { request, event, suite: raw && suiteKey(raw) }
       })
     })
   return `<!doctype html>
@@ -160,7 +161,8 @@ function comparisonHtml(columns: Column[], pinnedKeys: readonly string[]) {
     ({ id, label }) =>
       `<label for="filter-${id}">${label} <span class="muted">${count(id)}</span></label>`,
   ).join('')
-  return `${radios}<nav>${labels}</nav><main>${tableHtml(columns, categories, pinnedKeys)}</main>`
+  const toggle = '<input type="checkbox" id="hit-details" class="visually-hidden" checked>'
+  return `${radios}${toggle}<nav>${labels}</nav><main>${tableHtml(columns, categories, pinnedKeys)}</main>`
 }
 
 function tableHtml(
@@ -172,6 +174,7 @@ function tableHtml(
   const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
   const sorted = [...categories.keys()].sort()
   const keys = [...sorted.filter(pinned), ...sorted.filter((key) => !pinned(key))]
+  const details = hitDetailsHtml(columns)
   const head = columns.map(({ event }, i) => `<th>#${i + 1} ${esc(event.name)}</th>`).join('')
   const rows = keys
     .map(
@@ -187,7 +190,33 @@ function tableHtml(
           .join('')}</tr>`,
     )
     .join('')
-  return `<table><thead><tr><th>Parameter</th>${head}</tr></thead><tbody>${rows}</tbody></table>`
+  return `<table><thead><tr><th>Parameter</th>${head}</tr></thead><tbody>${details}${rows}</tbody></table>`
+}
+
+const pageHost = ({ request }: Column) => request.page && new URL(request.page.url).hostname
+
+/** Event, Suite and (when Hits come from several hosts) Host, each marked where it changed from the column before. */
+function hitDetailsHtml(columns: Column[]) {
+  const details: [string, string, (column: Column) => string | undefined][] = [
+    ['event', 'Event', ({ event }) => event.name],
+    ['suite', 'Suite', ({ suite }) => suite],
+  ]
+  if (new Set(columns.map(pageHost)).size > 1) details.push(['host', 'Host', pageHost])
+  const toggle = `<tr class="hit-toggle"><th colspan="${columns.length + 1}"><label for="hit-details">Hit details</label></th></tr>`
+  return (
+    toggle +
+    details
+      .map(
+        ([id, label, value]) =>
+          `<tr class="hit" data-detail="${id}"><th>${label}</th>${columns
+            .map((column, i) => {
+              const changed = i > 0 && value(column) !== value(columns[i - 1])
+              return `<td${changed ? ' class="changed"' : ''}>${esc(value(column) ?? '—')}</td>`
+            })
+            .join('')}</tr>`,
+      )
+      .join('')
+  )
 }
 
 const COMPARISON_STYLES = `
@@ -198,6 +227,12 @@ nav label{padding:2px 8px;cursor:pointer;white-space:nowrap}
 main{overflow-x:auto}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 ${FILTERS.map(({ id }) => `#filter-${id}:checked~nav label[for="filter-${id}"]{background:var(--primary-tint);color:var(--primary)}#filter-${id}:focus-visible~nav label[for="filter-${id}"]{outline:2px solid var(--primary)}`).join('\n')}
+#hit-details:not(:checked)~main tr.hit{display:none}
+.hit-toggle label{cursor:pointer;font-family:system-ui,sans-serif}
+.hit-toggle label::before{content:'▾ '}
+#hit-details:not(:checked)~main .hit-toggle label::before{content:'▸ '}
+#hit-details:focus-visible~main .hit-toggle label{outline:2px solid var(--primary)}
+tr.hit td.changed{background:var(--primary-tint);color:var(--primary)}
 ${FILTERS.slice(1)
   .map(
     ({ id }) =>

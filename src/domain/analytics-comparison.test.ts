@@ -76,7 +76,9 @@ test('the file says GA comparison is not yet supported', () => {
 
 test('rows are one per parameter, alphabetical by display key', () => {
   const page = html([adobe('v2=b&pageName=Home&c1=x'), adobe('v1=a&pageName=Cart')])
-  const keys = [...new DOMParser().parseFromString(page, 'text/html').querySelectorAll('tbody tr')]
+  const keys = [
+    ...new DOMParser().parseFromString(page, 'text/html').querySelectorAll('tbody tr[data-key]'),
+  ]
   expect(keys.map((row) => row.getAttribute('data-key'))).toEqual([
     'eVar1',
     'eVar2',
@@ -226,4 +228,54 @@ test('pinned parameters sit on top with a Pinned tag and stay visible under ever
   // Category rules only reach rows with a category.
   expect(rows[1].hasAttribute('data-category')).toBe(false)
   expect(rows[2].getAttribute('data-category')).toBe('evar')
+})
+
+const on = (url: string, visitId: string, request: CapturedRequest): CapturedRequest => ({
+  ...request,
+  page: { url, visitId },
+})
+
+test('a collapsible Hit details row shows event name and suite, marking what changed from the previous column', () => {
+  const page = doc(
+    html([
+      adobe('pageName=Home', '/b/ss/shopprod/1/s1'),
+      adobe('pe=lnk_o&pev2=Add%20to%20cart', '/b/ss/shopprod/1/s2'),
+      adobe('pe=lnk_o&pev2=Add%20to%20cart', '/b/ss/other/1/s3'),
+    ]),
+  )
+  const toggle = page.querySelector('input[type="checkbox"]#hit-details')
+  expect(toggle?.hasAttribute('checked')).toBe(true)
+  expect(text(page.querySelector('label[for="hit-details"]'))).toBe('Hit details')
+  const rows = [...page.querySelectorAll('tbody tr.hit')]
+  expect(rows.map((row) => text(row.querySelector('th')))).toEqual(['Event', 'Suite'])
+  const cells = (row: Element) => [...row.querySelectorAll('td')]
+  const [event, suite] = rows.map(cells)
+  expect(suite.map(text)).toEqual(['shopprod', 'shopprod', 'other'])
+  expect(event.map((td) => td.classList.contains('changed'))).toEqual([false, true, false])
+  expect(suite.map((td) => td.classList.contains('changed'))).toEqual([false, false, true])
+  expect(page.querySelector('style')?.textContent).toContain(
+    '#hit-details:not(:checked)~main tr.hit{display:none}',
+  )
+})
+
+test('Hit details show the host only when the Hits come from more than one host', () => {
+  const one = doc(
+    html([
+      on('https://shop.example.com/', 'v1', adobe('pageName=Home')),
+      on('https://shop.example.com/cart', 'v2', adobe('pageName=Cart')),
+    ]),
+  )
+  expect(one.querySelector('tr.hit[data-detail="host"]')).toBeNull()
+  const two = doc(
+    html([
+      on('https://shop.example.com/', 'v1', adobe('pageName=Home')),
+      on('https://pay.example.com/', 'v2', adobe('pageName=Pay')),
+    ]),
+  )
+  const host = two.querySelector('tr.hit[data-detail="host"]')
+  expect([...(host?.querySelectorAll('td') ?? [])].map(text)).toEqual([
+    'shop.example.com',
+    'pay.example.com',
+  ])
+  expect(host?.querySelectorAll('td.changed')).toHaveLength(1)
 })
