@@ -35,6 +35,7 @@ import {
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 import { readRecordingSettings } from '../storage/recording-settings'
+import { engageFocusMode, releaseFocusMode } from './focus-mode'
 import { createSnapshots } from './snapshots'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
@@ -228,6 +229,15 @@ export function startBackground(): void {
       ),
     )
     .catch((err) => console.error('resuming Recordings failed', err))
+  // Engaging and releasing run one at a time, in the order Recordings start and stop.
+  let focusModeQueue: Promise<unknown> = Promise.resolve()
+  const focusMode = <T>(change: () => Promise<T>): Promise<T> => {
+    const next = focusModeQueue.then(change)
+    focusModeQueue = next
+    return next
+  }
+  const activeOnOtherTab = (tabId: number) => (recording: Recording) =>
+    !recording.stoppedAt && recording.tabId !== tabId
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
@@ -254,6 +264,7 @@ export function startBackground(): void {
     await putRecording(recording)
     recordings.push(recording)
     snapshots.start(recording)
+    if (!recordings.some(activeOnOtherTab(tabId))) void focusMode(engageFocusMode)
     return recording.id
   }
   async function stopRecording(tabId: number, stoppedAt = Date.now()) {
@@ -263,6 +274,7 @@ export function startBackground(): void {
     const stopped = { ...recordings[at], stoppedAt }
     recordings[at] = stopped
     snapshots.stop(tabId)
+    if (!recordings.some((recording) => !recording.stoppedAt)) void focusMode(releaseFocusMode)
     await putRecording(stopped)
     return stopped.id
   }

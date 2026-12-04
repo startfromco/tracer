@@ -955,6 +955,51 @@ describe('Recordings', () => {
     expect(inFlight(panel)).toEqual([expect.objectContaining({ recordingId: id })])
   })
 
+  describe('Focus Mode', () => {
+    const focusModeOn = (focusModeExcludedExtensionIds: string[] = []) =>
+      chrome.storage.local.set({
+        recordingSettings: { focusMode: true, focusModeExcludedExtensionIds },
+      })
+    const extension = (id: string, info: Partial<chrome.management.ExtensionInfo> = {}) =>
+      ({
+        id,
+        name: `Extension ${id}`,
+        type: 'extension',
+        enabled: true,
+        mayDisable: true,
+        ...info,
+      }) as chrome.management.ExtensionInfo
+    const storedState = async () => (await chrome.storage.local.get('focusMode')).focusMode
+    const disabledIds = () =>
+      fake.chrome.management.setEnabled.mock.calls
+        .filter(([, enabled]) => !enabled)
+        .map(([id]) => id)
+    const BLOCK = { primaryPattern: '<all_urls>', setting: 'block' }
+
+    test('Start disables every enabled extension it may, except Tracer and excluded ones, and blocks notifications', async () => {
+      await focusModeOn(['kept'])
+      fake.chrome.management.getAll.mockResolvedValue([
+        extension('a'),
+        extension(EXTENSION_ID),
+        extension('kept'),
+        extension('off', { enabled: false }),
+        extension('policy', { mayDisable: false }),
+        extension('app', { type: 'hosted_app' }),
+        extension('b'),
+      ])
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() =>
+        expect(fake.chrome.contentSettings.notifications.set).toHaveBeenCalledWith(BLOCK),
+      )
+      await vi.waitFor(() => expect(disabledIds()).toEqual(['a', 'b']))
+      expect(await storedState()).toEqual({
+        disabledExtensionIds: ['a', 'b'],
+        notificationsBlocked: true,
+      })
+    })
+  })
+
   describe('Snapshots', () => {
     const snapshotsOn = (snapshots: boolean) =>
       chrome.storage.local.set({ recordingSettings: { snapshots } })

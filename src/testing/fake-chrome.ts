@@ -64,6 +64,12 @@ export function installFakeChrome() {
         }
         onChanged.dispatch(changes, name)
       }),
+      remove: vi.fn(async (key: string) => {
+        if (!(key in store)) return
+        const changes = { [key]: { oldValue: store[key] } }
+        delete store[key]
+        onChanged.dispatch(changes, name)
+      }),
     }
   }
   const onConnect = new FakeEvent()
@@ -92,8 +98,16 @@ export function installFakeChrome() {
     },
     management: {
       getAll: vi.fn(async (): Promise<chrome.management.ExtensionInfo[]> => []),
+      setEnabled: vi.fn(async (_id: string, _enabled: boolean) => {}),
+    },
+    contentSettings: {
+      notifications: {
+        set: vi.fn(async (_: chrome.contentSettings.ContentSettingSetParams<string>) => {}),
+        clear: vi.fn(async (_: chrome.contentSettings.ContentSettingClearParams) => {}),
+      },
     },
     permissions: {
+      contains: vi.fn(async (_: chrome.permissions.Permissions) => true),
       request: vi.fn(async (_: chrome.permissions.Permissions) => true),
     },
     sidePanel: {
