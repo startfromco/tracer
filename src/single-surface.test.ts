@@ -13,9 +13,16 @@ test('the side panel is the only HTML entry point (ADR-0001)', () => {
   expect(readFileSync('manifest.config.ts', 'utf8')).not.toMatch(/options_(ui|page)/)
 })
 
+// The one exit ADR-0001 allows: the Pending Restore banner's chrome://extensions link.
+const EXTENSIONS_LINK = 'chrome.tabs.create({ url: EXTENSIONS_PAGE })'
+
 test('nothing opens a tab, window or options page', () => {
-  for (const [file, text] of source)
-    expect(text, file).not.toMatch(/tabs\.create|windows\.create|openOptionsPage|window\.open/)
+  for (const [file, text] of source) {
+    const allowed = file === join('src', 'sidepanel', 'PendingRestoreBanner.tsx')
+    expect(allowed ? text.replace(EXTENSIONS_LINK, '') : text, file).not.toMatch(
+      /tabs\.create|windows\.create|openOptionsPage|window\.open/,
+    )
+  }
 })
 
 test('no text is set below 12px', () => {

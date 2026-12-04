@@ -1142,6 +1142,135 @@ describe('Recordings', () => {
       )
       expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
     })
+
+    /** Engages Focus Mode on tab 5 over `ids`, then gives the panel. */
+    async function engaged(...ids: string[]) {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue(ids.map((id) => extension(id)))
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() => expect(disabledIds()).toEqual(ids))
+      return panel
+    }
+
+    test('a restore keeps an id Chrome still reports off, and drops one that no longer exists', async () => {
+      const panel = await engaged('a', 'quiet', 'gone')
+      fake.chrome.management.get.mockImplementation(async (id) => {
+        if (id === 'gone') throw new Error('no such extension')
+        return { id, enabled: id === 'a' } as chrome.management.ExtensionInfo
+      })
+      fake.chrome.management.setEnabled.mockImplementation(async (id) => {
+        if (id === 'gone') throw new Error('no such extension')
+      })
+      await command(panel, STOP)
+      await vi.waitFor(async () =>
+        expect(await storedState()).toEqual({
+          disabledExtensionIds: ['quiet'],
+          notificationsBlocked: false,
+        }),
+      )
+    })
+
+    const LEFT_OVER = { disabledExtensionIds: ['a'], notificationsBlocked: true }
+    /** Starts a fresh worker with LEFT_OVER saved, and `recording` left active when given. */
+    async function restartWithLeftOver(recording?: Recording) {
+      if (recording) await putRecording(recording)
+      fake = installFakeChrome()
+      await chrome.storage.local.set({ focusMode: LEFT_OVER })
+      startBackground()
+    }
+
+    test('a restarted worker with no surviving Recording restores what was left behind', async () => {
+      await restartWithLeftOver()
+      await released()
+      expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
+      expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalledWith({})
+    })
+
+    test('a restarted worker leaves Focus Mode engaged while a Recording survived', async () => {
+      await restartWithLeftOver({
+        id: 'rec',
+        tabId: 5,
+        url: 'https://a.com/',
+        name: 'a.com',
+        startedAt: 1000,
+      })
+      // Chrome refuses, so every restore attempt shows up as a call.
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, STOP)
+      await vi.waitFor(() =>
+        expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalled(),
+      )
+      expect(fake.chrome.management.setEnabled).toHaveBeenCalledTimes(1)
+      expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalledTimes(1)
+    })
+
+    test('a panel connecting retries the restore, dropping what the user turned on by hand', async () => {
+      const panel = await engaged('a')
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      fake.chrome.contentSettings.notifications.clear.mockRejectedValueOnce(new Error('busy'))
+      await command(panel, STOP)
+      await vi.waitFor(() =>
+        expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalled(),
+      )
+      expect(await storedState()).toEqual(LEFT_OVER)
+      fake.chrome.management.get.mockResolvedValue({
+        id: 'a',
+        enabled: true,
+      } as chrome.management.ExtensionInfo)
+      fake.connect(monitorPortName(6))
+      await released()
+    })
+
+    test('a Start during a Pending Restore keeps the pending ids and adds the newly disabled ones', async () => {
+      const panel = await engaged('a')
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      await command(panel, STOP)
+      await vi.waitFor(async () =>
+        expect(await storedState()).toMatchObject({ notificationsBlocked: false }),
+      )
+      // The user turned 'a' on by hand, but Chrome will not let it be turned off again.
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      fake.chrome.management.setEnabled.mockImplementation(async (id) => {
+        if (id === 'a') throw new Error('refused')
+      })
+      await command(panel, START)
+      await vi.waitFor(() => expect(summaries(panel)).toHaveLength(2))
+      expect(await storedState()).toEqual({
+        disabledExtensionIds: ['a', 'b'],
+        notificationsBlocked: true,
+      })
+    })
+
+    const badge = () => fake.chrome.action.setBadgeText.mock.calls.at(-1)?.[0].text
+
+    test('the toolbar badge shows ! while a Pending Restore exists, and clears otherwise', async () => {
+      const panel = await engaged('a')
+      await vi.waitFor(() => expect(badge()).toBe(''))
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      await command(panel, STOP)
+      await vi.waitFor(() => expect(badge()).toBe('!'))
+      await command(panel, START)
+      await vi.waitFor(() => expect(badge()).toBe(''))
+      await command(panel, STOP)
+      await vi.waitFor(() => expect(badge()).toBe('!'))
+      // The panel's "Leave them off" clears the saved state.
+      await chrome.storage.local.remove('focusMode')
+      await vi.waitFor(() => expect(badge()).toBe(''))
+    })
+
+    test('a restarted worker shows the badge when the restore still fails', async () => {
+      fake = installFakeChrome()
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      fake.chrome.management.get.mockResolvedValue({
+        id: 'a',
+        enabled: false,
+      } as chrome.management.ExtensionInfo)
+      await chrome.storage.local.set({ focusMode: { disabledExtensionIds: ['a'] } })
+      startBackground()
+      await vi.waitFor(() => expect(badge()).toBe('!'))
+    })
   })
 
   describe('Snapshots', () => {
