@@ -117,12 +117,13 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
       .catch(() => setExtensions([]))
   }, [])
   return (
-    <fieldset className="mt-2 bg-muted p-2">
-      <legend className="float-left mb-1 w-full font-semibold">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend can't sit in the row grid.
+    <div role="group" aria-labelledby="focus-mode-keep" className="mt-2 border-t pt-2">
+      <p id="focus-mode-keep" className="mb-1 font-semibold">
         Keep enabled during Focus Mode
-      </legend>
+      </p>
       {extensions.map((ext) => (
-        <label key={ext.id} className="flex items-center gap-2 py-0.5">
+        <label key={ext.id} className="flex items-center gap-2 py-0.5 pl-2">
           <span className="flex-1 truncate">{ext.name}</span>
           <input
             type="checkbox"
@@ -138,6 +139,6 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
           />
         </label>
       ))}
-    </fieldset>
+    </div>
   )
 }

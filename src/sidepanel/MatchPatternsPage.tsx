@@ -65,7 +65,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
       </form>
       <ul className="mt-2">
         {config?.custom.map((pattern) => (
-          <li key={pattern} className="group flex items-center gap-2 py-1">
+          <li key={pattern} className="group flex items-center gap-2 py-1 pr-0.5 pl-2">
             <span className="min-w-0 flex-1 break-all font-mono text-xs">{pattern}</span>
             <Button
               variant="icon"

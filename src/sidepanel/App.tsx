@@ -377,7 +377,7 @@ export function App({ tabId }: { tabId: number }) {
       <div className="flex min-h-screen">
         <nav
           aria-label="Tracer"
-          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center gap-1 border-r py-1"
+          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center gap-1 border-r py-1.5"
         >
           <Tooltip label={sidebarLabel}>
             <Button

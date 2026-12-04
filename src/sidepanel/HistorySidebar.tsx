@@ -244,7 +244,7 @@ function HistoryRow({
           event.preventDefault()
         }}
         className={cn(
-          'group flex cursor-default items-center gap-2 py-1 pr-2 pl-6',
+          'group relative flex cursor-default items-center gap-2 py-1 pr-2 pl-6',
           (selected || pinned) && 'bg-accent',
         )}
       >
@@ -284,6 +284,7 @@ function HistoryRow({
               onTogglePin()
             }}
             className={cn(
+              'absolute top-1/2 left-0 -translate-y-1/2',
               !pinned && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
             )}
           >

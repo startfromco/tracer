@@ -20,7 +20,7 @@ export function SecondaryView({
     <section aria-label={title}>
       <header className="mb-3 flex items-center gap-1">
         <Tooltip label="Back to request details">
-          <Button variant="icon" className="size-7" aria-label="Back" onClick={onBack}>
+          <Button variant="icon" className="-ml-2 size-7" aria-label="Back" onClick={onBack}>
             <ChevronLeft />
           </Button>
         </Tooltip>
