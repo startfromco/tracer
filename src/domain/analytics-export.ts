@@ -1,8 +1,11 @@
 // The Analytics Data Export (SOURCE.md §12.4, ADR-0005): every GA4 and Adobe Event as versioned JSON.
 
-import type { CapturedRequest } from './captured-request'
+import { type CapturedRequest, requestPayload } from './captured-request'
+import { pagePath } from './page-visits'
 import type { Recording } from './recording'
 import { recordingHost } from './recording-list'
+import type { DecodedEvent, Vendor } from './vendor'
+import { requestVendor } from './vendors'
 
 export interface AnalyticsExportInput {
   recording: Recording
@@ -14,7 +17,7 @@ export interface AnalyticsExportInput {
 const iso = (ms: number) => new Date(ms).toISOString()
 
 /** The Analytics Data Export as pretty-printed JSON. */
-export function analyticsJson({ recording, exportedAt }: AnalyticsExportInput): string {
+export function analyticsJson({ recording, requests, exportedAt }: AnalyticsExportInput): string {
   const { startedAt, stoppedAt } = recording
   return JSON.stringify(
     {
@@ -27,9 +30,63 @@ export function analyticsJson({ recording, exportedAt }: AnalyticsExportInput): 
         stoppedAt: stoppedAt === undefined ? null : iso(stoppedAt),
         durationMs: stoppedAt === undefined ? null : stoppedAt - startedAt,
       },
-      pages: [],
+      pages: pages(recording, requests),
     },
     null,
     2,
   )
+}
+
+interface Page {
+  path: string | null
+  url: string | null
+  host: string | null
+  firstEventAt: string
+  events: ReturnType<typeof event>[]
+}
+
+/** Requests with no recognised Vendor are left out; pages and events run in Sent Time order. */
+function pages(recording: Recording, requests: CapturedRequest[]): Page[] {
+  const byVisit = new Map<string | undefined, Page>()
+  for (const request of [...requests].sort((a, b) => a.sentAt - b.sentAt)) {
+    const vendor = requestVendor(request)
+    if (!vendor) continue
+    const events = vendor.decode(requestPayload(request))
+    if (events.length === 0) continue
+    const url = request.page?.url
+    let page = byVisit.get(request.page?.visitId)
+    if (!page) {
+      page = {
+        path: url === undefined ? null : pagePath(url),
+        url: url ?? null,
+        host: url === undefined ? null : new URL(url).hostname,
+        firstEventAt: iso(request.sentAt),
+        events: [],
+      }
+      byVisit.set(request.page?.visitId, page)
+    }
+    for (const [index, decoded] of events.entries())
+      page.events.push(event(decoded, vendor, request, recording, page.path, index, events.length))
+  }
+  return [...byVisit.values()]
+}
+
+function event(
+  { name }: DecodedEvent,
+  vendor: Vendor,
+  request: CapturedRequest,
+  recording: Recording,
+  path: string | null,
+  index: number,
+  size: number,
+) {
+  return {
+    name,
+    vendor: vendor.id,
+    timestamp: iso(request.sentAt),
+    offsetMs: request.sentAt - recording.startedAt,
+    pagePath: path,
+    ...(size > 1 && { batch: { index: index + 1, size } }),
+    properties: {},
+  }
 }
