@@ -143,7 +143,7 @@ Colour marks state, nothing else: the active tab, the selected row, pinned keys,
 - Every corner is square, every surface is opaque and nothing has a shadow.
 - Sans is for the interface and mono is for anything that came off the wire.
 - Layout: a 32px rail, a resizable list sidebar, and one main pane that shows one thing at a time.
-- Rows are dense, one or two lines each, separated by hairline dividers.
+- Rows are dense, one or two lines each. Hairlines divide regions and the rows of data tables; they never box something a pane, tint or header already bounds.
 - Light and dark themes follow Chrome's own palette.
 
 ## Colors
@@ -157,7 +157,7 @@ The palette is greyscale plus one Google Blue. Red appears only for errors, dest
 ### Neutral
 - **Panel White / Chrome Charcoal** (`surface` / `surface-dark`) is the base canvas of both panes.
 - **Toolbar Grey** (`surface-sunken` / `surface-sunken-dark`) is used for search inputs, table header rows, method and transport chips, and nested setting groups such as the Focus Mode allowlist.
-- **Hairline** (`border` / `border-dark`) is used for row dividers, the sidebar/main split, card outlines and table borders.
+- **Hairline** (`border` / `border-dark`) is used for the rail and sidebar/main splits, tab-strip baselines, data-table and log row dividers, the edge under each history group, and the outline of anything that floats (tooltips, dialogs).
 - **Ink** (`text` / `text-dark`) is used for titles, keys, values and list titles.
 - **Secondary Ink** (`text-muted` / `text-muted-dark`) is used for metadata lines, timestamps, counts, help text, placeholders and inactive tabs.
 
@@ -204,11 +204,11 @@ Everything lives in one surface, the side panel, divided into three columns:
 
 Below 560px the sidebar turns into a full-width overlay to the right of the rail, and main-pane padding drops from 12px to 8px.
 
-Rhythm: a 4px base unit, 8px between related controls, 12px main-pane padding, and 16px between sections. Lists are flat rows separated by hairlines. Group rows (Page Visits) indent the requests under them by about 12px.
+Rhythm: a 4px base unit, 8px between related controls, 12px main-pane padding, and 16px between sections. Lists are flat rows; history and recording rows are separated by space and their hover/selection tint, with one hairline closing each group. Group rows (Page Visits) indent the requests under them by about 12px.
 
 ## Elevation & Depth
 
-The system is flat. There are no shadows, translucency or `backdrop-filter` anywhere. Depth comes from tone instead: Toolbar Grey marks sunken areas (inputs, table headers, nested groups), and 1px Hairlines outline cards and split panes. Only the tooltip floats, and it is an opaque box with a hairline border and no shadow.
+The system is flat. There are no shadows, translucency or `backdrop-filter` anywhere. Depth comes from tone instead: Toolbar Grey marks sunken areas (inputs, table headers, nested groups), and 1px Hairlines mark split panes and data rows. Content is never framed inside a pane that already frames it. Only the tooltip floats, and it is an opaque box with a hairline border and no shadow.
 
 ### Named Rules
 **The Opaque Rule.** Every surface is solid. If something needs to stand out, give it a tint or a border, never a shadow or blur.
@@ -253,16 +253,16 @@ Every corner is square, with a radius of 0. That covers buttons, inputs, chips, 
 
 ### Payload table (signature component)
 - The header row is Toolbar Grey with a sortable "Key ⇅" column and a "Value" column.
-- Rows are about 28px tall and separated by Hairlines. The key is in mono, with its human description optionally below in muted sans. The value is in mono, wraps, and is never truncated.
+- The table has no outline. Rows are about 28px tall and separated by Hairlines. The key is in mono, with its human description optionally below in muted sans. The value is in mono, wraps, and is never truncated.
 - **Pinned rows** float to the top on a Blue Wash fill with a blue pin icon on the right. Unpinned rows show the pin icon only on hover or focus.
 - The toolbar holds a filter input and a list/table view toggle (the active view is tinted), followed by copy-all.
 
 ### Headers / key-value table
-- A table with a Hairline outline and a mono name and value in each row. Each row has a copy icon on the right.
+- A list with no outline, Hairlines between rows, and a mono name and value in each row. Each row's copy icon shows on hover or focus (always on touch), as in the Payload table.
 - Every section has a heading, then a count ("Response headers 6"), then one muted line explaining the limits ("Page-visible headers only…"). When a section is empty it says why in a plain sentence, not a generic "No data".
 
 ### Cards & settings
-- **Card:** a 1px Hairline outline, square, with 12px padding. The heading is Section style and the help line under it is muted.
+- **Section:** a Section-style heading with a muted help line under it, set directly in the main pane with no outline. Neutral notices sit on a Toolbar Grey fill; only destructive alerts carry a (red) border.
 - **Setting row:** the setting name and its muted description on the left, a square switch on the right. Rows are separated by Hairlines.
 - **Nested group** (for example "Keep enabled during Focus Mode"): a Toolbar Grey block listing items, with square checkboxes aligned right.
 - **Collapsible app/group:** a chevron, a bold name and a muted count on the right, with an app-level switch. Patterns inside are a mono list.
