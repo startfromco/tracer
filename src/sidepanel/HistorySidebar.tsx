@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
+import { Camera, ChevronDown, ChevronRight, Pin, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import { timeWithSeconds } from '../domain/format'
@@ -10,11 +10,18 @@ import {
 } from '../domain/history'
 import { recordingOffset } from '../domain/recording-list'
 import { describeRequest } from './RequestDetails'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { cn } from './ui/cn'
+import { CHIP, cn, FIELD, REVEAL } from './ui/cn'
 import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
+
+/** A day or Pinned label above its rows. */
+const DAY = 'px-3 pt-3 text-xs font-bold text-muted-foreground'
+/** One 32px timetable row: time, name, then Vendor, with a hairline beneath. */
+const ROW =
+  'group relative flex h-8 cursor-default items-center gap-3 border-b border-l-[3px] border-l-transparent pr-1 pl-[9px]'
+const SELECTED = 'border-l-primary bg-accent'
+const TIME = '-order-1 shrink-0 font-mono text-xs font-semibold tabular-nums'
 
 /** A Captured Request in the list; `inFlight` until its saved record replaces it. */
 export type Row = CapturedRequest & { inFlight?: true }
@@ -94,8 +101,8 @@ export function HistorySidebar({
     <div ref={list} aria-label={label} role="listbox">
       {pinnedRows.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
-        <div role="group" aria-label="Pinned" className="border-b">
-          <p aria-hidden className="bg-muted px-2 py-1 font-semibold">
+        <div role="group" aria-label="Pinned">
+          <p aria-hidden className={DAY}>
             Pinned
           </p>
           {pinnedRows.map(row)}
@@ -103,7 +110,7 @@ export function HistorySidebar({
       )}
       {days.map((day) => (
         <div key={day.label} role="presentation">
-          {day.label && <p className="bg-muted px-2 py-1 font-semibold">{day.label}</p>}
+          {day.label && <p className={DAY}>{day.label}</p>}
           {day.sections.map((section) => (
             <Section
               key={section.key}
@@ -132,25 +139,25 @@ function Section({
   onToggle: () => void
   children: React.ReactNode
 }) {
-  if (!visit) return <div className="border-b">{children}</div>
+  if (!visit) return <div>{children}</div>
   const Chevron = open ? ChevronDown : ChevronRight
   return (
     // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
-    <div role="group" aria-label={visit.path} className="border-b">
+    <div role="group" aria-label={visit.path}>
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-start gap-1 px-2 py-1 text-left"
+        className="flex w-full items-end gap-2 border-b-2 border-foreground px-3 pt-3 pb-1 text-left"
       >
-        <Chevron aria-hidden className="mt-0.5 size-3 shrink-0" />
-        <span className="min-w-0">
-          <span className="block truncate font-mono font-semibold">{visit.path}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-mono font-bold">{visit.path}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {timeWithSeconds(visit.startedAt)} · {visit.hostname} · {visit.analytics} analytics ·{' '}
             {visit.api} API
           </span>
         </span>
+        <Chevron aria-hidden className="mb-0.5 size-4 shrink-0 text-muted-foreground" />
       </button>
       {open && <div>{children}</div>}
     </div>
@@ -185,16 +192,13 @@ function SnapshotRow({
         else return
         event.preventDefault()
       }}
-      className={cn(
-        'flex cursor-default items-center gap-2 py-1 pr-2 pl-6',
-        selected && 'bg-accent',
-      )}
+      className={cn(ROW, selected && SELECTED)}
     >
-      <Camera aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-      <p className="min-w-0 flex-1 truncate">Snapshot</p>
-      <p className="text-xs text-muted-foreground tabular-nums">
+      <p className={cn('min-w-0 flex-1 truncate', selected && 'font-bold')}>Snapshot</p>
+      <p className={cn(TIME, selected && 'text-primary')}>
         {recordingOffset(item.sentAt - offsetFrom)}
       </p>
+      <Camera aria-hidden className="mr-2 size-4 shrink-0 text-muted-foreground" />
     </div>
   )
 }
@@ -243,37 +247,28 @@ function HistoryRow({
           else return
           event.preventDefault()
         }}
-        className={cn(
-          'group relative flex cursor-default items-center gap-2 py-1 pr-2 pl-6',
-          (selected || pinned) && 'bg-accent',
-        )}
+        className={cn(ROW, selected && SELECTED)}
       >
-        <div className="min-w-0 flex-1">
-          <p data-title className="truncate">
-            {title}
-          </p>
-          <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-            {row.source === 'manual' ? (
-              'Pasted'
-            ) : (
-              <>
-                {row.inFlight ? (
-                  <span role="img" aria-label="In flight" className="inline-flex">
-                    <Spinner />
-                  </span>
-                ) : (
-                  <span role="img" aria-label="Captured" className="inline-flex">
-                    <Radio aria-hidden className="size-3" />
-                  </span>
-                )}
-                {offsetFrom === undefined
-                  ? timeWithSeconds(row.sentAt)
-                  : recordingOffset(row.sentAt - offsetFrom)}
-              </>
-            )}
-          </p>
-        </div>
-        <Badge>{vendor?.shortName ?? 'API'}</Badge>
+        <p data-title className={cn('min-w-0 flex-1 truncate', selected && 'font-bold')}>
+          {title}
+        </p>
+        {/* Time shows first, in one fixed column, so the list reads in firing order; the name stays first for screen readers. */}
+        <p className={cn(TIME, selected && 'text-primary')}>
+          {row.source === 'manual' ? (
+            <span className="font-sans font-normal text-muted-foreground">Pasted</span>
+          ) : (
+            <>
+              <span role="img" aria-label={row.inFlight ? 'In flight' : 'Captured'} />
+              {offsetFrom === undefined
+                ? timeWithSeconds(row.sentAt)
+                : recordingOffset(row.sentAt - offsetFrom)}
+            </>
+          )}
+        </p>
+        {row.inFlight && <Spinner />}
+        <span className={cn('text-xs text-muted-foreground', !pinned && 'mr-2')}>
+          {vendor?.shortName ?? 'API'}
+        </span>
         {onTogglePin && (
           <Button
             variant="icon"
@@ -284,8 +279,8 @@ function HistoryRow({
               onTogglePin()
             }}
             className={cn(
-              'absolute top-1/2 left-0 -translate-y-1/2',
-              !pinned && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+              !pinned && 'absolute right-1 bg-background group-aria-selected:bg-accent',
+              !pinned && REVEAL,
             )}
           >
             <Pin />
@@ -315,8 +310,8 @@ export function HistoryFilters({
   onKind: (kind?: string) => void
 }) {
   return (
-    <div className="space-y-1 p-2">
-      <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+    <div className="space-y-2 px-3 pt-3">
+      <label className={FIELD}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
           type="search"
@@ -342,7 +337,7 @@ export function HistoryFilters({
         )}
       </label>
       {kinds.length > 1 && (
-        <div role="radiogroup" aria-label="Kind" className="flex text-xs">
+        <div role="radiogroup" aria-label="Kind" className="flex gap-1">
           {[undefined, ...kinds].map((option) => (
             // biome-ignore lint/a11y/useSemanticElements: a chip, not a native radio input.
             <button
@@ -351,7 +346,7 @@ export function HistoryFilters({
               role="radio"
               aria-checked={kind === option}
               onClick={() => onKind(option)}
-              className="px-2 py-0.5 aria-checked:bg-accent aria-checked:text-accent-foreground"
+              className={CHIP}
             >
               {option ?? 'All'}
             </button>

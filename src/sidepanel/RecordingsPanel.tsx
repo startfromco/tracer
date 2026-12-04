@@ -13,6 +13,7 @@ import {
 } from '../domain/recording-list'
 import type { SnapshotRef } from '../domain/snapshot'
 import { Button } from './ui/button'
+import { cn, FIELD, SECTION } from './ui/cn'
 import { Tooltip } from './ui/tooltip'
 
 /** The Recordings tab (SOURCE.md §11.2): the Record control, a start or stop failure, and the searchable Recordings list. */
@@ -58,7 +59,7 @@ export function RecordingsPanel({
   const countOf = (list: { recordingId?: string }[], id: string) =>
     list.filter((item) => item.recordingId === id).length
   return (
-    <div className="flex flex-col gap-2 p-2">
+    <div className="flex flex-col gap-2 p-3">
       {active ? (
         <ActiveControl
           recording={active}
@@ -96,7 +97,7 @@ export function RecordingsPanel({
         </Tooltip>
       )}
       {failed && (
-        <div role="alert" className="flex items-center gap-1 bg-muted px-2 py-1">
+        <div role="alert" className="flex items-center gap-1 border border-destructive px-2 py-1">
           <p className="flex-1 text-destructive">
             Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the recording
           </p>
@@ -106,7 +107,7 @@ export function RecordingsPanel({
       )}
       {timeline ?? (
         <>
-          <label className="flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+          <label className={FIELD}>
             <Search className="size-4 shrink-0" aria-hidden />
             <input
               type="search"
@@ -127,11 +128,11 @@ export function RecordingsPanel({
               className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
             />
           </label>
-          <ul aria-label="Recordings" className="mt-2">
+          <ul aria-label="Recordings">
             {groupRecordings(shown, Date.now()).map((day) => (
               <li key={day.label} role="none">
-                <h3 className="sticky top-0 bg-muted px-2 py-1 font-semibold">{day.label}</h3>
-                <ul className="border-b">
+                <h3 className={cn(SECTION, 'sticky top-0 bg-background pt-3')}>{day.label}</h3>
+                <ul>
                   {day.recordings.map((recording) => (
                     <RecordingRow
                       key={recording.id}
@@ -205,9 +206,9 @@ function RecordingRow({
         type="button"
         data-row
         onClick={onOpen}
-        className="flex w-full gap-2 px-2 py-1 text-left focus:bg-accent focus:outline-none"
+        className="flex w-full items-baseline gap-3 border-b py-1.5 text-left hover:bg-muted focus:bg-accent focus:outline-none"
       >
-        <span className="text-xs text-muted-foreground tabular-nums">{time}</span>
+        <span className="font-mono text-xs font-semibold tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
             {recording.stoppedAt === undefined && (

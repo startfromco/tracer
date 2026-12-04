@@ -110,7 +110,7 @@ test('the rail holds the sidebar toggle, Console, Match patterns, Settings and t
   render(<App tabId={3} />)
   const rail = screen.getByRole('navigation')
   // jsdom has no layout, so check the Tailwind classes: w-8 is 32px.
-  expect(rail.classList).toContain('w-8')
+  expect(rail.classList).toContain('w-10')
   expect(rail.classList).toContain('sticky')
   const names = within(rail)
     .getAllByRole('button')
@@ -506,7 +506,7 @@ test('below 560px the sidebar overlays the details right of the rail and closes 
   expect(screen.queryByRole('listbox')).toBeNull()
   fireEvent.click(sidebarToggle())
   expect(sidebar().classList).toContain('fixed')
-  expect(sidebar().classList).toContain('left-8')
+  expect(sidebar().classList).toContain('left-10')
   expect(stepButton('Next request')).toBeDefined()
   fireEvent.click(screen.getAllByRole('option')[1])
   expect(screen.queryByRole('listbox')).toBeNull()

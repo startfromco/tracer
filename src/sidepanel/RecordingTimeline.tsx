@@ -41,12 +41,12 @@ export function RecordingTimeline({
   const [confirming, setConfirming] = useState(false)
   return (
     <>
-      <section aria-label="Recording" className="border-b">
-        <Button onClick={onBack}>
+      <section aria-label="Recording">
+        <Button className="-ml-2" onClick={onBack}>
           <ArrowLeft aria-hidden />
           All recordings
         </Button>
-        <h2 className="truncate font-mono font-semibold">{recordingHost(recording)}</h2>
+        <h2 className="mt-1 truncate font-mono text-base font-bold">{recordingHost(recording)}</h2>
         <p className="text-xs text-muted-foreground tabular-nums">
           {new Date(startedAt).toLocaleString()} · {recordingLength(recording)}
         </p>
@@ -89,13 +89,16 @@ export function RecordingTimeline({
           </div>
         )}
       </section>
-      <HistorySidebar
-        {...list}
-        days={[{ label: '', sections }]}
-        pinnedRows={[]}
-        label="Recording timeline"
-        offsetFrom={startedAt}
-      />
+      {/* Out to the sidebar's edges, like the Requests list. */}
+      <div className="-mx-3">
+        <HistorySidebar
+          {...list}
+          days={[{ label: '', sections }]}
+          pinnedRows={[]}
+          label="Recording timeline"
+          offsetFrom={startedAt}
+        />
+      </div>
     </>
   )
 }

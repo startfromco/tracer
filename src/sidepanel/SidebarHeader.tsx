@@ -41,8 +41,8 @@ export function SidebarHeader({
       ? `Capturing · last ${describeRequest(last).title} at ${timeWithSeconds(last.sentAt)}`
       : 'Capturing · waiting for a matching request'
   return (
-    <header className="px-2 py-1.5">
-      <div className="flex items-center gap-2">
+    <header className="border-b bg-muted px-3 py-2">
+      <div className="flex h-7 items-center gap-2">
         <Tooltip label={status}>
           <span
             role="status"
@@ -52,16 +52,19 @@ export function SidebarHeader({
             className={cn('size-2 shrink-0', capturing ? 'bg-primary' : 'bg-muted-foreground')}
           />
         </Tooltip>
-        <p className="flex-1 truncate font-semibold">
-          Tracer by{' '}
-          <a
-            href="https://devvrat.cc"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary"
-          >
-            devvrat
-          </a>
+        <p className="flex-1 truncate text-brand font-bold">
+          Tracer{' '}
+          <span className="text-xs font-normal text-muted-foreground">
+            by{' '}
+            <a
+              href="https://devvrat.cc"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              devvrat
+            </a>
+          </span>
         </p>
         {onPaste && (
           <Tooltip label="Paste payload">
@@ -99,7 +102,11 @@ export function SidebarHeader({
       {!capturing && (
         <p className="mt-1 text-xs text-muted-foreground">
           Not capturing ·{' '}
-          <Button variant="ghost" className="p-0 text-primary" onClick={onOpenMatchPatterns}>
+          <Button
+            variant="ghost"
+            className="h-auto p-0 text-primary underline underline-offset-2"
+            onClick={onOpenMatchPatterns}
+          >
             Add a Match pattern
           </Button>
         </p>

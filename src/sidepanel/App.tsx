@@ -66,6 +66,7 @@ import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { SnapshotView } from './SnapshotView'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
+import { TAB } from './ui/cn'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 import { usePermission } from './usePermission'
 
@@ -377,7 +378,7 @@ export function App({ tabId }: { tabId: number }) {
       <div className="flex min-h-screen">
         <nav
           aria-label="Tracer"
-          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center gap-1 border-r py-1.5"
+          className="sticky top-0 flex h-screen w-10 shrink-0 flex-col items-center gap-1 border-r bg-muted py-2 [&_button]:size-7"
         >
           <Tooltip label={sidebarLabel}>
             <Button
@@ -404,7 +405,7 @@ export function App({ tabId }: { tabId: number }) {
             >
               <Terminal />
               {errorCount > 0 && view !== 'console' && (
-                <span className="absolute top-1 right-1 size-2 bg-destructive" />
+                <span className="absolute top-0.5 right-0.5 size-2 bg-destructive" />
               )}
             </Button>
           </Tooltip>
@@ -444,7 +445,7 @@ export function App({ tabId }: { tabId: number }) {
             className={
               wide
                 ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r'
-                : 'fixed inset-y-0 right-0 left-8 z-40 overflow-y-auto bg-background'
+                : 'fixed inset-y-0 right-0 left-10 z-40 overflow-y-auto bg-background'
             }
             style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
@@ -483,7 +484,7 @@ export function App({ tabId }: { tabId: number }) {
                     aria-describedby={
                       label === 'Recordings' && active ? 'recordings-tab-live' : undefined
                     }
-                    className="h-8 flex-1 text-xs text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-accent data-[state=active]:text-primary"
+                    className={TAB}
                   >
                     {label}
                     {label === 'Recordings' && active && (
