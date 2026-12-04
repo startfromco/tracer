@@ -40,6 +40,14 @@ export class FakePort {
   }
 }
 
+/** The first bytes of an 800×2000 PNG, base64 as `Page.captureScreenshot` returns it. */
+export const FAKE_PNG = btoa(
+  String.fromCharCode(
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52],
+    ...[0, 0, 0x03, 0x20, 0, 0, 0x07, 0xd0, 8, 6, 0, 0, 0],
+  ),
+)
+
 export function installFakeChrome() {
   const onChanged = new FakeEvent()
 
@@ -72,6 +80,16 @@ export function installFakeChrome() {
 
   const fake = {
     action: { onClicked: new FakeEvent() },
+    debugger: {
+      attach: vi.fn(async (_target: chrome.debugger.Debuggee, _version: string) => {}),
+      detach: vi.fn(async (_target: chrome.debugger.Debuggee) => {}),
+      sendCommand: vi.fn(
+        async (_target: chrome.debugger.Debuggee, _method: string, _params?: object) =>
+          ({ data: FAKE_PNG }) as object | undefined,
+      ),
+      onDetach: new FakeEvent(),
+      onEvent: new FakeEvent(),
+    },
     sidePanel: {
       setPanelBehavior: vi.fn(async (_: chrome.sidePanel.PanelBehavior) => {}),
       setOptions: vi.fn(async (_: chrome.sidePanel.PanelOptions) => {}),

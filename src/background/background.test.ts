@@ -7,7 +7,13 @@ import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { getCapturedRequest, getRecording, listRecordings, putCapturedRequest } from '../storage/db'
+import {
+  getCapturedRequest,
+  getRecording,
+  listRecordings,
+  listSnapshots,
+  putCapturedRequest,
+} from '../storage/db'
 import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { startBackground } from './background'
 
@@ -876,5 +882,48 @@ describe('Recordings', () => {
     const { id } = await command(panel, START, 1000)
     fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?v=2'))
     expect(inFlight(panel)).toEqual([expect.objectContaining({ recordingId: id })])
+  })
+
+  describe('Snapshots', () => {
+    const snapshotsOn = (snapshots: boolean) =>
+      chrome.storage.local.set({ recordingSettings: { snapshots } })
+    const tab5 = { tabId: 5 }
+    const saves = (panel: FakePort) =>
+      panel.peer.sent.filter(
+        (message) => (message as { type: string }).type === 'SNAPSHOT_SAVED',
+      ) as { id: string; recordingId: string }[]
+    /** Waits for `count` SNAPSHOT_SAVED in all, then gives the Recording's Snapshots. */
+    async function snapshotsSaved(panel: FakePort, recordingId: string, count: number) {
+      await vi.waitFor(() => expect(saves(panel)).toHaveLength(count))
+      return listSnapshots(recordingId)
+    }
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => vi.useRealTimers())
+
+    test('with Record Snapshots off, the debugger is never attached', async () => {
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await command(panel, STOP)
+      vi.advanceTimersByTime(10_000)
+      expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()
+    })
+
+    test('Start attaches the debugger to the tab and Stop detaches it', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      expect(fake.chrome.debugger.attach).toHaveBeenCalledWith(tab5, '1.3')
+      await command(panel, STOP)
+      expect(fake.chrome.debugger.detach).toHaveBeenCalledWith(tab5)
+    })
+
+    test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await snapshotsOn(true)
+      vi.advanceTimersByTime(10_000)
+      expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()
+    })
   })
 })

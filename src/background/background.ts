@@ -22,6 +22,7 @@ import pageHookPath from '../page/page-hook.ts?script'
 import { deleteHistory, putCapturedRequest, putRecording } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
+import { createSnapshots } from './snapshots'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
 
@@ -167,6 +168,7 @@ export function startBackground(): void {
   // Every Recording this worker started, so a request sent before Stop that completes later is still tagged.
   // shortcut: lost when the service worker restarts; recovery is #44.
   const recordings: Recording[] = []
+  const snapshots = createSnapshots()
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
@@ -187,6 +189,7 @@ export function startBackground(): void {
     }
     await putRecording(recording)
     recordings.push(recording)
+    await snapshots.start(recording)
     return recording.id
   }
   async function stopRecording(tabId: number) {
@@ -197,6 +200,7 @@ export function startBackground(): void {
     const stopped = { ...recordings[at], stoppedAt: Date.now() }
     await putRecording(stopped)
     recordings[at] = stopped
+    snapshots.stop(tabId)
     return stopped.id
   }
   function runRecordingCommand(
