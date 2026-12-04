@@ -1,6 +1,7 @@
 // Messages between the page-hook, the bridge and the background (#7, SOURCE §4.2, §5.2).
 // Everything here comes from the page, so the bridge size-checks it and the background
 // type-checks it.
+import type { ConsoleLevel, ConsoleSource, SourceLocation } from './console'
 
 /** The browser API the page-hook saw the request through. */
 export type PageHookApi = 'sendBeacon' | 'fetch' | 'xhr'
@@ -26,6 +27,18 @@ export interface PageRequestObserved {
   sentAt: number
   sourceUrl: string
   response?: PageResponse
+}
+
+/** One console call, uncaught exception or unhandled rejection; `pageUrl` is added by the bridge (SOURCE §13.1). */
+export interface ConsoleObserved extends SourceLocation {
+  type: 'CONSOLE_OBSERVED'
+  level: ConsoleLevel
+  source: ConsoleSource
+  message: string
+  args: string[]
+  stack?: string
+  timestamp: number
+  pageUrl: string
 }
 
 /** window.postMessage marker the bridge uses to hand the page-hook its private port. */

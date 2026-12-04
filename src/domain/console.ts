@@ -5,6 +5,9 @@ const KB = 1024
 /** Each serialised argument is clipped to this in the page-hook (SOURCE §4.2). */
 export const CONSOLE_ARG_LIMIT = 16 * KB
 
+/** At most this many arguments of one console call are kept (SOURCE §4.2). */
+export const MAX_CONSOLE_ARGS = 20
+
 /** A console argument as text: what a bug report would quote. Never throws. */
 export function serialiseArg(value: unknown): string {
   try {
@@ -32,17 +35,23 @@ function describe(value: unknown): string {
     default:
       return String(value)
   }
-  // Tag and shape checks, not instanceof: the value may come from another frame's realm.
-  if (Object.prototype.toString.call(value) === '[object Error]')
-    return describeError(value as Error)
+  // A shape check, not instanceof, for the same reason as isError.
+  if (isError(value)) return describeError(value)
   const element = value as Partial<Element>
   if (element.nodeType === 1 && typeof element.tagName === 'string')
     return `<${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}>`
   return toJson(value) ?? String(value)
 }
 
-function describeError({ name, message, stack }: Error) {
-  const head = `${name}: ${message}`
+/** A tag check, not instanceof: the value may come from another frame's realm. */
+export const isError = (value: unknown): value is Error =>
+  Object.prototype.toString.call(value) === '[object Error]'
+
+export const errorHead = ({ name, message }: Error) => `${name}: ${message}`
+
+function describeError(error: Error) {
+  const { stack } = error
+  const head = errorHead(error)
   if (!stack) return head
   // V8 starts the stack with the head already; other engines do not.
   return stack.startsWith(head) ? stack : `${head}\n${stack}`
