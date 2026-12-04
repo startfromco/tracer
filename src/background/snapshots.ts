@@ -23,6 +23,27 @@ function causeOf(err: unknown): SnapshotsUnavailable {
   return 'chrome_error'
 }
 
+/** Chrome will not debug a page holding a frame of another extension (e.g. a password-manager overlay). */
+const isOtherExtensionFrame = (err: unknown) =>
+  err instanceof Error && /chrome-extension:\/\/ URL of different extension/i.test(err.message)
+
+async function fullPagePng(tabId: number) {
+  const { data } = (await chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot', {
+    format: 'png',
+    fromSurface: true,
+    captureBeyondViewport: true,
+  })) as { data: string }
+  return data
+}
+
+/** Base64 PNG of the tab's visible area; undefined unless the tab is active, as captureVisibleTab needs. */
+async function visibleAreaPng(tabId: number) {
+  const { active, windowId } = await chrome.tabs.get(tabId)
+  if (!active) return undefined
+  const dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' })
+  return dataUrl.slice(dataUrl.indexOf(',') + 1)
+}
+
 /**
  * `visitAt` gives the tab's Page Visit at a time; `saved` hears of each Snapshot once it is stored;
  * `unavailable` hears once when a Recording's Snapshots stop for good.
@@ -35,8 +56,8 @@ export function createSnapshots(
   type Session = {
     recordingId: string
     scheduler: ReturnType<typeof createSnapshotScheduler<Route>>
-    /** Settles once the debugger is attached; a Snapshot waits for it. */
-    ready: Promise<void>
+    /** Settles once the debugger is attached: false when only the visible area can be captured. */
+    ready: Promise<boolean>
   }
   /** Tabs with a debugger session, by tab id. */
   const sessions = new Map<number, Session>()
@@ -54,17 +75,20 @@ export function createSnapshots(
     session.ready = (async () => {
       if (wait) await delay(wait)
       for (const retry of [...ATTACH_RETRY_MS, undefined]) {
-        if (!current()) return
+        if (!current()) return false
         try {
           await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
           // Stopped while attaching: let go again.
           if (!current()) chrome.debugger.detach({ tabId }).catch(() => {})
-          return
+          return true
         } catch (err) {
+          // shortcut: stays visible-area only for the Recording once the frame blocks every retry; re-try attach per Snapshot if users need full pages back.
+          if (retry === undefined && isOtherExtensionFrame(err)) return false
           if (retry === undefined) throw err
           await delay(retry)
         }
       }
+      return false
     })()
     session.ready.catch((err) => {
       if (!current()) return
@@ -102,13 +126,10 @@ export function createSnapshots(
     { recordingId, ready }: Session,
     { url, reportedAt }: Route,
   ) {
-    await ready
+    const fullPage = await ready
     const at = Date.now()
-    const { data } = (await chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot', {
-      format: 'png',
-      fromSurface: true,
-      captureBeyondViewport: true,
-    })) as { data: string }
+    const data = fullPage ? await fullPagePng(tabId) : await visibleAreaPng(tabId)
+    if (data === undefined) return
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
     const size = pngSize(bytes)
     if (!size) throw new Error('Page.captureScreenshot returned no PNG')
@@ -121,6 +142,7 @@ export function createSnapshots(
       at,
       ...(page && { page }),
       ...size,
+      ...(!fullPage && { visibleAreaOnly: true as const }),
       png: new Blob([bytes], { type: 'image/png' }),
     }
     await putSnapshot(snapshot)
@@ -145,7 +167,7 @@ export function createSnapshots(
             ),
           timers,
         ),
-        ready: Promise.resolve(),
+        ready: Promise.resolve(false),
       }
       sessions.set(tabId, session)
       connect(tabId, session)

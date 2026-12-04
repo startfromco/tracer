@@ -13,6 +13,8 @@ export interface Snapshot {
   page?: PageVisitRef
   width: number
   height: number
+  /** Another extension's frame blocked a full-page capture, so only the visible area was taken. */
+  visibleAreaOnly?: true
   png: Blob
 }
 

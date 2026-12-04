@@ -1164,6 +1164,49 @@ describe('Recordings', () => {
       expect(await getCapturedRequest(requestId)).toMatchObject({ recordingId: id })
     })
 
+    const extensionFrame = 'Cannot access a chrome-extension:// URL of different extension'
+
+    test("when another extension's frame blocks the debugger, an active tab gets a visible-area Snapshot", async () => {
+      await snapshotsOn(true)
+      fake.chrome.debugger.attach.mockRejectedValue(refuse(extensionFrame))
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      await vi.advanceTimersByTimeAsync(1500 + 500)
+      const [snapshot] = await snapshotsSaved(panel, id, 1)
+      expect(fake.chrome.tabs.captureVisibleTab).toHaveBeenCalledWith(1, { format: 'png' })
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+      expect(snapshot).toMatchObject({
+        url: 'https://shop.example.com/cart',
+        width: 800,
+        height: 2000,
+        visibleAreaOnly: true,
+      })
+      expect(await getRecording(id)).not.toHaveProperty('snapshotsUnavailable')
+    })
+
+    test('the visible-area fallback takes no Snapshot of a tab in the background', async () => {
+      await snapshotsOn(true)
+      fake.chrome.debugger.attach.mockRejectedValue(refuse(extensionFrame))
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START, 10_000)
+      fake.chrome.tabs.get.mockResolvedValue({
+        id: 5,
+        active: false,
+        windowId: 1,
+      } as chrome.tabs.Tab)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(fake.chrome.tabs.captureVisibleTab).not.toHaveBeenCalled()
+      expect(saves(panel)).toEqual([])
+    })
+
+    test('a full-page Snapshot is not marked visible area only', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      await vi.advanceTimersByTimeAsync(500)
+      expect((await snapshotsSaved(panel, id, 1))[0]).not.toHaveProperty('visibleAreaOnly')
+    })
+
     test('a detach from another tab or after Stop re-attaches nothing', async () => {
       await snapshotsOn(true)
       const panel = fake.connect(monitorPortName(5))

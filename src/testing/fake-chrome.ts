@@ -109,7 +109,16 @@ export function installFakeChrome() {
       sendMessage: vi.fn(async (_tabId: number, _message: unknown) => {}),
       get: vi.fn(
         async (tabId: number): Promise<chrome.tabs.Tab> =>
-          ({ id: tabId, url: 'https://shop.example.com/cart' }) as chrome.tabs.Tab,
+          ({
+            id: tabId,
+            url: 'https://shop.example.com/cart',
+            active: true,
+            windowId: 1,
+          }) as chrome.tabs.Tab,
+      ),
+      captureVisibleTab: vi.fn(
+        async (_windowId: number, _options: chrome.extensionTypes.ImageDetails) =>
+          `data:image/png;base64,${FAKE_PNG}`,
       ),
       onUpdated: new FakeEvent(),
       onRemoved: new FakeEvent(),
