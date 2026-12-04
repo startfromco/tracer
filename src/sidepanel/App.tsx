@@ -14,6 +14,7 @@ import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
+import { focusModeMessage } from '../domain/focus-mode'
 import {
   groupHistory,
   isSnapshotItem,
@@ -267,6 +268,11 @@ export function App({ tabId }: { tabId: number }) {
         )
       } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
       else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
+      else if (message.type === 'FOCUS_MODE_ENGAGED') {
+        const text = focusModeMessage(message)
+        if (message.failed.length > 0) toast.warning(text)
+        else toast(text)
+      }
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
     let queue = Promise.all([
@@ -479,6 +485,7 @@ export function App({ tabId }: { tabId: number }) {
                   // The background checks the URL again at Start, so an unread one blocks nothing.
                   blockedReason={tabUrl === undefined ? undefined : recordBlockedReason(tabUrl)}
                   recordSnapshots={recordingSettings?.snapshots ?? false}
+                  focusMode={recordingSettings?.focusMode ?? false}
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}
