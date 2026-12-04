@@ -201,3 +201,17 @@ test('the Analytics Comparison puts the parameters pinned in the panel on top', 
   expect(first?.getAttribute('data-key')).toBe('pageName')
   expect(first?.querySelector('th')?.textContent).toContain('Pinned')
 })
+
+test('Include credentials shows only while the Timeline is chosen', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('saved-hit', 1_000))
+  render(<App tabId={3} />)
+  await openTimeline()
+  const dialog = openExport()
+  for (const format of [/Analytics Data/, /Analytics Comparison/]) {
+    fireEvent.click(within(dialog).getByRole('radio', { name: format }))
+    expect(within(dialog).queryByRole('switch', { name: 'Include credentials' })).toBeNull()
+  }
+  fireEvent.click(within(dialog).getByRole('radio', { name: /Timeline/ }))
+  within(dialog).getByRole('switch', { name: 'Include credentials' })
+})

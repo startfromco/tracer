@@ -113,24 +113,26 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
           </span>
         </RadioGroup.Item>
       </RadioGroup.Root>
-      <div className="flex items-center gap-2 border-t pt-2">
-        <div className="flex-1">
-          <p id="export-credentials" className="font-semibold">
-            Include credentials
-          </p>
-          <p className="text-muted-foreground">
-            Off hides cookie, auth, token and session header values.
-          </p>
+      {format === 'timeline' && (
+        <div className="flex items-center gap-2 border-t pt-2">
+          <div className="flex-1">
+            <p id="export-credentials" className="font-semibold">
+              Include credentials
+            </p>
+            <p className="text-muted-foreground">
+              Off hides cookie, auth, token and session header values.
+            </p>
+          </div>
+          <Switch.Root
+            checked={includeCredentials}
+            onCheckedChange={setIncludeCredentials}
+            aria-labelledby="export-credentials"
+            className="h-4 w-7 shrink-0 bg-input p-0.5 data-[state=checked]:bg-primary"
+          >
+            <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
+          </Switch.Root>
         </div>
-        <Switch.Root
-          checked={includeCredentials}
-          onCheckedChange={setIncludeCredentials}
-          aria-labelledby="export-credentials"
-          className="h-4 w-7 shrink-0 bg-input p-0.5 data-[state=checked]:bg-primary"
-        >
-          <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
-        </Switch.Root>
-      </div>
+      )}
       {failed && (
         <p role="alert" className="text-xs text-destructive">
           Couldn't export the Recording.
