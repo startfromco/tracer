@@ -1,6 +1,6 @@
 // Snapshots during a Recording (SOURCE §11.3, ADR-0003). The one owner of chrome.debugger sessions.
 import type { PageVisitRef } from '../domain/page-visits'
-import type { Recording } from '../domain/recording'
+import type { Recording, SnapshotsUnavailable } from '../domain/recording'
 import { pngSize, ROUTE_CLOCK_SKEW_MS, type Snapshot } from '../domain/snapshot'
 import { createSnapshotScheduler } from '../domain/snapshot-scheduler'
 import { putSnapshot } from '../storage/db'
@@ -13,10 +13,22 @@ const ATTACH_RETRY_MS = [250, 500, 750]
 /** The top-level URL a Snapshot waits to take, and when it was reported. */
 type Route = { url: string; reportedAt: number }
 
-/** `visitAt` gives the tab's Page Visit at a time; `saved` hears of each Snapshot once it is stored. */
+/** Sorts a failed attach by Chrome's error message. */
+function causeOf(err: unknown): SnapshotsUnavailable {
+  const message = err instanceof Error ? err.message : String(err)
+  if (/already attached/i.test(message)) return 'debugger_attached'
+  if (/cannot (access|attach)/i.test(message)) return 'restricted_page'
+  return 'chrome_error'
+}
+
+/**
+ * `visitAt` gives the tab's Page Visit at a time; `saved` hears of each Snapshot once it is stored;
+ * `unavailable` hears once when a Recording's Snapshots stop for good.
+ */
 export function createSnapshots(
   visitAt: (tabId: number, at: number) => Promise<PageVisitRef | undefined>,
   saved: (snapshot: Snapshot) => void,
+  unavailable: (recordingId: string, cause: SnapshotsUnavailable) => void,
 ) {
   /** Tabs with a debugger session, by tab id. */
   const sessions = new Map<
@@ -76,7 +88,8 @@ export function createSnapshots(
         if (!(await readRecordingSettings()).snapshots) return
         await attach(tabId)
       } catch (err) {
-        return console.error('Snapshots unavailable', err)
+        console.error('Snapshots unavailable', err)
+        return unavailable(recordingId, causeOf(err))
       }
       const scheduler = createSnapshotScheduler<Route>(
         (route) =>

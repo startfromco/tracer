@@ -1088,6 +1088,39 @@ describe('Recordings', () => {
       expect(await snapshotsSaved(panel, id, 1)).toHaveLength(1)
     })
 
+    test.each([
+      ['Another debugger is already attached to the tab with id: 5.', 'debugger_attached'],
+      ['Cannot access a chrome:// URL', 'restricted_page'],
+      ['Cannot attach to this target.', 'restricted_page'],
+      ['Something went wrong', 'chrome_error'],
+    ])(
+      'when attach keeps failing with "%s" the Recording stores %s and keeps recording',
+      async (message, cause) => {
+        await snapshotsOn(true)
+        await savePattern('g/collect')
+        fake.chrome.debugger.attach.mockRejectedValue(refuse(message))
+        const panel = fake.connect(monitorPortName(5))
+        const { id } = await send(panel, START, 10_000)
+        await vi.advanceTimersByTimeAsync(1500)
+        await until(() => changes(panel).length === 2)
+        expect(changes(panel)).toEqual([
+          { type: 'RECORDING_CHANGED', id },
+          { type: 'RECORDING_CHANGED', id },
+        ])
+        expect(await getRecording(id)).toMatchObject({ snapshotsUnavailable: cause })
+        expect((await getRecording(id))?.stoppedAt).toBeUndefined()
+        observe({ ...request(5, 'https://a.com/g/collect?v=2'), timeStamp: 10_000 })
+        await until(() => captured(panel).length === 1)
+        const [{ id: requestId }] = captured(panel) as { id: string }[]
+        expect(await getCapturedRequest(requestId)).toMatchObject({ recordingId: id })
+        expect(await send(panel, STOP, 20_000)).toEqual({ type: 'RECORDING_CHANGED', id })
+        expect(await getRecording(id)).toMatchObject({
+          snapshotsUnavailable: cause,
+          stoppedAt: 20_000,
+        })
+      },
+    )
+
     test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
       const panel = fake.connect(monitorPortName(5))
       await send(panel, START)

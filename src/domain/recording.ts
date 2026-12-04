@@ -9,6 +9,18 @@ export function recordingName(url: string, startedAt: number): string {
   return `${new URL(url).hostname} – ${date}, ${time}`
 }
 
+/** Why Snapshots stopped for the rest of a Recording (SOURCE §11.3). */
+export const SNAPSHOTS_UNAVAILABLE = [
+  /** The user cancelled Chrome's debugging bar. */
+  'canceled_by_user',
+  /** DevTools or another debugger is attached to the tab. */
+  'debugger_attached',
+  /** Chrome does not let extensions debug the page. */
+  'restricted_page',
+  'chrome_error',
+] as const
+export type SnapshotsUnavailable = (typeof SNAPSHOTS_UNAVAILABLE)[number]
+
 /** A user-started, user-stopped journey on one Monitored Tab (GLOSSARY). Stored in `recordings`; never renamed. */
 export interface Recording {
   id: string
@@ -20,6 +32,8 @@ export interface Recording {
   startedAt: number
   /** Absent while the Recording is active. */
   stoppedAt?: number
+  /** Set once Snapshots stop working; requests are still recorded. */
+  snapshotsUnavailable?: SnapshotsUnavailable
 }
 
 const WEB_STORE = /^https:\/\/(chromewebstore\.google\.com\/|chrome\.google\.com\/webstore)/
@@ -51,6 +65,8 @@ export function isRecording(value: unknown): value is Recording {
     ['id', 'url', 'name'].every((key) => typeof record[key] === 'string') &&
     typeof record.tabId === 'number' &&
     typeof record.startedAt === 'number' &&
-    (record.stoppedAt === undefined || typeof record.stoppedAt === 'number')
+    (record.stoppedAt === undefined || typeof record.stoppedAt === 'number') &&
+    (record.snapshotsUnavailable === undefined ||
+      SNAPSHOTS_UNAVAILABLE.includes(record.snapshotsUnavailable as SnapshotsUnavailable))
   )
 }

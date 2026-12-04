@@ -179,6 +179,15 @@ export function startBackground(): void {
   const snapshots = createSnapshots(
     async (tabId, at) => visitAt(await landings, tabId, at),
     ({ id, recordingId }) => tellAll({ type: 'SNAPSHOT_SAVED', id, recordingId }),
+    (id, snapshotsUnavailable) => {
+      const at = recordings.findIndex((recording) => recording.id === id)
+      if (at < 0) return
+      recordings[at] = { ...recordings[at], snapshotsUnavailable }
+      putRecording(recordings[at]).then(
+        () => tellAll({ type: 'RECORDING_CHANGED', id }),
+        (err) => console.error('saving why Snapshots stopped failed', err),
+      )
+    },
   )
   const workerStartedAt = Date.now()
   // A restarted worker resumes open Recordings whose tab still exists (SOURCE.md §11.1).
