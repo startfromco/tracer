@@ -140,3 +140,11 @@ test('a timeline interleaves Snapshots with requests by time, inside their Page 
   expect(sections[1].requests.map((item) => item.id)).toEqual(['s2'])
   expect(sections[1].visit).toMatchObject({ analytics: 0, api: 0, startedAt: shotCart.at })
 })
+
+test('a timeline keeps a Page Visit that spans midnight in one section', () => {
+  const before = request('2026-11-20T23:59:58', ['v1', 'https://shop.com/'], 'page_view')
+  const after = request('2026-11-21T00:00:02', ['v1', 'https://shop.com/'])
+  const sections = timelineSections([after, before])
+  expect(sections).toHaveLength(1)
+  expect(sections[0].requests.map((item) => item.id)).toEqual([before.id, after.id])
+})

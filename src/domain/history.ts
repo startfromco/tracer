@@ -38,11 +38,12 @@ export interface HistorySection<T> {
 
 /**
  * Groups requests by local day, then Page Visit; everything newest first. Only `shown` requests
- * are listed, but a Page Visit's start and counts come from all of them.
+ * are listed, but a Page Visit's start and counts come from all of them. Without `now`, one
+ * unlabelled day holds everything.
  */
 export function groupHistory<T extends CapturedRequest | SnapshotItem>(
   requests: T[],
-  now: number,
+  now: number | undefined,
   shown: (request: T) => boolean = () => true,
 ): HistoryDay<T>[] {
   const newest = [...requests].sort((a, b) => b.sentAt - a.sentAt)
@@ -51,7 +52,7 @@ export function groupHistory<T extends CapturedRequest | SnapshotItem>(
 
   const days = new Map<string, HistoryDay<T>>()
   for (const request of newest) {
-    const label = dayLabel(request.sentAt, now)
+    const label = now === undefined ? '' : dayLabel(request.sentAt, now)
     const day = days.get(label) ?? { label, sections: [] }
     days.set(label, day)
     const key = `${label}|${request.page?.visitId ?? ''}`
@@ -108,7 +109,7 @@ export const timelineSections = <T extends CapturedRequest>(
         page: snapshot.page,
       })),
     ],
-    0,
+    undefined,
   )
     .flatMap((day) => day.sections)
     .reverse()
