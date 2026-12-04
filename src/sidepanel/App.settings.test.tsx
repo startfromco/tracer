@@ -13,9 +13,11 @@ window.matchMedia = (query: string) =>
     removeEventListener: () => {},
   }) as unknown as MediaQueryList
 
+let fake: ReturnType<typeof installFakeChrome>['chrome']
+
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()
-  installFakeChrome()
+  fake = installFakeChrome().chrome
   localStorage.clear()
 })
 
@@ -94,7 +96,7 @@ test('turning Focus Mode on asks for its permissions in the click, then stores i
 })
 
 test('denying the permissions explains why and leaves Focus Mode off', async () => {
-  vi.mocked(chrome.permissions.request).mockResolvedValue(false)
+  fake.permissions.request.mockResolvedValue(false)
   render(<App tabId={3} />)
   fireEvent.click(settingsButton())
   await vi.waitFor(() => expect(focusMode().hasAttribute('disabled')).toBe(false))
@@ -115,7 +117,7 @@ const extension = (info: Partial<chrome.management.ExtensionInfo>) =>
   }) as chrome.management.ExtensionInfo
 
 test('with Focus Mode on, Settings lists the enabled extensions it may turn off, alphabetically', async () => {
-  vi.mocked(chrome.management.getAll).mockResolvedValue([
+  fake.management.getAll.mockResolvedValue([
     extension({ id: 'pw', name: 'Passwords' }),
     extension({ id: 'tracer-test-id', name: 'Tracer' }),
     extension({ id: 'ad', name: 'Ad Blocker' }),
@@ -137,7 +139,7 @@ test('with Focus Mode on, Settings lists the enabled extensions it may turn off,
 })
 
 test('a checked extension is stored as excluded; turning Focus Mode off hides the list and keeps it', async () => {
-  vi.mocked(chrome.management.getAll).mockResolvedValue([
+  fake.management.getAll.mockResolvedValue([
     extension({ id: 'pw', name: 'Passwords' }),
     extension({ id: 'ad', name: 'Ad Blocker' }),
   ])
