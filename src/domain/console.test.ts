@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CONSOLE_ARG_LIMIT, serialiseArg } from './console'
+import { CONSOLE_ARG_LIMIT, serialiseArg, topFrame } from './console'
 
 test.each([
   [null, 'null'],
@@ -53,4 +53,37 @@ test('a BigInt inside an object does not throw', () => {
 test('each serialised string is clipped to 16 KB', () => {
   expect(serialiseArg('x'.repeat(20_000))).toHaveLength(CONSOLE_ARG_LIMIT)
   expect(CONSOLE_ARG_LIMIT).toBe(16 * 1024)
+})
+
+test('the top frame that is not an extension frame gives the source location', () => {
+  const stack = [
+    'Error',
+    '    at console.error (chrome-extension://abc/page-hook.js:3:9)',
+    '    at track (https://a.com/app.js:10:5)',
+    '    at https://a.com/main.js:2:1',
+  ].join('\n')
+  expect(topFrame(stack)).toEqual({
+    sourceUrl: 'https://a.com/app.js',
+    lineNumber: 10,
+    columnNumber: 5,
+  })
+})
+
+test('Firefox-style frames and anonymous frames are read too', () => {
+  expect(topFrame('track@https://a.com/app.js:7:3')).toEqual({
+    sourceUrl: 'https://a.com/app.js',
+    lineNumber: 7,
+    columnNumber: 3,
+  })
+  expect(topFrame('Error\n    at https://a.com/main.js:2:1')).toEqual({
+    sourceUrl: 'https://a.com/main.js',
+    lineNumber: 2,
+    columnNumber: 1,
+  })
+})
+
+test('a stack with only extension frames, or none, gives no location', () => {
+  expect(topFrame('Error\n    at f (chrome-extension://abc/x.js:1:1)')).toEqual({})
+  expect(topFrame(undefined)).toEqual({})
+  expect(topFrame('Error: no frames')).toEqual({})
 })

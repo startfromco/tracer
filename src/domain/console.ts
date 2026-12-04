@@ -65,3 +65,22 @@ function toJson(value: object): string | undefined {
     2,
   )
 }
+
+export interface SourceLocation {
+  sourceUrl?: string
+  lineNumber?: number
+  columnNumber?: number
+}
+
+// `at fn (url:line:col)`, `at url:line:col` (V8) or `fn@url:line:col` (Firefox, Safari).
+const FRAME = /(?:\(|@|at )([^\s()@]+):(\d+):(\d+)\)?$/
+
+/** Where the top frame of `stack` outside any extension is, or nothing if none is. */
+export function topFrame(stack: string | undefined): SourceLocation {
+  for (const line of stack?.split('\n') ?? []) {
+    const match = FRAME.exec(line.trim())
+    if (!match || match[1].startsWith('chrome-extension://')) continue
+    return { sourceUrl: match[1], lineNumber: Number(match[2]), columnNumber: Number(match[3]) }
+  }
+  return {}
+}
