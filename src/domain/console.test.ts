@@ -3,9 +3,14 @@ import {
   addConsoleEntry,
   CONSOLE_ARG_LIMIT,
   type ConsoleBuffer,
+  type ConsoleEntry,
+  consoleEntryMatches,
+  consoleEntryText,
+  isExpandable,
   MAX_CONSOLE_ENTRIES,
   type NewConsoleEntry,
   serialiseArg,
+  shortLocation,
   topFrame,
 } from './console'
 
@@ -155,4 +160,80 @@ test('past 500 entries the oldest is dropped and the buffer marked truncated', (
   expect(buffer.entries[0].id).toBe('e1')
   expect(buffer.entries.at(-1)?.id).toBe('e500')
   expect(buffer.truncated).toBe(true)
+})
+
+const kept = (change: Partial<ConsoleEntry> = {}): ConsoleEntry => ({
+  ...observed('a'),
+  count: 1,
+  lastTimestamp: 1000,
+  ...change,
+})
+
+test.each<[string, Partial<ConsoleEntry>]>([
+  ['the message', { message: 'Cart FAILED' }],
+  ['the stack', { stack: 'at failed (x.js:1:1)' }],
+  ['the source URL', { sourceUrl: 'https://cdn.com/failed.js' }],
+  ['the page URL', { pageUrl: 'https://a.com/failed' }],
+  ['an argument', { args: ['x', '{"state":"Failed"}'] }],
+])('search finds a word case-insensitively in %s', (_, change) => {
+  expect(consoleEntryMatches(kept(change), 'failed')).toBe(true)
+  expect(consoleEntryMatches(kept(), 'failed')).toBe(false)
+})
+
+test('a blank search matches everything', () => {
+  expect(consoleEntryMatches(kept(), '  ')).toBe(true)
+})
+
+test.each([
+  ['https://a.com/js/app.js?v=3#x', 12, 'app.js:12'],
+  ['https://a.com/', 4, 'a.com:4'],
+  ['not a url', 4, 'not a url:4'],
+])('the short location of %s line %d is %s', (sourceUrl, lineNumber, expected) => {
+  expect(shortLocation(kept({ sourceUrl, lineNumber }))).toBe(expected)
+})
+
+test('no source URL, no short location', () => {
+  expect(shortLocation(kept({ sourceUrl: undefined }))).toBeUndefined()
+})
+
+test.each<[string, Partial<ConsoleEntry>, boolean]>([
+  ['a short plain message', {}, false],
+  ['a stack', { stack: 'Error: x' }, true],
+  ['several arguments', { args: ['a', 'b'] }, true],
+  ['a source URL', { sourceUrl: 'https://a.com/x.js' }, true],
+  ['a newline', { message: 'a\nb' }, true],
+  ['121 characters', { message: 'x'.repeat(121) }, true],
+  ['120 characters', { message: 'x'.repeat(120) }, false],
+])('an entry with %s expands: %s', (_, change, expected) => {
+  expect(isExpandable(kept({ sourceUrl: undefined, ...change }))).toBe(expected)
+})
+
+test('the copied text is the header, message, arguments, source, page URL and stack', () => {
+  const text = consoleEntryText(
+    kept({
+      level: 'warn',
+      message: 'low stock 3',
+      args: ['low stock', '3'],
+      stack: 'Error: low\n    at f (https://a.com/app.js:1:2)',
+      count: 4,
+    }),
+  )
+  expect(text).toBe(
+    [
+      '[WARN] 1970-01-01T00:00:01.000Z (×4)',
+      'low stock 3',
+      'Arguments:',
+      'low stock',
+      '3',
+      'Source: https://a.com/app.js:1:2',
+      'Page: https://a.com/',
+      'Error: low',
+      '    at f (https://a.com/app.js:1:2)',
+    ].join('\n'),
+  )
+})
+
+test('a single entry leaves out the count, a lone argument and what it does not have', () => {
+  const text = consoleEntryText(kept({ sourceUrl: undefined }))
+  expect(text).toBe('[ERROR] 1970-01-01T00:00:01.000Z\nboom\nPage: https://a.com/')
 })
