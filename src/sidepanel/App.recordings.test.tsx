@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { BackgroundMessage } from '../domain/messages'
 import type { Recording } from '../domain/recording'
-import { putCapturedRequest, putRecording } from '../storage/db'
+import { putCapturedRequest, putRecording, putSnapshot } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { App } from './App'
 
@@ -83,7 +83,7 @@ test('idle, the Recordings tab offers Record journey with a red dot and says wha
   expect(dot?.style.borderRadius).toBe('50%')
   fireEvent.focus(record())
   expect((await screen.findByRole('tooltip')).textContent).toBe(
-    'Saves every request that matches your patterns on this tab until you stop.',
+    'Saves every request that matches your patterns on this tab until you stop. Snapshots are off.',
   )
   fireEvent.click(record())
   expect(commands()).toEqual([{ type: 'START_RECORDING' }])
@@ -153,6 +153,26 @@ test('Recordings group by day under sticky headers, rows showing time, host, dur
     '14:05shop.example.com38s · 2 requests · 0 snapshots',
     '09:30b.com2m 5s · 0 requests · 1 snapshot',
   ])
+})
+
+test('a Recording row counts each Snapshot as SNAPSHOT_SAVED announces it', async () => {
+  render(<App tabId={3} />)
+  openRecordings()
+  await changed(recording)
+  const snapshot = (id: string) => ({
+    id,
+    recordingId: 'rec1',
+    url: 'https://shop.example.com/',
+    at: recording.startedAt,
+    width: 800,
+    height: 2000,
+    png: new Blob(),
+  })
+  await putSnapshot(snapshot('s1'))
+  await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's1', recordingId: 'rec1' })
+  // Announced twice, counted once.
+  await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's1', recordingId: 'rec1' })
+  expect(rows()[0]).toContain('0 requests · 1 snapshot')
 })
 
 test('an active Recording shows a live icon and Recording…, and the list follows RECORDING_CHANGED', async () => {

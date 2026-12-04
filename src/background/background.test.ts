@@ -1,3 +1,5 @@
+// @vitest-environment node
+// A service worker has no DOM; node also gives IndexedDB a Blob it can clone.
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -9,10 +11,11 @@ import {
   getCapturedRequest,
   getRecording,
   listRecordings,
+  listSnapshots,
   putCapturedRequest,
   putRecording,
 } from '../storage/db'
-import { EXTENSION_ID, type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { EXTENSION_ID, FAKE_PNG, type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { startBackground } from './background'
 
 let fake: ReturnType<typeof installFakeChrome>
@@ -902,6 +905,173 @@ describe('Recordings', () => {
     const { id } = await command(panel, START, 1000)
     fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?v=2'))
     expect(inFlight(panel)).toEqual([expect.objectContaining({ recordingId: id })])
+  })
+
+  describe('Snapshots', () => {
+    const snapshotsOn = (snapshots: boolean) =>
+      chrome.storage.local.set({ recordingSettings: { snapshots } })
+    const tab5 = { tabId: 5 }
+    const saves = (panel: FakePort) =>
+      panel.peer.sent.filter(
+        (message) => (message as { type: string }).type === 'SNAPSHOT_SAVED',
+      ) as { id: string; recordingId: string }[]
+    /** Waits without moving fake time, which vi.waitFor would. */
+    async function until(done: () => boolean) {
+      for (let turns = 0; !done(); turns++) {
+        if (turns > 1000) throw new Error('timed out')
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+    }
+    /** Sends `message` at `now` and waits for the background's answer. */
+    async function send(panel: FakePort, message: unknown, now = 10_000) {
+      vi.spyOn(Date, 'now').mockReturnValue(now)
+      const before = changes(panel).length
+      panel.postMessage(message)
+      await until(() => changes(panel).length > before)
+      return changes(panel).at(-1) as { id: string }
+    }
+    /** Waits for `count` SNAPSHOT_SAVED in all, then gives the Recording's Snapshots. */
+    async function snapshotsSaved(panel: FakePort, recordingId: string, count: number) {
+      await until(() => saves(panel).length >= count)
+      expect(saves(panel)).toHaveLength(count)
+      return listSnapshots(recordingId)
+    }
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => vi.useRealTimers())
+
+    test('with Record Snapshots off, the debugger is never attached', async () => {
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START)
+      await send(panel, STOP)
+      vi.advanceTimersByTime(10_000)
+      expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()
+    })
+
+    test('Start attaches the debugger to the tab and Stop detaches it', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START)
+      expect(fake.chrome.debugger.attach).toHaveBeenCalledWith(tab5, '1.3')
+      await send(panel, STOP)
+      expect(fake.chrome.debugger.detach).toHaveBeenCalledWith(tab5)
+    })
+
+    test('Start takes a full-page Snapshot once the tab settles, saves it and tells every panel', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      const { id } = await send(panel, START, 10_000)
+      vi.advanceTimersByTime(499)
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(fake.chrome.debugger.sendCommand).toHaveBeenCalledWith(
+        tab5,
+        'Page.captureScreenshot',
+        {
+          format: 'png',
+          fromSurface: true,
+          captureBeyondViewport: true,
+        },
+      )
+      const [snapshot] = await snapshotsSaved(panel, id, 1)
+      expect(saves(other)).toEqual([{ type: 'SNAPSHOT_SAVED', id: snapshot.id, recordingId: id }])
+      expect(snapshot).toMatchObject({
+        recordingId: id,
+        url: 'https://shop.example.com/cart',
+        at: 10_000,
+        width: 800,
+        height: 2000,
+      })
+      const png = new Uint8Array(await snapshot.png.arrayBuffer())
+      expect(btoa(String.fromCharCode(...png))).toBe(FAKE_PNG)
+      expect(snapshot.png.type).toBe('image/png')
+    })
+
+    /** The bridge reports every top-level load and Route change of tab 5 this way. */
+    const routeChanged = (url: string, at: number, frameId = 0) =>
+      fake.chrome.runtime.onMessage.dispatch(
+        { type: 'ROUTE_CHANGED', url, at },
+        { id: EXTENSION_ID, url, tab: { id: 5 }, frameId },
+        vi.fn(),
+      )
+
+    test('each top-level load or Route change takes a Snapshot in its Page Visit', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      vi.advanceTimersByTime(500)
+      await snapshotsSaved(panel, id, 1)
+      vi.spyOn(Date, 'now').mockReturnValue(11_000)
+      // The page's clock runs a little ahead of the background's.
+      routeChanged('https://shop.example.com/checkout', 11_200)
+      routeChanged('https://ads.example.com/frame', 11_000, 3)
+      vi.advanceTimersByTime(500)
+      const [, checkout] = await snapshotsSaved(panel, id, 2)
+      expect(checkout).toMatchObject({
+        url: 'https://shop.example.com/checkout',
+        at: 11_000,
+        page: { visitId: expect.any(String), url: 'https://shop.example.com/checkout' },
+      })
+    })
+
+    test('a Route change reported more than 60 s off the background clock is ignored', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 100_000)
+      vi.advanceTimersByTime(500)
+      await snapshotsSaved(panel, id, 1)
+      routeChanged('https://shop.example.com/old', 39_999)
+      routeChanged('https://shop.example.com/future', 160_001)
+      vi.advanceTimersByTime(10_000)
+      vi.spyOn(Date, 'now').mockReturnValue(101_000)
+      routeChanged('https://shop.example.com/now', 161_000)
+      vi.advanceTimersByTime(500)
+      expect((await snapshotsSaved(panel, id, 2)).map(({ url }) => url)).toEqual([
+        'https://shop.example.com/cart',
+        'https://shop.example.com/now',
+      ])
+    })
+
+    test('a newer Route replaces the Snapshot still waiting for in-flight requests', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START, 10_000)
+      vi.advanceTimersByTime(500)
+      await snapshotsSaved(panel, id, 1)
+      const slow = request(5, 'https://cdn.example.com/app.js')
+      fake.chrome.webRequest.onBeforeRequest.dispatch(slow)
+      vi.spyOn(Date, 'now').mockReturnValue(12_000)
+      routeChanged('https://shop.example.com/a', 11_000)
+      vi.advanceTimersByTime(1000)
+      routeChanged('https://shop.example.com/b', 12_000)
+      vi.advanceTimersByTime(1000)
+      expect(fake.chrome.debugger.sendCommand).toHaveBeenCalledTimes(1)
+      fake.chrome.webRequest.onCompleted.dispatch({ ...slow, statusCode: 200 })
+      vi.advanceTimersByTime(500)
+      const shots = await snapshotsSaved(panel, id, 2)
+      expect(shots.map(({ url }) => url)).toEqual([
+        'https://shop.example.com/cart',
+        'https://shop.example.com/b',
+      ])
+    })
+
+    test('Stop drops a waiting Snapshot', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START)
+      await send(panel, STOP)
+      vi.advanceTimersByTime(10_000)
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+    })
+
+    test('the setting is read at Start: turning it on mid-Recording changes nothing', async () => {
+      const panel = fake.connect(monitorPortName(5))
+      await send(panel, START)
+      await snapshotsOn(true)
+      vi.advanceTimersByTime(10_000)
+      expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()
+    })
   })
 
   describe('after a service-worker restart', () => {

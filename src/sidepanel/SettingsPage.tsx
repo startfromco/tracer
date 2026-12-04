@@ -1,0 +1,60 @@
+import { Switch } from 'radix-ui'
+import { useEffect, useState } from 'react'
+import {
+  onRecordingSettingsChanged,
+  type RecordingSettings,
+  readRecordingSettings,
+  saveRecordingSettings,
+} from '../storage/recording-settings'
+import { SecondaryView } from './SecondaryView'
+
+/** The stored Recording settings, following changes from any panel; undefined until read. */
+export function useRecordingSettings(): RecordingSettings | undefined {
+  const [settings, setSettings] = useState<RecordingSettings>()
+  useEffect(() => {
+    let changed = false
+    const stop = onRecordingSettingsChanged((next) => {
+      changed = true
+      setSettings(next)
+    })
+    void readRecordingSettings().then((initial) => {
+      if (!changed) setSettings(initial)
+    })
+    return stop
+  }, [])
+  return settings
+}
+
+/** Settings (SOURCE §14.1): for now only the Recording card with Record Snapshots. */
+export function SettingsPage({ onBack }: { onBack: () => void }) {
+  const settings = useRecordingSettings()
+  return (
+    <SecondaryView title="Settings" onBack={onBack}>
+      <section aria-labelledby="settings-recording" className="border p-3">
+        <h2 id="settings-recording" className="font-semibold">
+          Recording
+        </h2>
+        <p className="text-muted-foreground">Changes apply to Recordings you start afterwards.</p>
+        <div className="mt-2 flex items-center gap-2 border-t pt-2">
+          <div className="flex-1">
+            <p id="settings-snapshots" className="font-semibold">
+              Record Snapshots
+            </p>
+            <p className="text-muted-foreground">
+              Saves a full-page image when a Recording starts and on each new page.
+            </p>
+          </div>
+          <Switch.Root
+            checked={settings?.snapshots ?? false}
+            disabled={!settings}
+            onCheckedChange={(snapshots) => void saveRecordingSettings({ snapshots })}
+            aria-labelledby="settings-snapshots"
+            className="h-4 w-7 shrink-0 bg-input p-0.5 data-[state=checked]:bg-primary"
+          >
+            <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
+          </Switch.Root>
+        </div>
+      </section>
+    </SecondaryView>
+  )
+}

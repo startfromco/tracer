@@ -2,8 +2,9 @@ import { type DBSchema, openDB } from 'idb'
 import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
 import { isRecording, type Recording } from '../domain/recording'
 import type { SnapshotRef } from '../domain/recording-list'
+import type { Snapshot } from '../domain/snapshot'
 
-// Layout decided in #7. Snapshots stay `unknown` until their ticket.
+// Layout decided in #7.
 interface TracerDb extends DBSchema {
   'captured-requests': {
     key: string
@@ -11,7 +12,7 @@ interface TracerDb extends DBSchema {
     indexes: { 'by-sentAt': number; 'by-recordingId': string }
   }
   recordings: { key: string; value: Recording }
-  snapshots: { key: string; value: unknown; indexes: { 'by-recordingId': string } }
+  snapshots: { key: string; value: Snapshot; indexes: { 'by-recordingId': string } }
 }
 
 function openTracerDb() {
@@ -93,6 +94,21 @@ export async function listRecordings(): Promise<Recording[]> {
   return records.filter(isRecording).sort((a, b) => b.startedAt - a.startedAt)
 }
 
+/** Only the background calls this (ADR-0007). */
+export async function putSnapshot(snapshot: Snapshot): Promise<void> {
+  const db = await openTracerDb()
+  await db.put('snapshots', snapshot)
+  db.close()
+}
+
+/** A Recording's Snapshots, oldest first. */
+export async function listSnapshots(recordingId: string): Promise<Snapshot[]> {
+  const db = await openTracerDb()
+  const snapshots = await db.getAllFromIndex('snapshots', 'by-recordingId', recordingId)
+  db.close()
+  return snapshots.sort((a, b) => a.at - b.at)
+}
+
 /** Every request inside a Recording; malformed records are skipped. */
 export async function listRecordedRequests(): Promise<CapturedRequest[]> {
   const db = await openTracerDb()
@@ -104,7 +120,7 @@ export async function listRecordedRequests(): Promise<CapturedRequest[]> {
 /** Each Snapshot's Recording id and URL, all the Recordings list needs; records without a Recording id are skipped. */
 export async function listSnapshotRefs(): Promise<SnapshotRef[]> {
   const db = await openTracerDb()
-  const records = (await db.getAll('snapshots')) as Record<string, unknown>[]
+  const records = (await db.getAll('snapshots')) as unknown as Record<string, unknown>[]
   db.close()
   return records.flatMap(({ recordingId, url }) =>
     typeof recordingId === 'string'

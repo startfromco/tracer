@@ -1,8 +1,11 @@
+// @vitest-environment node
+// A service worker has no DOM; node also gives IndexedDB a Blob it can clone.
 import 'fake-indexeddb/auto'
 import { openDB } from 'idb'
 import { expect, test } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { Recording } from '../domain/recording'
+import type { Snapshot } from '../domain/snapshot'
 import {
   getCapturedRequest,
   getRecording,
@@ -10,8 +13,10 @@ import {
   listRecordedRequests,
   listRecordings,
   listSnapshotRefs,
+  listSnapshots,
   putCapturedRequest,
   putRecording,
+  putSnapshot,
 } from './db'
 
 const request: CapturedRequest = {
@@ -87,6 +92,26 @@ test('Recordings list newest start first, skipping malformed records', async () 
   db.close()
   expect((await listRecordings()).map(({ id }) => id)).toEqual(['rec2', 'rec1'])
   expect(await getRecording('broken')).toBeUndefined()
+})
+
+test('Snapshots read back by Recording, oldest first, with their PNG', async () => {
+  const snapshot = (id: string, recordingId: string, at: number): Snapshot => ({
+    id,
+    recordingId,
+    url: 'https://shop.example.com/',
+    at,
+    page: { visitId: 'v1', url: 'https://shop.example.com/' },
+    width: 1280,
+    height: 3417,
+    png: new Blob([new Uint8Array([0x89, 0x50])], { type: 'image/png' }),
+  })
+  await putSnapshot(snapshot('s2', 'rec1', 2000))
+  await putSnapshot(snapshot('s1', 'rec1', 1000))
+  await putSnapshot(snapshot('s3', 'rec2', 1500))
+  const saved = await listSnapshots('rec1')
+  expect(saved.map(({ id }) => id)).toEqual(['s1', 's2'])
+  expect(saved[0]).toMatchObject({ width: 1280, height: 3417, page: { visitId: 'v1' } })
+  expect(new Uint8Array(await saved[0].png.arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50]))
 })
 
 test('recorded requests list only those with a Recording, skipping malformed ones', async () => {
