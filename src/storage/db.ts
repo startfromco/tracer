@@ -77,6 +77,23 @@ export async function putRecording(recording: Recording): Promise<void> {
   db.close()
 }
 
+/** Only the background calls this (ADR-0007). Deletes the Recording, its Snapshots and its Captured Requests in one transaction. */
+export async function deleteRecording(id: string): Promise<void> {
+  const db = await openTracerDb()
+  const tx = db.transaction(['recordings', 'snapshots', 'captured-requests'], 'readwrite')
+  const keys = await Promise.all([
+    tx.objectStore('snapshots').index('by-recordingId').getAllKeys(id),
+    tx.objectStore('captured-requests').index('by-recordingId').getAllKeys(id),
+  ])
+  await Promise.all([
+    tx.objectStore('recordings').delete(id),
+    ...keys[0].map((key) => tx.objectStore('snapshots').delete(key)),
+    ...keys[1].map((key) => tx.objectStore('captured-requests').delete(key)),
+    tx.done,
+  ])
+  db.close()
+}
+
 /** A malformed record reads as missing. */
 export async function getRecording(id: string): Promise<Recording | undefined> {
   const db = await openTracerDb()

@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { Recording } from '../domain/recording'
 import {
+  deleteRecording,
   getCapturedRequest,
   getRecording,
   listCapturedRequests,
@@ -111,4 +112,24 @@ test('Snapshots read back as their Recording id and URL, skipping records withou
     { recordingId: 'rec9', url: 'https://a.com/x' },
     { recordingId: 'rec9' },
   ])
+})
+
+test('deleting a Recording removes it with all its Snapshots and Captured Requests, leaving the rest', async () => {
+  await putRecording(recording)
+  await putRecording({ ...recording, id: 'rec2' })
+  await putCapturedRequest({ ...request, id: 'mine', recordingId: 'rec1' })
+  await putCapturedRequest({ ...request, id: 'theirs', recordingId: 'rec2' })
+  await putCapturedRequest({ ...request, id: 'loose' })
+  const db = await openDB('tracer')
+  await db.put('snapshots', { id: 'snap-mine', recordingId: 'rec1' })
+  await db.put('snapshots', { id: 'snap-theirs', recordingId: 'rec2' })
+  db.close()
+  await deleteRecording('rec1')
+  expect(await getRecording('rec1')).toBeUndefined()
+  expect(await getRecording('rec2')).toBeDefined()
+  expect(await getCapturedRequest('mine')).toBeUndefined()
+  expect(await getCapturedRequest('theirs')).toBeDefined()
+  expect(await getCapturedRequest('loose')).toBeDefined()
+  expect(await listSnapshotRefs()).not.toContainEqual({ recordingId: 'rec1' })
+  expect(await listSnapshotRefs()).toContainEqual({ recordingId: 'rec2' })
 })
