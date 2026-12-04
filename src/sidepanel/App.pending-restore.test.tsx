@@ -166,3 +166,15 @@ test('a refused permission leaves everything saved', async () => {
   expect(fake.chrome.management.setEnabled).not.toHaveBeenCalled()
   expect(await storedState()).toEqual({ disabledExtensionIds: ['a'], notificationsBlocked: false })
 })
+
+test('the button follows the management permission as Chrome removes and grants it', async () => {
+  await leftOff('a')
+  render(<App tabId={3} />)
+  await screen.findByRole('button', { name: 'Turn all on' })
+  fake.chrome.permissions.contains.mockResolvedValue(false)
+  act(() => void fake.chrome.permissions.onRemoved.dispatch({ permissions: ['management'] }))
+  await screen.findByRole('button', { name: 'Grant permission' })
+  fake.chrome.permissions.contains.mockResolvedValue(true)
+  act(() => void fake.chrome.permissions.onAdded.dispatch({ permissions: ['management'] }))
+  await screen.findByRole('button', { name: 'Turn all on' })
+})

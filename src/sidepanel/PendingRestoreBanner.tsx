@@ -8,6 +8,7 @@ import {
   writeFocusModeState,
 } from '../storage/focus-mode'
 import { Button } from './ui/button'
+import { usePermission } from './usePermission'
 
 const MANAGEMENT: chrome.permissions.Permissions = { permissions: ['management'] }
 const EXTENSIONS_PAGE = 'chrome://extensions'
@@ -62,18 +63,15 @@ export function PendingRestoreBanner() {
   const ids = usePendingIds()
   const name = useNames(ids)
   // The user can revoke `management` in Chrome; asking again needs this click too.
-  const [permitted, setPermitted] = useState(true)
-  useEffect(() => {
-    chrome.permissions.contains(MANAGEMENT).then(setPermitted, () => {})
-  }, [])
+  const permitted = usePermission(MANAGEMENT, true)
   const [failures, setFailures] = useState<Record<string, number>>({})
 
   /** Runs inside the click handler, so Chrome sees the user gesture. */
   async function restore(targets: string[]) {
     try {
       if (!permitted) {
+        // A grant reaches `permitted` through chrome.permissions.onAdded.
         if (!(await chrome.permissions.request(MANAGEMENT))) return
-        setPermitted(true)
       }
       const done = new Set<string>()
       for (const id of targets) {
