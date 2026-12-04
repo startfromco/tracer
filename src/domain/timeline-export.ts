@@ -1,9 +1,11 @@
 // The Timeline Export (SOURCE.md §12.1, §12.2): a Recording as one offline HTML file.
 
-import type { CapturedRequest } from './captured-request'
+import { type CapturedRequest, requestPayload, requestTitle } from './captured-request'
+import { isSnapshotItem, type SnapshotItem, timelineSections } from './history'
 import { type Recording, twoDigits } from './recording'
-import { recordingHost, recordingLength } from './recording-list'
+import { recordingHost, recordingLength, recordingOffset } from './recording-list'
 import type { Snapshot } from './snapshot'
+import { requestVendor } from './vendors'
 
 /** `tracer-<host>-<YYYY-MM-DD>-<HHMM><suffix>`, from the Recording's local start time (SOURCE.md §12.1). */
 export function exportFilename(recording: Recording, suffix = '.html'): string {
@@ -56,10 +58,44 @@ export function timelineHtml(input: TimelineExportInput): string {
       : 'Credentials are hidden: cookie, auth, token and session header values read [hidden].'
   }</p>
 </header>
+${timelineSections(requests, snapshots)
+  .map((section) => sectionHtml(section, input))
+  .join('')}
 </body>
 </html>
 `
 }
+
+function sectionHtml(
+  { visit, requests }: ReturnType<typeof timelineSections>[number],
+  input: TimelineExportInput,
+) {
+  const items = requests
+    .map((item) => (isSnapshotItem(item) ? snapshotHtml(item, input) : requestHtml(item, input)))
+    .join('')
+  if (!visit) return `<section>${items}</section>\n`
+  const facts = `${visit.hostname} · ${visit.analytics} analytics · ${visit.api} API`
+  return `<details class="visit" open><summary>${esc(visit.path)} <span class="muted">${esc(facts)}</span></summary>${items}</details>\n`
+}
+
+function snapshotHtml({ snapshot, sentAt }: SnapshotItem, input: TimelineExportInput) {
+  const base64 = input.pngBase64[snapshot.id]
+  const badge = snapshot.visibleAreaOnly ? ' <span class="badge grey">Visible area only</span>' : ''
+  return `<figure><figcaption>${offset(sentAt, input)} Snapshot${badge} <span class="muted">${esc(snapshot.url)}</span></figcaption>${
+    base64 === undefined
+      ? '<p class="muted">Image unavailable.</p>'
+      : `<img alt="Snapshot of ${esc(snapshot.url)}" src="data:image/png;base64,${esc(base64)}">`
+  }</figure>`
+}
+
+function requestHtml(request: CapturedRequest, input: TimelineExportInput) {
+  const events = requestVendor(request)?.decode(requestPayload(request)) ?? []
+  const label = requestTitle(request, events) ?? 'Pasted payload'
+  return `<details><summary>${offset(request.sentAt, input)} ${esc(label)}</summary></details>`
+}
+
+const offset = (at: number, { recording }: TimelineExportInput) =>
+  `<span class="muted">${esc(recordingOffset(at - recording.startedAt))}</span>`
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
