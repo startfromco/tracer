@@ -141,7 +141,7 @@ Reached via Match patterns rail button (`Filter`) or empty-state "Not capturing"
 Detection runs in registry order `VENDORS = [gaVendor, adobeVendor]`.
 
 **§7.1 GA4 / Universal Analytics** (`id:"ga"`, display "GA4", short "GA4")
-- Detection: URL pathname contains `/g/collect`, `/mp/collect`, `/collect`, `/r/collect`, or `/j/collect` (any host, incl. first-party server-side GTM proxies); OR first hit payload has `v=2` or `v=1` AND `tid` matching `/^(G|UA|GT)-/i`.
+- Detection: URL pathname contains `/g/collect`, `/mp/collect`, `/r/collect`, or `/j/collect` (any host, incl. first-party server-side GTM proxies); OR contains a bare `/collect` on a Google host (`google-analytics.com`, `analytics.google.com`), since other tools (e.g. Microsoft Clarity) also post to `/collect`; OR first hit payload has `v=2` or `v=1` AND `tid` matching `/^(G|UA|GT)-/i`.
 - Classification: **Common** — 38 curated keys with friendly labels (`v, tid, gtm, _p, cid, uid, sid, sct, seg, _s, dl, dt, dr, ul, sr, vp, en, cu, _et, _fv, _nsi, _ss, ir, tt, gclid, dbg, uaa, uab, uafvl, uam, uamb, uap, uapv, uaw, gcs, gcd, npa, dma, dma_cps`) ⚠ list as read has 39 tokens vs "38" stated; **Event Param** — `ep.` (string) / `epn.` (number), prefix stripped in `displayKey`; **User Property** — `up.` / `upn.`, prefix stripped; **Unrecognized** — everything else as-is.
 - Event name = value of `en` (or "Unknown event").
 - Reading order (`GA4_PARAM_SECTIONS`): 1 Event (`en`, `cu`, product item keys `/^pr\d+$/`, all event-params); 2 User properties; 3 Unrecognized; 4 Common (plumbing:true — collapsed by default in List view, muted in Table view).

@@ -90,12 +90,18 @@ test('keys and values are decoded and typed', () => {
 test.each([
   'https://www.google-analytics.com/g/collect?v=2',
   'https://region1.analytics.google.com/mp/collect',
-  'https://sgtm.example.com/collect',
+  'https://www.google-analytics.com/collect',
   'https://www.google-analytics.com/r/collect',
   'https://www.google-analytics.com/j/collect',
   'https://proxy.example.com/metrics/g/collect',
 ])('a request to %s is GA4 on any host', (url) => {
   expect(ga4Vendor.detect(url, '')).toBe(true)
+})
+
+test('a bare /collect off a Google host is GA4 only when its Payload says so', () => {
+  expect(ga4Vendor.detect('https://sgtm.example.com/collect', 'v=2&tid=G-ABC123&en=x')).toBe(true)
+  // Microsoft Clarity posts a compressed binary body to /collect.
+  expect(ga4Vendor.detect('https://p.clarity.ms/collect', '\u001f\u008b\u0008binary')).toBe(false)
 })
 
 test.each(['v=2&tid=G-ABC123&en=page_view', 'v=1&tid=UA-1-1', 'tid=gt-XYZ&v=2'])(

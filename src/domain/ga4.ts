@@ -79,13 +79,15 @@ function decodeParam([rawKey, rawValue]: [string, string]): DecodedParam {
   }
 }
 
-const GA4_PATHS = ['/g/collect', '/mp/collect', '/collect', '/r/collect', '/j/collect']
+const GA4_PATHS = ['/g/collect', '/mp/collect', '/r/collect', '/j/collect']
+// A bare `/collect` is used by other tools too (Microsoft Clarity), so it counts only on a Google host.
+const GOOGLE_HOST = /(^|\.)(google-analytics\.com|analytics\.google\.com)$/
 
-function pathname(url: string): string {
+function parseUrl(url: string | undefined): URL | undefined {
   try {
-    return new URL(url).pathname
+    return url === undefined ? undefined : new URL(url)
   } catch {
-    return ''
+    return undefined
   }
 }
 
@@ -100,8 +102,10 @@ export const ga4Vendor: Vendor = {
     { id: 'common', title: 'Common', plumbing: true },
   ],
   detect(url, payload) {
-    const path = url === undefined ? '' : pathname(url)
+    const parsed = parseUrl(url)
+    const path = parsed?.pathname ?? ''
     if (GA4_PATHS.some((p) => path.includes(p))) return true
+    if (path.includes('/collect') && GOOGLE_HOST.test(parsed?.hostname ?? '')) return true
     const first = new Map(hitPairs(splitHits(payload)[0] ?? '').map(([k, v]) => [k, safeDecode(v)]))
     return /^[12]$/.test(first.get('v') ?? '') && /^(G|UA|GT)-/i.test(first.get('tid') ?? '')
   },
