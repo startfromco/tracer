@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import { monitorPortName } from '../domain/messages'
+import type { Recording } from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
 import {
@@ -1206,6 +1207,53 @@ describe('Recordings', () => {
       await vi.advanceTimersByTimeAsync(500)
       expect((await snapshotsSaved(panel, id, 1))[0]).not.toHaveProperty('visibleAreaOnly')
     })
+
+    test('a Recording started with Record Snapshots on remembers it', async () => {
+      await snapshotsOn(true)
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await send(panel, START)
+      expect(await getRecording(id)).toMatchObject({ snapshots: true })
+    })
+
+    /** Starts a fresh worker at 50 s with `recording` left active in storage; a panel on tab 5 reconnects. */
+    async function restartWith(recording: object) {
+      await putRecording({
+        id: 'rec',
+        tabId: 5,
+        url: 'https://a.com/',
+        name: 'a.com',
+        startedAt: 1000,
+        ...recording,
+      } as Recording)
+      fake = installFakeChrome()
+      vi.spyOn(Date, 'now').mockReturnValue(50_000)
+      startBackground()
+      return fake.connect(monitorPortName(5))
+    }
+
+    test('after a worker restart, a resumed Recording with Snapshots re-attaches and keeps taking them', async () => {
+      const panel = await restartWith({ snapshots: true })
+      await until(() => fake.chrome.debugger.attach.mock.calls.length === 1)
+      expect(fake.chrome.debugger.attach).toHaveBeenCalledWith(tab5, '1.3')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+      routeChanged('https://shop.example.com/checkout', 50_000)
+      await vi.advanceTimersByTimeAsync(500)
+      const [snapshot] = await snapshotsSaved(panel, 'rec', 1)
+      expect(snapshot.url).toBe('https://shop.example.com/checkout')
+    })
+
+    test.each([[{}], [{ snapshots: true, snapshotsUnavailable: 'canceled_by_user' }]])(
+      'after a worker restart, a resumed Recording %o attaches nothing',
+      async (recording) => {
+        const panel = await restartWith(recording)
+        await until(() => vi.getTimerCount() > 0) // the reconnect grace: the Recording has resumed
+        routeChanged('https://shop.example.com/checkout', 50_000)
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(fake.chrome.debugger.attach).not.toHaveBeenCalled()
+        expect(saves(panel)).toEqual([])
+      },
+    )
 
     test('a detach from another tab or after Stop re-attaches nothing', async () => {
       await snapshotsOn(true)

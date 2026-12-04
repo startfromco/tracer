@@ -22,6 +22,7 @@ import pageHookPath from '../page/page-hook.ts?script'
 import { deleteHistory, listRecordings, putCapturedRequest, putRecording } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
+import { readRecordingSettings } from '../storage/recording-settings'
 import { createSnapshots } from './snapshots'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
@@ -203,6 +204,7 @@ export function startBackground(): void {
               () => false,
             )
             if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
+            snapshots.start(recording, true)
             setTimeout(() => {
               if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
             }, PANEL_RECONNECT_GRACE_MS)
@@ -220,17 +222,23 @@ export function startBackground(): void {
     const { url } = await chrome.tabs.get(tabId)
     const blocked = recordBlockedReason(url)
     if (blocked || !url) throw new Error(blocked)
+    // Read once at Start (SOURCE §11.3); a resumed Recording keeps what it was started with.
+    const { snapshots: snapshotsOn } = await readRecordingSettings().catch((err) => {
+      console.error('reading Record Snapshots failed', err)
+      return { snapshots: false }
+    })
     const startedAt = Date.now()
-    const recording = {
+    const recording: Recording = {
       id: crypto.randomUUID(),
       tabId,
       url,
       name: recordingName(url, startedAt),
       startedAt,
+      ...(snapshotsOn && { snapshots: true }),
     }
     await putRecording(recording)
     recordings.push(recording)
-    void snapshots.start(recording) // never throws; attach retries must not hold up Start
+    snapshots.start(recording)
     return recording.id
   }
   async function stopRecording(tabId: number, stoppedAt = Date.now()) {

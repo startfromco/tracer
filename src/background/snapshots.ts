@@ -4,7 +4,6 @@ import type { Recording, SnapshotsUnavailable } from '../domain/recording'
 import { pngSize, ROUTE_CLOCK_SKEW_MS, type Snapshot } from '../domain/snapshot'
 import { createSnapshotScheduler } from '../domain/snapshot-scheduler'
 import { putSnapshot } from '../storage/db'
-import { readRecordingSettings } from '../storage/recording-settings'
 
 const PROTOCOL_VERSION = '1.3'
 /** Waits before each retry when Chrome refuses an attach, e.g. while a password-manager overlay is up. */
@@ -150,14 +149,10 @@ export function createSnapshots(
   }
 
   return {
-    /** Reads Record Snapshots once; when on, attaches to the Recording's tab. Never throws: requests are recorded regardless. */
-    async start(recording: Recording) {
+    /** Attaches to the tab of a Recording with Snapshots on; a `resumed` one waits for its next Route. Requests are recorded regardless. */
+    start(recording: Recording, resumed = false) {
       const { tabId, id: recordingId } = recording
-      try {
-        if (!(await readRecordingSettings()).snapshots) return
-      } catch (err) {
-        return console.error('reading Record Snapshots failed', err)
-      }
+      if (!recording.snapshots || recording.snapshotsUnavailable) return
       const session: Session = {
         recordingId,
         scheduler: createSnapshotScheduler<Route>(
@@ -171,6 +166,7 @@ export function createSnapshots(
       }
       sessions.set(tabId, session)
       connect(tabId, session)
+      if (resumed) return
       session.ready.then(
         () => session.scheduler.schedule({ url: recording.url, reportedAt: recording.startedAt }),
         () => {},

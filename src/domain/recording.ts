@@ -32,6 +32,8 @@ export interface Recording {
   startedAt: number
   /** Absent while the Recording is active. */
   stoppedAt?: number
+  /** Record Snapshots was on at Start. */
+  snapshots?: true
   /** Set once Snapshots stop working; requests are still recorded. */
   snapshotsUnavailable?: SnapshotsUnavailable
 }
@@ -66,6 +68,7 @@ export function isRecording(value: unknown): value is Recording {
     typeof record.tabId === 'number' &&
     typeof record.startedAt === 'number' &&
     (record.stoppedAt === undefined || typeof record.stoppedAt === 'number') &&
+    (record.snapshots === undefined || record.snapshots === true) &&
     (record.snapshotsUnavailable === undefined ||
       SNAPSHOTS_UNAVAILABLE.includes(record.snapshotsUnavailable as SnapshotsUnavailable))
   )
