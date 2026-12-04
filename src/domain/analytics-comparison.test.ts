@@ -205,3 +205,25 @@ test('the sidebar filters All, eVar, prop and Others with row counts, through ra
     '#filter-other:checked~main tr[data-category]:not([data-category="other"]){display:none}',
   )
 })
+
+test('pinned parameters sit on top with a Pinned tag and stay visible under every filter', () => {
+  const page = doc(
+    analyticsComparisonHtml({
+      recording,
+      requests: [adobe('v1=a&v2=b&c1=x&pageName=Home')],
+      exportedAt: START,
+      pinnedKeys: ['pagename', 'evar2'],
+    }),
+  )
+  const rows = [...page.querySelectorAll('tbody tr[data-key]')]
+  expect(rows.map((row) => row.getAttribute('data-key'))).toEqual([
+    'eVar2',
+    'pageName',
+    'eVar1',
+    'prop1',
+  ])
+  expect(text(rows[1].querySelector('th'))).toBe('Pinned pageName')
+  // Category rules only reach rows with a category.
+  expect(rows[1].hasAttribute('data-category')).toBe(false)
+  expect(rows[2].getAttribute('data-category')).toBe('evar')
+})

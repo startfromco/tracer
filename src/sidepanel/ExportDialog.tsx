@@ -184,8 +184,14 @@ export function exportAnalyticsData(input: Omit<AnalyticsExportInput, 'exportedA
 }
 
 /** Builds the Analytics Comparison from saved records only and saves it (SOURCE.md §12.3). */
-export function exportAnalyticsComparison(input: Omit<AnalyticsComparisonInput, 'exportedAt'>) {
-  const html = analyticsComparisonHtml({ ...input, exportedAt: Date.now() })
+export function exportAnalyticsComparison(
+  input: Omit<AnalyticsComparisonInput, 'exportedAt' | 'pinnedKeys'>,
+) {
+  const html = analyticsComparisonHtml({
+    ...input,
+    pinnedKeys: readPinnedKeys(),
+    exportedAt: Date.now(),
+  })
   downloadFile(exportFilename(input.recording, '-analytics.html'), html, 'text/html')
 }
 

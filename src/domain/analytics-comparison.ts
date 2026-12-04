@@ -15,6 +15,8 @@ export interface AnalyticsComparisonInput {
   /** Saved Captured Requests only: In-flight Requests are never exported. */
   requests: CapturedRequest[]
   exportedAt: number
+  /** Pinned Keys, as lower-cased display keys; their rows sit on top under every filter. */
+  pinnedKeys?: readonly string[]
 }
 
 interface Column {
@@ -28,6 +30,7 @@ export function analyticsComparisonHtml({
   recording,
   requests,
   exportedAt,
+  pinnedKeys = [],
 }: AnalyticsComparisonInput): string {
   const columns: Column[] = [...requests]
     .sort((a, b) => a.sentAt - b.sentAt)
@@ -55,7 +58,7 @@ export function analyticsComparisonHtml({
 <p class="muted">${esc(`Adobe Hits compared · Exported ${new Date(exportedAt).toLocaleString()}`)}</p>
 <p class="notice">GA4 comparison is not yet supported.</p>
 </header>
-${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : comparisonHtml(columns)}
+${columns.length === 0 ? '<p class="card">No Adobe Hits in this Recording.</p>' : comparisonHtml(columns, pinnedKeys)}
 </body>
 </html>
 `
@@ -141,7 +144,7 @@ const FILTERS = [
 const CATEGORIES = { eVars: 'evar', props: 'prop', other: 'other' } as const
 
 /** Filters are hidden radio inputs; CSS hides rows of other categories (no script, SOURCE.md §12.3). */
-function comparisonHtml(columns: Column[]) {
+function comparisonHtml(columns: Column[], pinnedKeys: readonly string[]) {
   // Each display key's category, from the wire key of its first sighting.
   const categories = new Map<string, string>()
   for (const { event } of columns)
@@ -157,17 +160,27 @@ function comparisonHtml(columns: Column[]) {
     ({ id, label }) =>
       `<label for="filter-${id}">${label} <span class="muted">${count(id)}</span></label>`,
   ).join('')
-  return `${radios}<nav>${labels}</nav><main>${tableHtml(columns, categories)}</main>`
+  return `${radios}<nav>${labels}</nav><main>${tableHtml(columns, categories, pinnedKeys)}</main>`
 }
 
-function tableHtml(columns: Column[], categories: Map<string, string>) {
+function tableHtml(
+  columns: Column[],
+  categories: Map<string, string>,
+  pinnedKeys: readonly string[],
+) {
   const previous = previousOf(columns)
-  const keys = [...categories.keys()].sort()
+  const pinned = (key: string) => pinnedKeys.includes(key.toLowerCase())
+  const sorted = [...categories.keys()].sort()
+  const keys = [...sorted.filter(pinned), ...sorted.filter((key) => !pinned(key))]
   const head = columns.map(({ event }, i) => `<th>#${i + 1} ${esc(event.name)}</th>`).join('')
   const rows = keys
     .map(
       (key) =>
-        `<tr data-key="${esc(key)}" data-category="${categories.get(key)}"><th>${esc(key)}</th>${columns
+        `<tr data-key="${esc(key)}"${
+          pinned(key)
+            ? '><th><span class="tag">Pinned</span> '
+            : ` data-category="${categories.get(key)}"><th>`
+        }${esc(key)}</th>${columns
           .map((column, i) =>
             cellHtml(paramValue(column, key), previous[i], paramValue(previous[i], key)),
           )
