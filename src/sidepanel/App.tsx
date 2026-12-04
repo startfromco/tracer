@@ -195,7 +195,10 @@ export function App({ tabId }: { tabId: number }) {
   useEffect(() => {
     const handle = async (message: BackgroundMessage) => {
       if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
-      else if (message.type === 'DELETE_FAILED') toast.error("Couldn't clear the history")
+      else if (message.type === 'DELETE_FAILED')
+        toast.error(
+          message.recordingId ? "Couldn't delete the recording" : "Couldn't clear the history",
+        )
       else if (message.type === 'REQUESTS_DELETED') {
         const gone = new Set(message.ids)
         setSaved((current) => current.filter((request) => !gone.has(request.id)))
@@ -210,12 +213,19 @@ export function App({ tabId }: { tabId: number }) {
         else setRecorded((current) => withSaved(current, request))
       } else if (message.type === 'RECORDING_CHANGED') {
         const recording = await getRecording(message.id)
-        if (recording)
-          setRecordings((current) =>
-            [...current.filter(({ id }) => id !== recording.id), recording].sort(
-              (a, b) => b.startedAt - a.startedAt,
-            ),
-          )
+        // A Recording that is gone was deleted, with everything in it.
+        const kept = <T extends { recordingId?: string }>(items: T[]) =>
+          items.filter(({ recordingId }) => recordingId !== message.id)
+        if (!recording) {
+          setRecorded(kept)
+          setSnapshots(kept)
+        }
+        setRecordings((current) =>
+          [
+            ...current.filter(({ id }) => id !== message.id),
+            ...(recording ? [recording] : []),
+          ].sort((a, b) => b.startedAt - a.startedAt),
+        )
       } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
       else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
     }
@@ -436,6 +446,10 @@ export function App({ tabId }: { tabId: number }) {
                         onBack={() => {
                           setTimelineId(undefined)
                           showList()
+                        }}
+                        onDelete={() => {
+                          const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
+                          port.current?.postMessage(remove)
                         }}
                         sections={sections ?? []}
                         collapsed={collapsed}

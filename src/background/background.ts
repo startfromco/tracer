@@ -19,7 +19,13 @@ import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
 import { isRecorded, type Recording, recordBlockedReason, recordingName } from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import { deleteHistory, listRecordings, putCapturedRequest, putRecording } from '../storage/db'
+import {
+  deleteHistory,
+  deleteRecording,
+  listRecordings,
+  putCapturedRequest,
+  putRecording,
+} from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 import { readRecordingSettings } from '../storage/recording-settings'
@@ -262,6 +268,15 @@ export function startBackground(): void {
     )
   }
   chrome.tabs.onRemoved.addListener((tabId) => autoStop(tabId))
+  async function removeRecording(id: string) {
+    await restored
+    if (recordings.some((recording) => recording.id === id && !recording.stoppedAt))
+      throw new Error('stop the Recording before deleting it')
+    await deleteRecording(id)
+    // A late-completing request must not be tagged with a Recording that is gone.
+    const at = recordings.findIndex((recording) => recording.id === id)
+    if (at >= 0) recordings.splice(at, 1)
+  }
   function runRecordingCommand(
     port: chrome.runtime.Port,
     tabId: number,
@@ -351,6 +366,15 @@ export function startBackground(): void {
             console.error('clearing the history failed', err)
             const failed: BackgroundMessage = { type: 'DELETE_FAILED' }
             // The asking panel may have closed meanwhile.
+            if (monitored.get(tabId)?.has(port)) port.postMessage(failed)
+          },
+        )
+      else if (message.type === 'DELETE_RECORDING')
+        removeRecording(message.id).then(
+          () => tellAll({ type: 'RECORDING_CHANGED', id: message.id }),
+          (err) => {
+            console.error('deleting a Recording failed', err)
+            const failed: BackgroundMessage = { type: 'DELETE_FAILED', recordingId: message.id }
             if (monitored.get(tabId)?.has(port)) port.postMessage(failed)
           },
         )
