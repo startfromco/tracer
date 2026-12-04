@@ -46,6 +46,7 @@ import { exportTimeline } from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
+import { PendingRestoreBanner } from './PendingRestoreBanner'
 import { RecordingsPanel } from './RecordingsPanel'
 import { RecordingTimeline } from './RecordingTimeline'
 import { RequestDetails } from './RequestDetails'
@@ -532,6 +533,8 @@ export function App({ tabId }: { tabId: number }) {
         )}
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
+          {/* A Pending Restore exists only while Focus Mode is not engaged. */}
+          {!recordings.some(({ stoppedAt }) => !stoppedAt) && <PendingRestoreBanner />}
           {view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : view === 'settings' ? (

@@ -87,6 +87,7 @@ export function installFakeChrome() {
     return caller
   }
 
+  const setEnabled = vi.fn(async (_id: string, _enabled: boolean) => {})
   const fake = {
     action: {
       onClicked: new FakeEvent(),
@@ -104,18 +105,15 @@ export function installFakeChrome() {
     },
     management: {
       getAll: vi.fn(async (): Promise<chrome.management.ExtensionInfo[]> => []),
-      setEnabled: vi.fn(async (_id: string, _enabled: boolean) => {}),
+      setEnabled,
       /** Enabled as the last setEnabled for `id` that succeeded left it; enabled if none did. */
       get: vi.fn(async (id: string): Promise<chrome.management.ExtensionInfo> => {
-        const { calls, settledResults } = fake.management.setEnabled.mock
-        const last = calls.findLastIndex(
-          ([called], at) => called === id && settledResults[at]?.type === 'fulfilled',
-        )
-        return {
-          id,
-          name: `Extension ${id}`,
-          enabled: last < 0 || calls[last][1],
-        } as chrome.management.ExtensionInfo
+        const { calls, settledResults } = setEnabled.mock
+        let enabled = true
+        calls.forEach(([called, to], at) => {
+          if (called === id && settledResults[at]?.type === 'fulfilled') enabled = to
+        })
+        return { id, name: `Extension ${id}`, enabled } as chrome.management.ExtensionInfo
       }),
     },
     contentSettings: {

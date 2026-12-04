@@ -1226,7 +1226,9 @@ describe('Recordings', () => {
       const panel = await engaged('a')
       fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
       await command(panel, STOP)
-      await vi.waitFor(async () => expect((await storedState())?.notificationsBlocked).toBe(false))
+      await vi.waitFor(async () =>
+        expect(await storedState()).toMatchObject({ notificationsBlocked: false }),
+      )
       // The user turned 'a' on by hand, but Chrome will not let it be turned off again.
       fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
       fake.chrome.management.setEnabled.mockImplementation(async (id) => {
