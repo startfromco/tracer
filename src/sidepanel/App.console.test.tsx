@@ -115,3 +115,29 @@ test('like the background, the list keeps only the latest 500 entries', async ()
   expect(within(consoleView()).queryByText('m0')).toBeNull()
   expect(within(consoleView()).getAllByRole('listitem')).toHaveLength(500)
 })
+
+const errorDot = () => consoleButton().querySelector('.bg-destructive')
+
+test('the rail shows a red dot and "Console · N errors" while errors exist and the Console is closed', async () => {
+  render(<App tabId={3} />)
+  expect(panelPort().sent).toContainEqual({ type: 'LIST_CONSOLE' })
+  expect(errorDot()).toBeNull()
+  fromBackground({
+    type: 'CONSOLE_LISTED',
+    entries: [entry('a', 'one'), entry('b', 'two'), entry('c', 'note', { level: 'warn' })],
+    truncated: false,
+  })
+  await vi.waitFor(() => expect(errorDot()).not.toBeNull())
+  fireEvent.focus(consoleButton())
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Console · 2 errors')
+  fireEvent.click(consoleButton())
+  expect(errorDot()).toBeNull()
+})
+
+test('one error reads "Console · 1 error"', async () => {
+  render(<App tabId={3} />)
+  fromBackground({ type: 'CONSOLE_ENTRY_ADDED', entry: entry('a', 'one'), truncated: false })
+  await vi.waitFor(() => expect(errorDot()).not.toBeNull())
+  fireEvent.focus(consoleButton())
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Console · 1 error')
+})
