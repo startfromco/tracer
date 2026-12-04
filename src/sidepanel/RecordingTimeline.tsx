@@ -1,11 +1,20 @@
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { HistorySection, SnapshotItem } from '../domain/history'
-import type { Recording } from '../domain/recording'
+import type { Recording, SnapshotsUnavailable } from '../domain/recording'
 import { recordingDuration } from '../domain/recording-list'
 import { HistorySidebar, type Row } from './HistorySidebar'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
+
+const UNAVAILABLE: Record<SnapshotsUnavailable, string> = {
+  canceled_by_user:
+    'Snapshots stopped because the debugging bar was cancelled. The bar applies to the whole browser, so Snapshots stopped for every active recording.',
+  debugger_attached:
+    'Snapshots stopped because DevTools or another debugger is attached to the tab.',
+  restricted_page: "Snapshots stopped because Chrome doesn't allow them on this page.",
+  chrome_error: 'Snapshots stopped because of a Chrome error.',
+}
 
 /** A Recording's timeline (SOURCE.md §11.2, without Export); Delete confirms inline before `onDelete`. */
 export function RecordingTimeline({
@@ -51,6 +60,11 @@ export function RecordingTimeline({
             <Trash2 />
           </Button>
         </Tooltip>
+        {recording.snapshotsUnavailable && (
+          <p role="status" className="mt-2 text-xs text-muted-foreground">
+            {UNAVAILABLE[recording.snapshotsUnavailable]} Requests are still recorded.
+          </p>
+        )}
         {confirming && !active && (
           <div role="alert" className="mt-2 flex flex-col gap-2">
             <p>Delete this recording and everything in it? This can't be undone.</p>

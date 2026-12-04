@@ -99,3 +99,24 @@ test('Snapshots sit among the timeline requests in time order with their offsets
   expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual(['/home', '/cart'])
   expect(within(sections[1]).getByRole('option').textContent).toContain('+01:00.0')
 })
+
+const warning = () =>
+  within(screen.getByRole('region', { name: 'Recording' })).queryByRole('status')?.textContent
+
+test('the timeline warns when Snapshots became unavailable, naming the cause and saying requests are still recorded', async () => {
+  await putRecording({ ...recording, snapshots: true })
+  render(<App tabId={3} />)
+  await openTimeline()
+  expect(warning()).toBeUndefined()
+
+  await putRecording({ ...recording, snapshots: true, snapshotsUnavailable: 'debugger_attached' })
+  await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
+  expect(warning()).toContain('DevTools or another debugger')
+  expect(warning()).toContain('Requests are still recorded')
+
+  await putRecording({ ...recording, snapshots: true, snapshotsUnavailable: 'canceled_by_user' })
+  await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
+  expect(warning()).toContain('debugging bar')
+  expect(warning()).toContain('whole browser')
+  expect(warning()).toContain('Requests are still recorded')
+})
