@@ -1,6 +1,7 @@
 import { type DBSchema, openDB } from 'idb'
 import { type CapturedRequest, isCapturedRequest } from '../domain/captured-request'
 import { isRecording, type Recording } from '../domain/recording'
+import type { SnapshotRef } from '../domain/recording-list'
 
 // Layout decided in #7. Snapshots stay `unknown` until their ticket.
 interface TracerDb extends DBSchema {
@@ -90,4 +91,24 @@ export async function listRecordings(): Promise<Recording[]> {
   const records: unknown[] = await db.getAll('recordings')
   db.close()
   return records.filter(isRecording).sort((a, b) => b.startedAt - a.startedAt)
+}
+
+/** Every request inside a Recording; malformed records are skipped. */
+export async function listRecordedRequests(): Promise<CapturedRequest[]> {
+  const db = await openTracerDb()
+  const records: unknown[] = await db.getAllFromIndex('captured-requests', 'by-recordingId')
+  db.close()
+  return records.filter(isCapturedRequest)
+}
+
+/** Each Snapshot's Recording id and URL, all the Recordings list needs; records without a Recording id are skipped. */
+export async function listSnapshotRefs(): Promise<SnapshotRef[]> {
+  const db = await openTracerDb()
+  const records = (await db.getAll('snapshots')) as Record<string, unknown>[]
+  db.close()
+  return records.flatMap(({ recordingId, url }) =>
+    typeof recordingId === 'string'
+      ? [typeof url === 'string' ? { recordingId, url } : { recordingId }]
+      : [],
+  )
 }
