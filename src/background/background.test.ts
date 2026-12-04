@@ -773,7 +773,10 @@ describe('Recordings', () => {
     const before = changes(panel).length + failures(panel).length
     panel.postMessage(message)
     await vi.waitFor(() => expect(changes(panel).length + failures(panel).length).toBe(before + 1))
-    return panel.peer.sent.at(-1) as { type: string; id: string }
+    // A FOCUS_MODE_ENGAGED may follow the answer.
+    return [...changes(panel), ...failures(panel)]
+      .sort((a, b) => panel.peer.sent.indexOf(a) - panel.peer.sent.indexOf(b))
+      .at(-1) as { type: string; id: string }
   }
 
   test('Start writes an active Recording named after the tab and tells every panel', async () => {
@@ -1016,6 +1019,85 @@ describe('Recordings', () => {
         { disabledExtensionIds: ['a'], notificationsBlocked: true },
         { disabledExtensionIds: ['a', 'b'], notificationsBlocked: true },
       ])
+    })
+
+    const summaries = (panel: FakePort) =>
+      panel.peer.sent.filter(
+        (message) => (message as { type: string }).type === 'FOCUS_MODE_ENGAGED',
+      )
+
+    test('the panel that started the Recording is told what Focus Mode turned off', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      await command(panel, START)
+      await vi.waitFor(() =>
+        expect(summaries(panel)).toEqual([
+          { type: 'FOCUS_MODE_ENGAGED', disabled: 2, notificationsBlocked: true, failed: [] },
+        ]),
+      )
+      expect(summaries(other)).toEqual([])
+    })
+
+    test('what Focus Mode could not change is listed by name and left out of the saved state', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      fake.chrome.management.setEnabled.mockImplementation(async (id) => {
+        if (id === 'b') throw new Error('refused')
+      })
+      fake.chrome.contentSettings.notifications.set.mockRejectedValue(new Error('refused'))
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() =>
+        expect(summaries(panel)).toEqual([
+          {
+            type: 'FOCUS_MODE_ENGAGED',
+            disabled: 1,
+            notificationsBlocked: false,
+            failed: ['site notifications', 'Extension b'],
+          },
+        ]),
+      )
+      expect(await storedState()).toEqual({
+        disabledExtensionIds: ['a'],
+        notificationsBlocked: false,
+      })
+    })
+
+    test('a Focus Mode failure does not stop a Recording starting or stopping', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockRejectedValue(new Error('management is gone'))
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await command(panel, START, 1000)
+      expect(await getRecording(id)).toMatchObject({ startedAt: 1000 })
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('management is gone'))
+      expect(await command(panel, STOP, 2000)).toEqual({ type: 'RECORDING_CHANGED', id })
+      expect(await getRecording(id)).toMatchObject({ stoppedAt: 2000 })
+    })
+
+    test.each([
+      ['Focus Mode is off', () => chrome.storage.local.set({ recordingSettings: {} })],
+      [
+        'its permissions were removed',
+        async () => {
+          await focusModeOn()
+          fake.chrome.permissions.contains.mockResolvedValue(false)
+        },
+      ],
+    ])('nothing is turned off when %s', async (_, setUp) => {
+      await setUp()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a')])
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await command(panel, STOP)
+      // Engaging runs in order, so this later engage arriving proves the first was skipped.
+      await focusModeOn()
+      fake.chrome.permissions.contains.mockResolvedValue(true)
+      await command(panel, START)
+      await vi.waitFor(() => expect(summaries(panel)).toHaveLength(1))
+      expect(disabledIds()).toEqual(['a'])
+      expect(fake.chrome.contentSettings.notifications.set).toHaveBeenCalledTimes(1)
     })
 
     /** Waits until the background has put back what Focus Mode saved. */

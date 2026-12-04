@@ -242,7 +242,10 @@ export function startBackground(): void {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
   }
-  async function startRecording(tabId: number) {
+  async function startRecording(
+    tabId: number,
+    tellFocusMode: (message: BackgroundMessage) => void,
+  ) {
     if (recordings.some(activeOnTab(tabId))) throw new Error('this tab is already recording')
     const { url } = await chrome.tabs.get(tabId)
     const blocked = recordBlockedReason(url)
@@ -264,7 +267,10 @@ export function startBackground(): void {
     await putRecording(recording)
     recordings.push(recording)
     snapshots.start(recording)
-    if (!recordings.some(activeOnOtherTab(tabId))) void focusMode(engageFocusMode)
+    if (!recordings.some(activeOnOtherTab(tabId)))
+      void focusMode(engageFocusMode).then(
+        (summary) => summary && tellFocusMode({ type: 'FOCUS_MODE_ENGAGED', ...summary }),
+      )
     return recording.id
   }
   async function stopRecording(tabId: number, stoppedAt = Date.now()) {
@@ -301,7 +307,10 @@ export function startBackground(): void {
     tabId: number,
     command: RecordingCommand,
   ) {
-    const run = command === 'START_RECORDING' ? startRecording : stopRecording
+    const run =
+      command === 'START_RECORDING'
+        ? (tabId: number) => startRecording(tabId, (message) => replyIfOpen(port, tabId, message))
+        : stopRecording
     restored
       .then(() => run(tabId))
       .then(

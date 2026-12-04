@@ -1,5 +1,6 @@
 // Focus Mode (SOURCE §11.4, ADR-0004): turns off the user's other extensions and blocks
 // site notifications, saving what it changed before each change.
+import type { FocusModeSummary } from '../domain/focus-mode'
 import { type FocusModeState, readFocusModeState, writeFocusModeState } from '../storage/focus-mode'
 import { readRecordingSettings } from '../storage/recording-settings'
 
@@ -7,13 +8,6 @@ const PERMISSIONS: chrome.permissions.Permissions = {
   permissions: ['management', 'contentSettings'],
 }
 const ALL_SITES = '<all_urls>'
-
-/** What engaging did: how many extensions it turned off, and the names of what it could not change. */
-export interface FocusModeSummary {
-  disabled: number
-  notificationsBlocked: boolean
-  failed: string[]
-}
 
 /** Engages Focus Mode if it is on and permitted; undefined when it is not. Never throws. */
 export async function engageFocusMode(): Promise<FocusModeSummary | undefined> {
