@@ -1,5 +1,6 @@
 import { Switch } from 'radix-ui'
 import { useEffect, useState } from 'react'
+import { FOCUS_MODE_PERMISSIONS } from '../domain/focus-mode'
 import {
   onRecordingSettingsChanged,
   type RecordingSettings,
@@ -34,7 +35,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     if (!focusMode) return void saveRecordingSettings({ focusMode })
     // Requested before any await: Chrome only prompts inside the user gesture.
     void chrome.permissions
-      .request({ permissions: ['management', 'contentSettings'] })
+      .request(FOCUS_MODE_PERMISSIONS)
       .catch(() => false)
       .then((granted) => (granted ? saveRecordingSettings({ focusMode }) : setDenied(true)))
   }

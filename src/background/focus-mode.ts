@@ -1,6 +1,6 @@
 // Focus Mode (SOURCE §11.4, ADR-0004): turns off the user's other extensions and blocks
 // site notifications, saving what it changed before each change.
-import type { FocusModeSummary } from '../domain/focus-mode'
+import { FOCUS_MODE_PERMISSIONS, type FocusModeSummary } from '../domain/focus-mode'
 import {
   type FocusModeState,
   readFocusModeState,
@@ -9,9 +9,6 @@ import {
 } from '../storage/focus-mode'
 import { readRecordingSettings } from '../storage/recording-settings'
 
-const PERMISSIONS: chrome.permissions.Permissions = {
-  permissions: ['management', 'contentSettings'],
-}
 const ALL_SITES = '<all_urls>'
 
 /** Engages Focus Mode if it is on and permitted; undefined when it is not. Never throws. */
@@ -19,7 +16,8 @@ export async function engageFocusMode(): Promise<FocusModeSummary | undefined> {
   try {
     const settings = await readRecordingSettings()
     // The user can remove the permissions in Chrome while the setting stays on.
-    if (!settings.focusMode || !(await chrome.permissions.contains(PERMISSIONS))) return undefined
+    if (!settings.focusMode || !(await chrome.permissions.contains(FOCUS_MODE_PERMISSIONS)))
+      return undefined
     const state = await readFocusModeState()
     const summary: FocusModeSummary = { disabled: 0, notificationsBlocked: false, failed: [] }
     const save = (change: Partial<FocusModeState>) => {

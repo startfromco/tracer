@@ -16,7 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
 import { type ConsoleBuffer, MAX_CONSOLE_ENTRIES } from '../domain/console'
-import { focusModeMessage } from '../domain/focus-mode'
+import { FOCUS_MODE_PERMISSIONS, focusModeMessage } from '../domain/focus-mode'
 import {
   groupHistory,
   isSnapshotItem,
@@ -60,6 +60,7 @@ import { SnapshotView } from './SnapshotView'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
+import { usePermission } from './usePermission'
 
 type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot'
 
@@ -352,6 +353,7 @@ export function App({ tabId }: { tabId: number }) {
     toggleView('console')
   }
   const recordingSettings = useRecordingSettings()
+  const focusModePermitted = usePermission(FOCUS_MODE_PERMISSIONS)
   const savePaste = (text: string) =>
     new Promise<void>((resolve, reject) => {
       pasteReply.current = (message) => {
@@ -535,6 +537,7 @@ export function App({ tabId }: { tabId: number }) {
                   blockedReason={tabUrl === undefined ? undefined : recordBlockedReason(tabUrl)}
                   recordSnapshots={recordingSettings?.snapshots ?? false}
                   focusMode={recordingSettings?.focusMode ?? false}
+                  focusModePermitted={focusModePermitted}
                   failed={failedCommand}
                   onCommand={sendCommand}
                   onDismiss={() => setFailedCommand(undefined)}

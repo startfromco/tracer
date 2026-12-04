@@ -12,3 +12,8 @@ export function focusModeMessage({ disabled, failed }: FocusModeSummary): string
     ? `${turnedOff} but couldn't change: ${failed.join(', ')}.`
     : `${turnedOff} and blocked site notifications.`
 }
+
+/** The optional permissions Focus Mode needs; requested when it is switched on (ADR-0004). */
+export const FOCUS_MODE_PERMISSIONS: chrome.permissions.Permissions = {
+  permissions: ['management', 'contentSettings'],
+}
