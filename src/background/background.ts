@@ -194,10 +194,19 @@ export function startBackground(): void {
       (recording) => recording.tabId === tabId && !recording.stoppedAt,
     )
     if (at < 0) throw new Error('this tab is not recording')
+    // Marked before the write, so a second stop of the same tab (panel and tab closing together) finds nothing.
     const stopped = { ...recordings[at], stoppedAt: Date.now() }
-    await putRecording(stopped)
     recordings[at] = stopped
+    await putRecording(stopped)
     return stopped.id
+  }
+  /** Stops the tab's active Recording, if any, without an asking panel. */
+  function autoStop(tabId: number) {
+    if (!recordings.some((recording) => recording.tabId === tabId && !recording.stoppedAt)) return
+    stopRecording(tabId).then(
+      (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
+      (err) => console.error('auto-stopping a Recording failed', err),
+    )
   }
   function runRecordingCommand(
     port: chrome.runtime.Port,
@@ -297,6 +306,7 @@ export function startBackground(): void {
       ports?.delete(port)
       if (ports?.size === 0) {
         monitored.delete(tabId)
+        autoStop(tabId)
         updateLandings((current) => current.filter((landing) => landing.tabId !== tabId))
         tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
       }

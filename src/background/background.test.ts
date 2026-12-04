@@ -821,6 +821,17 @@ describe('Recordings', () => {
     expect(await listRecordings()).toEqual([])
   })
 
+  test('closing the panel stops its tab’s active Recording and tells every panel', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    const { id } = await command(panel, START, 1000)
+    vi.spyOn(Date, 'now').mockReturnValue(3000)
+    panel.disconnect()
+    await vi.waitFor(() => expect(changes(other)).toHaveLength(2))
+    expect(changes(other)[1]).toEqual({ type: 'RECORDING_CHANGED', id })
+    expect(await getRecording(id)).toMatchObject({ stoppedAt: 3000 })
+  })
+
   const sentAt = (timeStamp: number) => ({
     ...request(5, `https://a.com/g/collect?t=${timeStamp}`),
     timeStamp,
