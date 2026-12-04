@@ -188,3 +188,23 @@ test('Enter and Shift+Enter step through matches in the Raw view, wrapping and s
   expect(screen.getByText('3 of 3')).toBeDefined()
   expect(scrolled.at(-1)).toBe(marks()[2])
 })
+
+const filterToggle = () => screen.getByRole('button', { name: 'Filter matches' })
+const codeText = () => document.querySelector('[role="tabpanel"] pre')?.textContent
+
+test('Filter matches prunes a JSON block to its matching branches, and turning it off restores it', async () => {
+  const requestBody = JSON.stringify({ keep: { a: 1, b: [2, 3] }, drop: 'x', list: ['qq-1', 'no'] })
+  show(captured({ method: 'POST', url: 'https://api.example.com/v1', query: '', requestBody }))
+  openFind('KEEP')
+  expect(filterToggle().getAttribute('aria-pressed')).toBe('false')
+  const full = codeText()
+  fireEvent.click(filterToggle())
+  expect(filterToggle().getAttribute('aria-pressed')).toBe('true')
+  await vi.waitFor(() =>
+    expect(JSON.parse(codeText() ?? '')).toEqual({ keep: { a: 1, b: [2, 3] } }),
+  )
+  openFind('qq')
+  await vi.waitFor(() => expect(JSON.parse(codeText() ?? '')).toEqual({ list: ['qq-1'] }))
+  fireEvent.click(filterToggle())
+  await vi.waitFor(() => expect(codeText()).toBe(full))
+})

@@ -1,12 +1,23 @@
-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, ListFilter, Search, X } from 'lucide-react'
+import { createContext, type RefObject, useEffect, useRef, useState } from 'react'
 import { highlightMatches } from './find-highlight'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
 
+/** The Find query while "Filter matches" is on, otherwise `''` (SOURCE.md §15 filter mode). */
+export const FindFilter = createContext('')
+
 /** The Find bar: `Cmd/Ctrl+F` searches the text under `target` (SOURCE.md §15, §17). */
-export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
+export function FindBar({
+  target,
+  onFilter,
+}: {
+  target: RefObject<HTMLElement | null>
+  /** Called with the query to filter by, or `''` to show everything. */
+  onFilter: (query: string) => void
+}) {
   const [open, setOpen] = useState(false)
+  const [filtering, setFiltering] = useState(false)
   const [opened, setOpened] = useState(0)
   const [query, setQuery] = useState('')
   const [marks, setMarks] = useState<HTMLElement[]>([])
@@ -37,6 +48,9 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   })
+
+  const filter = open && filtering ? query : ''
+  useEffect(() => onFilter(filter), [filter, onFilter])
 
   useEffect(() => {
     if (!opened) return
@@ -104,6 +118,17 @@ export function FindBar({ target }: { target: RefObject<HTMLElement | null> }) {
           {marks.length ? `${active + 1} of ${marks.length}` : '0 matches'}
         </span>
       )}
+      <Tooltip label="Filter matches">
+        <Button
+          variant="icon"
+          aria-label="Filter matches"
+          aria-pressed={filtering}
+          onClick={() => setFiltering(!filtering)}
+          className="aria-pressed:bg-accent"
+        >
+          <ListFilter />
+        </Button>
+      </Tooltip>
       <Tooltip label="Previous match">
         <Button variant="icon" aria-label="Previous match" onClick={() => step(-1)}>
           <ChevronUp />

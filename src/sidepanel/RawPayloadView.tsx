@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
+import { filterJson, filterLines } from '../domain/find'
 import { detectValueType, hitPairs, safeDecode, splitHits } from '../domain/hit'
+import { FindFilter } from './FindBar'
 import { cn } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
@@ -26,10 +28,16 @@ export function CodeBlock({
   className?: string
 }) {
   const pretty = prettyJson(text)
+  const filter = useContext(FindFilter)
+  const shown = !filter
+    ? (pretty ?? text)
+    : pretty === undefined
+      ? filterLines(text, filter)
+      : (JSON.stringify(filterJson(JSON.parse(text), filter), null, 2) ?? '')
   return (
     <div className={cn('relative border', className)}>
       <pre className="h-full overflow-auto bg-muted p-2 pr-8 font-mono text-xs whitespace-pre-wrap break-all">
-        {pretty === undefined ? text : <JsonTokens json={pretty} />}
+        {pretty === undefined ? shown : <JsonTokens json={shown} />}
       </pre>
       <div className="absolute top-1 right-1">
         <CopyButton text={pretty ?? text} label={label} />
