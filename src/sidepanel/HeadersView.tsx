@@ -3,7 +3,7 @@ import type { CapturedRequest, HttpHeader } from '../domain/captured-request'
 import { anyMatches } from '../domain/find'
 import { FindFilter } from './FindBar'
 import { WaitingForResponse } from './ResponseView'
-import { REVEAL } from './ui/cn'
+import { cn, KV_KEY, KV_ROW, REVEAL, SECTION } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
 /** The Headers tab (SOURCE.md §8.7). */
@@ -47,30 +47,30 @@ function HeaderSection({
   const shown = filter ? headers.filter((h) => anyMatches([h.name, h.value], filter)) : headers
   return (
     <section aria-label={title}>
-      <h2 className="font-semibold">
+      <h2 className={SECTION}>
         {title}{' '}
         <span className="text-xs font-normal text-muted-foreground tabular-nums">
           {shown.length}
         </span>
       </h2>
       {pageHookOnly && (
-        <p className="text-xs text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Page-visible headers only; browser-managed and CORS-hidden headers are unavailable.
         </p>
       )}
       {headers.length === 0 ? (
         <div className="mt-1 text-muted-foreground">{empty}</div>
       ) : (
-        <dl className="mt-1">
+        <dl>
           {shown.map(({ name, value = '' }, index) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: names may repeat and the list never reorders
               key={index}
-              className="group flex items-start gap-2 border-b px-2 py-1 last:border-b-0"
+              className={KV_ROW}
             >
-              <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{name}</dt>
+              <dt className={KV_KEY}>{name}</dt>
               <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
-              <span className={REVEAL}>
+              <span className={cn(REVEAL, '-my-1')}>
                 <CopyButton text={value} label={`Copy ${name}`} />
               </span>
             </div>

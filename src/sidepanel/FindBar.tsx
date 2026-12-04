@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, ListFilter, Search, X } from 'lucide-react'
 import { createContext, type RefObject, useEffect, useRef, useState } from 'react'
 import { highlightMatches } from './find-highlight'
 import { Button } from './ui/button'
+import { cn, FIELD } from './ui/cn'
 import { Tooltip } from './ui/tooltip'
 
 /** The Find query while "Filter matches" is on, otherwise `''` (SOURCE.md §15 filter mode). */
@@ -95,8 +96,8 @@ export function FindBar({
 
   if (!open) return null
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background p-1">
-      <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+    <div className="sticky top-0 z-10 mb-3 flex items-center gap-1 border-b bg-background py-1">
+      <label className={cn(FIELD, 'min-w-0 flex-1')}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
           ref={input}
@@ -124,7 +125,6 @@ export function FindBar({
           aria-label="Filter matches"
           aria-pressed={filtering}
           onClick={() => setFiltering(!filtering)}
-          className="aria-pressed:bg-accent"
         >
           <ListFilter />
         </Button>

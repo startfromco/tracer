@@ -111,12 +111,12 @@ test('the table is two fixed 40/60 columns at 35rem of container width and stack
   ).toBe(true)
   const [key, value] = within(screen.getByRole('row', { name: /^en/ })).getAllByRole('cell')
   for (const cell of [key, value]) expect(cell.className).toMatch(/(^| )block( |$)/)
-  for (const cell of [key, value]) expect(cell.className).toContain('@[35rem]/params:table-cell')
+  for (const cell of [key, value]) expect(cell.className).toContain('@[20rem]/params:table-cell')
   expect(screen.getByRole('columnheader', { name: /Key/ }).className).toContain(
-    '@[35rem]/params:w-2/5',
+    '@[20rem]/params:w-2/5',
   )
   expect(screen.getByRole('columnheader', { name: 'Value' }).className).toContain(
-    '@[35rem]/params:w-3/5',
+    '@[20rem]/params:w-3/5',
   )
   expect(screen.getByRole('table').className).toContain('table-fixed')
 })
@@ -220,26 +220,23 @@ test('Pin stores the lower-cased display key in tracer:pinned-keys and toggles o
   expect(localStorage.getItem('tracer:pinned-keys')).toBe('[]')
 })
 
-test('pinned parameters are highlighted top rows in Table view, above any sort, for later requests', () => {
+test('pinned parameters are the top rows in Table view, above any sort, for later requests', () => {
   const first = show('en=page_view&ep.b=1&ep.c=2')
   fireEvent.click(pin('c'))
   first.unmount()
   show('en=scroll&ep.a=0&ep.b=1&ep.C=3&dl=x')
   expect(keys()).toEqual(['C', 'en', 'a', 'b', 'dl'])
-  expect(screen.getByRole('row', { name: /^C/ }).className).toContain('bg-accent')
-  expect(screen.getByRole('row', { name: /^a/ }).className).not.toContain('bg-accent')
   const header = screen.getByRole('columnheader', { name: /Key/ })
   fireEvent.click(within(header).getByRole('button'))
   fireEvent.click(within(header).getByRole('button'))
   expect(keys()).toEqual(['C', 'en', 'dl', 'b', 'a'])
 })
 
-test('pinned parameters sit in a tinted Pinned section at the top of List view', () => {
+test('pinned parameters sit in a Pinned section at the top of List view', () => {
   localStorage.setItem('tracer:view-mode', 'card')
   localStorage.setItem('tracer:pinned-keys', '["dl","b"]')
   show('en=scroll&ep.a=0&ep.b=1&dl=x&dt=t')
   expect(sections()).toEqual(['Pinned: b dl', 'Event: en a', 'Common: '])
-  expect(screen.getByRole('region', { name: 'Pinned' }).className).toContain('bg-accent')
 })
 
 test('Pin and Copy show on hover or focus, always on touch devices, and Pin stays visible while pinned', () => {

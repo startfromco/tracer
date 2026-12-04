@@ -14,7 +14,7 @@ import { stringItems } from '../domain/guards'
 import type { DecodedParam, ParamSection, Vendor } from '../domain/vendor'
 import { FindFilter } from './FindBar'
 import { Button } from './ui/button'
-import { cn, REVEAL } from './ui/cn'
+import { CHIP, cn, FIELD, REVEAL, SECTION } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
 
@@ -61,10 +61,7 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
               type="button"
               aria-pressed={i === index}
               onClick={() => setSelected({ payload, index: i })}
-              className={cn(
-                'px-1.5 py-0.5 font-mono text-xs',
-                i === index ? 'bg-accent text-accent-foreground' : 'text-foreground',
-              )}
+              className={cn(CHIP, 'font-mono')}
             >
               {i + 1}. {event.name}
             </button>
@@ -72,7 +69,7 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
         </div>
       )}
       <div className="flex items-center gap-1">
-        <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <label className={cn(FIELD, 'min-w-0 flex-1')}>
           <Search className="size-4 shrink-0" aria-hidden />
           <input
             type="search"
@@ -92,7 +89,6 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
                 aria-label={label}
                 aria-pressed={mode === option}
                 onClick={() => chooseMode(option)}
-                className="aria-pressed:bg-accent"
               >
                 <Icon />
               </Button>
@@ -166,13 +162,13 @@ function matches(param: DecodedParam, filter: string) {
 const NEXT_SORT = { none: 'ascending', ascending: 'descending', descending: 'none' } as const
 const SORT_ICON = { none: ArrowUpDown, ascending: ArrowUp, descending: ArrowDown }
 
-// Below 35rem of container width every part is a block, so the Value stacks under the Key.
+// Below 20rem of container width every part is a block, so the Value stacks under the Key.
 const WIDE = {
-  table: '@[35rem]/params:table',
-  head: '@[35rem]/params:table-header-group',
-  body: '@[35rem]/params:table-row-group',
-  row: '@[35rem]/params:table-row',
-  cell: '@[35rem]/params:table-cell',
+  table: '@[20rem]/params:table',
+  head: '@[20rem]/params:table-header-group',
+  body: '@[20rem]/params:table-row-group',
+  row: '@[20rem]/params:table-row',
+  cell: '@[20rem]/params:table-cell',
 }
 
 function ParamsTable({
@@ -198,10 +194,10 @@ function ParamsTable({
     <div className="@container/params">
       <table className={cn('block w-full table-fixed', WIDE.table)}>
         <thead className={cn('block', WIDE.head)}>
-          <tr className={cn('block bg-muted text-left text-xs', WIDE.row)}>
+          <tr className={cn('block border-b-2 border-foreground text-left text-xs', WIDE.row)}>
             <th
               aria-sort={sort}
-              className={cn('block px-2 py-1 font-semibold @[35rem]/params:w-2/5', WIDE.cell)}
+              className={cn('block py-1 pr-3 font-bold @[20rem]/params:w-2/5', WIDE.cell)}
             >
               <button
                 type="button"
@@ -211,9 +207,7 @@ function ParamsTable({
                 Key <SortIcon aria-hidden />
               </button>
             </th>
-            <th className={cn('hidden px-2 py-1 font-semibold @[35rem]/params:w-3/5', WIDE.cell)}>
-              Value
-            </th>
+            <th className={cn('hidden py-1 font-bold @[20rem]/params:w-3/5', WIDE.cell)}>Value</th>
           </tr>
         </thead>
         <tbody className={cn('block', WIDE.body)}>
@@ -222,21 +216,22 @@ function ParamsTable({
               // Keys may repeat within a Hit; the reading-order index keeps focus through re-sorts.
               key={params.indexOf(param)}
               className={cn(
-                'group block border-t',
+                'group block border-b',
                 WIDE.row,
                 plumbing.has(param.section) && 'text-muted-foreground',
-                pinned(param) && 'bg-accent',
               )}
             >
-              <td className={cn('block px-2 pt-1 align-top @[35rem]/params:pb-1', WIDE.cell)}>
-                <code className="block font-mono text-xs break-all">{param.displayKey}</code>
+              <td className={cn('block pt-1.5 pr-3 align-top @[20rem]/params:pb-1.5', WIDE.cell)}>
+                <code className="block font-mono text-xs font-semibold break-all">
+                  {param.displayKey}
+                </code>
                 {param.label && (
                   <span className="block text-xs text-muted-foreground">{param.label}</span>
                 )}
               </td>
               <td
                 className={cn(
-                  'relative block px-2 pb-1 align-top font-mono text-xs break-all @[35rem]/params:pt-1',
+                  'relative block pb-1.5 align-top font-mono text-xs break-all @[20rem]/params:pt-1.5',
                   WIDE.cell,
                 )}
               >
@@ -285,25 +280,23 @@ function ParamsList({
     })),
   ]
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
       {sections.map((section) => {
         const { rows } = section
         if (rows.length === 0) return null
         const id = `${vendor.id}:${section.id}`
         const open = !section.plumbing || filtering || expanded.includes(id)
-        const tinted = section === sections[0]
         const heading = (
           <>
-            {section.title} <span className="font-normal text-muted-foreground">{rows.length}</span>
+            {section.title}{' '}
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">
+              {rows.length}
+            </span>
           </>
         )
         return (
-          <section
-            key={section.id}
-            aria-label={section.title}
-            className={cn(tinted && 'bg-accent')}
-          >
-            <h3 className={cn('px-2 py-1 text-xs font-semibold', !tinted && 'bg-muted')}>
+          <section key={section.id} aria-label={section.title}>
+            <h3 className={SECTION}>
               {section.plumbing ? (
                 <button
                   type="button"
@@ -323,9 +316,11 @@ function ParamsList({
               <dl className={cn(section.plumbing && 'text-muted-foreground')}>
                 {rows.map((param, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-                  <div key={i} className="group relative border-t px-2 py-1">
+                  <div key={i} className="group relative border-b py-1.5">
                     <dt>
-                      <code className="font-mono text-xs break-all">{param.displayKey}</code>
+                      <code className="font-mono text-xs font-semibold break-all">
+                        {param.displayKey}
+                      </code>
                       {param.label && (
                         <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
                       )}
@@ -354,10 +349,9 @@ function ParamsList({
 /** Pin and Copy value float over the row's top-right corner; Pin stays visible while pinned. */
 function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
   const pinned = pins.keys.includes(pinKey(param))
-  const surface = pinned ? 'bg-accent' : 'bg-background'
   return (
-    <div className="absolute top-0.5 right-0.5 flex">
-      <span className={cn(surface, !pinned && REVEAL)}>
+    <div className="absolute top-1 right-0 flex">
+      <span className={cn('bg-background', !pinned && REVEAL)}>
         <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
           <Button
             variant="icon"
@@ -369,7 +363,7 @@ function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
           </Button>
         </Tooltip>
       </span>
-      <span className={cn(surface, REVEAL)}>
+      <span className={cn('bg-background', REVEAL)}>
         <CopyButton text={param.decodedValue} label="Copy value" />
       </span>
     </div>

@@ -15,7 +15,7 @@ import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
 import { ResponseView } from './ResponseView'
 import { Button } from './ui/button'
-import { cn } from './ui/cn'
+import { cn, TAB } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
@@ -62,7 +62,12 @@ export function RequestDetails({
         <header className="flex items-start gap-2">
           {inFlight && <InFlightIndicator />}
           <div className="min-w-0 flex-1">
-            <h1 className={cn('text-lg font-bold', !untitled && 'font-mono')}>
+            <h1
+              className={cn(
+                'text-title leading-tight font-bold break-all',
+                !untitled && 'font-mono',
+              )}
+            >
               {events.length > 1 ? (
                 <Tooltip label={events.map((event) => event.name).join(', ')}>
                   {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
@@ -72,7 +77,7 @@ export function RequestDetails({
                 title
               )}
             </h1>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
               {summary.filter(Boolean).join(' · ')}
             </p>
           </div>
@@ -115,7 +120,7 @@ function CapturedSections({
   const [moreInfo, setMoreInfo] = useState(false)
   return (
     <>
-      <section aria-label="Request metadata" className="mt-2 flex items-center gap-2">
+      <section aria-label="Request metadata" className="mt-3 flex items-center gap-2">
         <span className={CHIP}>{request.method}</span>
         <Tooltip label={request.url}>
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
@@ -152,15 +157,11 @@ function CapturedSections({
       <Tabs.Root
         key={request.id}
         defaultValue={!vendor && request.method.toUpperCase() === 'GET' ? 'response' : 'payload'}
-        className="mt-3"
+        className="mt-4"
       >
         <Tabs.List className="flex border-b">
           {TABS.map(([value, label]) => (
-            <Tabs.Trigger
-              key={value}
-              value={value}
-              className="h-8 flex-1 text-xs text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-accent data-[state=active]:text-primary"
-            >
+            <Tabs.Trigger key={value} value={value} className={TAB}>
               {label}
             </Tabs.Trigger>
           ))}
@@ -195,7 +196,7 @@ const TABS = [
 ] as const
 
 /** DESIGN.md mono chip: Toolbar Grey fill, mono text. */
-const CHIP = 'bg-muted px-1.5 py-0.5 font-mono text-xs'
+const CHIP = 'bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold'
 
 function StepButton({
   label,

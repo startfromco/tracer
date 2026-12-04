@@ -2,7 +2,7 @@ import { type ReactNode, useContext } from 'react'
 import { anyMatches, filterJson, filterLines } from '../domain/find'
 import { detectValueType, hitPairs, safeDecode, splitHits } from '../domain/hit'
 import { FindFilter } from './FindBar'
-import { cn, REVEAL } from './ui/cn'
+import { cn, KV_KEY, KV_ROW, REVEAL, SECTION } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 
 /** A Payload that is not a recognised analytics Hit, shown raw (SOURCE.md §8.6). */
@@ -89,8 +89,8 @@ function Parameters({ payload }: { payload: string }) {
     .filter((pair) => !filter || anyMatches(pair, filter))
   return (
     <section>
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Parameters</h2>
+      <div className={cn(SECTION, 'flex items-center justify-between pb-0')}>
+        <h2>Parameters</h2>
         <CopyButton
           text={filter ? pairs.map((pair) => pair.join('=')).join('&') : payload}
           label="Copy raw payload"
@@ -101,11 +101,11 @@ function Parameters({ payload }: { payload: string }) {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
             key={index}
-            className="group flex items-start gap-2 border-b px-2 py-1 last:border-b-0"
+            className={KV_ROW}
           >
-            <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
+            <dt className={KV_KEY}>{key}</dt>
             <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
-            <span className={REVEAL}>
+            <span className={cn(REVEAL, '-my-1')}>
               <CopyButton text={value} label={`Copy ${key}`} />
             </span>
           </div>
