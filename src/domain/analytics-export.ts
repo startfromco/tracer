@@ -4,7 +4,7 @@ import { type CapturedRequest, requestPayload } from './captured-request'
 import { pagePath } from './page-visits'
 import type { Recording } from './recording'
 import { recordingHost } from './recording-list'
-import type { DecodedEvent, Vendor } from './vendor'
+import type { DecodedEvent, DecodedParam, Vendor } from './vendor'
 import { requestVendor } from './vendors'
 
 export interface AnalyticsExportInput {
@@ -72,7 +72,7 @@ function pages(recording: Recording, requests: CapturedRequest[]): Page[] {
 }
 
 function event(
-  { name }: DecodedEvent,
+  { name, params }: DecodedEvent,
   vendor: Vendor,
   request: CapturedRequest,
   recording: Recording,
@@ -87,6 +87,34 @@ function event(
     offsetMs: request.sentAt - recording.startedAt,
     pagePath: path,
     ...(size > 1 && { batch: { index: index + 1, size } }),
-    properties: {},
+    properties: properties(vendor, params),
   }
+}
+
+const GA4_GROUPS = {
+  common: 'params',
+  event: 'eventParams',
+  user: 'userProperties',
+  unrecognized: 'other',
+} as const
+
+const groupOf = (vendor: Vendor, { key, category }: DecodedParam) =>
+  vendor.id === 'ga'
+    ? GA4_GROUPS[category]
+    : /^v[1-9]\d{0,2}$/.test(key)
+      ? 'eVars'
+      : /^c[1-9]\d{0,2}$/.test(key)
+        ? 'props'
+        : 'other'
+
+/** The Hit's parameters in their file groups; every group is present, even when empty. */
+function properties(vendor: Vendor, params: DecodedParam[]) {
+  const groups: Record<string, Record<string, unknown>> = Object.fromEntries(
+    (vendor.id === 'ga' ? Object.values(GA4_GROUPS) : ['eVars', 'props', 'other']).map((g) => [
+      g,
+      {},
+    ]),
+  )
+  for (const param of params) groups[groupOf(vendor, param)][param.displayKey] = param.decodedValue
+  return groups
 }

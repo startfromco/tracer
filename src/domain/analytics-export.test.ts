@@ -121,3 +121,34 @@ test('a batch position is given only when the request held more than one Hit', (
   expect(first).toMatchObject({ name: 'scroll', batch: { index: 1, size: 2 } })
   expect(second).toMatchObject({ name: 'click', batch: { index: 2, size: 2 } })
 })
+
+const ADOBE = 'https://metrics.example.com/b/ss/suite1/1/JS-2.22.0/s123'
+const adobeHit = (query: string): CapturedRequest => ({
+  ...hit('adobe', 1_000, query),
+  url: `${ADOBE}?${query}`,
+  matchedPattern: 'example.com',
+})
+const properties = (request: CapturedRequest) =>
+  exported([request]).data.pages[0].events[0].properties
+
+test('GA4 properties are grouped as params, eventParams, userProperties and other', () => {
+  expect(
+    properties(hit('a', 1_000, 'v=2&tid=G-1&en=login&ep.method=email&up.tier=gold&zz=1')),
+  ).toEqual({
+    params: { v: '2', tid: 'G-1', en: 'login' },
+    eventParams: { method: 'email' },
+    userProperties: { tier: 'gold' },
+    other: { zz: '1' },
+  })
+})
+
+test('Adobe properties are grouped as eVars, props and other', () => {
+  const event = exported([adobeHit('AQB=1&pageName=Cart&v3=member&c7=blue&h1=a%7Cb&AQE=1')]).data
+    .pages[0].events[0]
+  expect(event).toMatchObject({ name: 'Cart', vendor: 'adobe' })
+  expect(event.properties).toEqual({
+    eVars: { eVar3: 'member' },
+    props: { prop7: 'blue' },
+    other: { AQB: '1', pageName: 'Cart', hier1: 'a|b', AQE: '1' },
+  })
+})
