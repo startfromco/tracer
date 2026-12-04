@@ -98,8 +98,16 @@ export function App({ tabId }: { tabId: number }) {
     setSelectedId(undefined)
     setFollow(true)
   }
+  // Set by Record until this tab's Recording is active, whose timeline then opens.
+  const [starting, setStarting] = useState(false)
+  if (starting && active) {
+    setStarting(false)
+    setTimelineId(active.id)
+    showList()
+  }
   const sendCommand = (command: RecordingCommand) => {
     setFailedCommand(undefined)
+    if (command === 'START_RECORDING') setStarting(true)
     const message: PanelMessage = { type: command }
     port.current?.postMessage(message)
   }

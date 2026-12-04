@@ -176,3 +176,16 @@ test('j and k step through the timeline in its order', async () => {
   fireEvent.keyDown(document.body, { key: 'k' })
   expect(title()).toBe('/home-api')
 })
+
+test('starting a Recording opens its timeline', async () => {
+  render(<App tabId={3} />)
+  openRecordings()
+  const record = await screen.findByRole('button', { name: 'Record journey' })
+  await waitFor(() => expect(record.getAttribute('aria-disabled')).toBe('false'))
+  fireEvent.click(record)
+  await putRecording({ ...recording, stoppedAt: undefined })
+  await fromBackground({ type: 'RECORDING_CHANGED', id: recording.id })
+  const header = screen.getByRole('region', { name: 'Recording' })
+  expect(header.textContent).toContain('Recording…')
+  expect(screen.getByRole('button', { name: 'Stop recording' })).toBeDefined()
+})
