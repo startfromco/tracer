@@ -1,5 +1,5 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const twoDigits = (n: number) => String(n).padStart(2, '0')
+export const twoDigits = (n: number) => String(n).padStart(2, '0')
 
 /** `<hostname> – <D Mon YYYY, HH:MM>` in local time (SOURCE.md §11.1); `url` is the tab's top-level URL at Start. */
 export function recordingName(url: string, startedAt: number): string {

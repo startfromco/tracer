@@ -3,18 +3,16 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { RecordingCommand } from '../domain/messages'
 import type { Recording } from '../domain/recording'
-import { filterRecordings, groupRecordings, recordingDuration } from '../domain/recording-list'
+import {
+  filterRecordings,
+  groupRecordings,
+  recordingElapsed,
+  recordingHost,
+  recordingLength,
+} from '../domain/recording-list'
 import type { SnapshotRef } from '../domain/snapshot'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
-
-const twoDigits = (n: number) => String(n).padStart(2, '0')
-
-/** Elapsed time as MM:SS; minutes keep counting past 59. */
-const elapsed = (ms: number) => {
-  const seconds = Math.max(0, Math.floor(ms / 1000))
-  return `${twoDigits(Math.floor(seconds / 60))}:${twoDigits(seconds % 60)}`
-}
 
 /** The Recordings tab (SOURCE.md §11.2): the Record control, a start or stop failure, and the searchable Recordings list. */
 export function RecordingsPanel({
@@ -165,7 +163,8 @@ function ActiveControl({
         aria-label="Recording"
         className="text-xs text-muted-foreground tabular-nums"
       >
-        {elapsed(now - recording.startedAt)} · {count} {count === 1 ? 'request' : 'requests'}
+        {recordingElapsed(now - recording.startedAt)} · {count}{' '}
+        {count === 1 ? 'request' : 'requests'}
       </span>
     </div>
   )
@@ -185,8 +184,7 @@ function RecordingRow({
   snapshots: number
   onOpen: () => void
 }) {
-  const { startedAt, stoppedAt } = recording
-  const time = new Date(startedAt).toLocaleTimeString([], {
+  const time = new Date(recording.startedAt).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -202,18 +200,18 @@ function RecordingRow({
         <span className="text-xs text-muted-foreground tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
-            {stoppedAt === undefined && (
+            {recording.stoppedAt === undefined && (
               <Radio
                 role="img"
                 aria-label="Recording"
                 className="size-3 shrink-0 text-destructive"
               />
             )}
-            <span className="truncate font-mono">{new URL(recording.url).hostname}</span>
+            <span className="truncate font-mono">{recordingHost(recording)}</span>
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">
-            {stoppedAt === undefined ? 'Recording…' : recordingDuration(stoppedAt - startedAt)} ·{' '}
-            {plural(requests, 'request')} · {plural(snapshots, 'snapshot')}
+            {recordingLength(recording)} · {plural(requests, 'request')} ·{' '}
+            {plural(snapshots, 'snapshot')}
           </span>
         </span>
       </button>

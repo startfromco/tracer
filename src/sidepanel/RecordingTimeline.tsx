@@ -2,7 +2,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { HistorySection, SnapshotItem } from '../domain/history'
 import type { Recording, SnapshotsUnavailable } from '../domain/recording'
-import { recordingDuration } from '../domain/recording-list'
+import { recordingHost, recordingLength } from '../domain/recording-list'
 import { HistorySidebar, type Row } from './HistorySidebar'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
@@ -43,10 +43,9 @@ export function RecordingTimeline({
           <ArrowLeft aria-hidden />
           All recordings
         </Button>
-        <h2 className="truncate font-mono font-semibold">{new URL(recording.url).hostname}</h2>
+        <h2 className="truncate font-mono font-semibold">{recordingHost(recording)}</h2>
         <p className="text-xs text-muted-foreground tabular-nums">
-          {new Date(startedAt).toLocaleString()} ·{' '}
-          {stoppedAt === undefined ? 'Recording…' : recordingDuration(stoppedAt - startedAt)}
+          {new Date(startedAt).toLocaleString()} · {recordingLength(recording)}
         </p>
         <Tooltip label={active ? 'Stop recording before deleting it' : 'Delete recording'}>
           {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
