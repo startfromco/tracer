@@ -849,6 +849,30 @@ describe('Recordings', () => {
     expect(await getRecording(id)).toMatchObject({ stoppedAt: 3000 })
   })
 
+  test('Delete removes a stopped Recording with its requests and tells every panel', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    const { id } = await command(panel, START, 1000)
+    await command(panel, STOP, 2000)
+    await putCapturedRequest(stored('in-it', id))
+    panel.postMessage({ type: 'DELETE_RECORDING', id })
+    await vi.waitFor(() => expect(changes(other)).toHaveLength(3))
+    expect(changes(other)[2]).toEqual({ type: 'RECORDING_CHANGED', id })
+    expect(await getRecording(id)).toBeUndefined()
+    expect(await getCapturedRequest('in-it')).toBeUndefined()
+  })
+
+  test('deleting an active Recording fails for the asking panel only and keeps it', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    const { id } = await command(panel, START, 1000)
+    panel.postMessage({ type: 'DELETE_RECORDING', id })
+    const failed = { type: 'DELETE_FAILED', recordingId: id }
+    await vi.waitFor(() => expect(panel.peer.sent).toContainEqual(failed))
+    expect(other.peer.sent).not.toContainEqual(failed)
+    expect(await getRecording(id)).toBeDefined()
+  })
+
   const sentAt = (timeStamp: number) => ({
     ...request(5, `https://a.com/g/collect?t=${timeStamp}`),
     timeStamp,
