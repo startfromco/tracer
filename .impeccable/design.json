@@ -303,7 +303,7 @@
       },
       {
         "name": "The Opaque Rule",
-        "body": "No shadows, radius, blur, gradients or translucent fills. If something must stand out, give it a tint, an ink fill or a rule. `scripts/design-rules.test.ts` enforces this: it fails on any `shadow`, `rounded`, `blur`, `backdrop-*`, `bg-gradient-*` or `bg-*/N` class in `src`.",
+        "body": "No shadows, radius, blur, gradients or translucent fills. If something must stand out, give it a tint, an ink fill or a rule. `scripts/design-rules.test.ts` enforces this: it fails on any `shadow`, `rounded`, `blur`, `backdrop-*`, `bg-gradient-*` or `bg-*/N` class in `src`. The one exception is the dialog backdrop, `.dialog-scrim` in `index.css`.",
         "section": "elevation"
       }
     ],
@@ -318,7 +318,7 @@
       "Do explain empty or limited data in one plain sentence."
     ],
     "donts": [
-      "Don't use any border radius, shadow, gradient, blur or translucent fill; a dialog sits over an opaque grey field, not a scrim.",
+      "Don't use any border radius, shadow, gradient, blur or translucent fill, except the 45% black dialog backdrop.",
       "Don't use blue for decoration, headings or a pressed state.",
       "Don't put more than one filled button in a view.",
       "Don't set text below 12px.",
