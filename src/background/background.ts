@@ -32,6 +32,7 @@ import {
   putCapturedRequest,
   putRecording,
 } from '../storage/db'
+import { FOCUS_MODE_KEY, readFocusModeState } from '../storage/focus-mode'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 import { readRecordingSettings } from '../storage/recording-settings'
@@ -232,11 +233,25 @@ export function startBackground(): void {
   // Engaging and releasing run one at a time, in the order Recordings start and stop.
   let focusModeQueue: Promise<unknown> = Promise.resolve()
   const focusMode = <T>(change: () => Promise<T>): Promise<T> => {
-    const next = focusModeQueue.then(change)
+    const next = focusModeQueue.then(change).finally(showPendingRestore)
     focusModeQueue = next
     return next
   }
   const live = () => recordings.some((recording) => !recording.stoppedAt)
+  /** The toolbar badge says "!" while a Pending Restore exists (#9). */
+  async function showPendingRestore() {
+    try {
+      const { disabledExtensionIds } = await readFocusModeState()
+      const pending = !live() && disabledExtensionIds.length > 0
+      await chrome.action.setBadgeText({ text: pending ? '!' : '' })
+    } catch (err) {
+      console.error('updating the badge failed', err)
+    }
+  }
+  // The panel shrinks the saved state itself ("Turn all on", "Leave them off").
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && FOCUS_MODE_KEY in changes) void showPendingRestore()
+  })
   // A Pending Restore exists only while no Recording is live; checked when its turn comes.
   const restoreUnlessLive = () =>
     focusMode(async () => {

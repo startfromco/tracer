@@ -46,16 +46,19 @@ export async function engageFocusMode(): Promise<FocusModeSummary | undefined> {
         item.type === 'extension' && item.enabled && item.mayDisable && !excluded.has(item.id),
     )
     for (const { id, name } of targets) {
-      await save({ disabledExtensionIds: [...state.disabledExtensionIds, id] })
+      // Turned on by hand during a Pending Restore: it stays saved whatever happens now.
+      const pending = state.disabledExtensionIds.includes(id)
+      if (!pending) await save({ disabledExtensionIds: [...state.disabledExtensionIds, id] })
       try {
         await chrome.management.setEnabled(id, false)
         summary.disabled++
       } catch (err) {
         console.error(`turning off ${name} failed`, err)
         summary.failed.push(name)
-        await save({
-          disabledExtensionIds: state.disabledExtensionIds.filter((kept) => kept !== id),
-        })
+        if (!pending)
+          await save({
+            disabledExtensionIds: state.disabledExtensionIds.filter((kept) => kept !== id),
+          })
       }
     }
     return summary

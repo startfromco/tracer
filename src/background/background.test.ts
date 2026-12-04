@@ -1221,6 +1221,53 @@ describe('Recordings', () => {
       fake.connect(monitorPortName(6))
       await released()
     })
+
+    test('a Start during a Pending Restore keeps the pending ids and adds the newly disabled ones', async () => {
+      const panel = await engaged('a')
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      await command(panel, STOP)
+      await vi.waitFor(async () => expect((await storedState())?.notificationsBlocked).toBe(false))
+      // The user turned 'a' on by hand, but Chrome will not let it be turned off again.
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      fake.chrome.management.setEnabled.mockImplementation(async (id) => {
+        if (id === 'a') throw new Error('refused')
+      })
+      await command(panel, START)
+      await vi.waitFor(() => expect(summaries(panel)).toHaveLength(2))
+      expect(await storedState()).toEqual({
+        disabledExtensionIds: ['a', 'b'],
+        notificationsBlocked: true,
+      })
+    })
+
+    const badge = () => fake.chrome.action.setBadgeText.mock.calls.at(-1)?.[0].text
+
+    test('the toolbar badge shows ! while a Pending Restore exists, and clears otherwise', async () => {
+      const panel = await engaged('a')
+      await vi.waitFor(() => expect(badge()).toBe(''))
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      await command(panel, STOP)
+      await vi.waitFor(() => expect(badge()).toBe('!'))
+      await command(panel, START)
+      await vi.waitFor(() => expect(badge()).toBe(''))
+      await command(panel, STOP)
+      await vi.waitFor(() => expect(badge()).toBe('!'))
+      // The panel's "Leave them off" clears the saved state.
+      await chrome.storage.local.remove('focusMode')
+      await vi.waitFor(() => expect(badge()).toBe(''))
+    })
+
+    test('a restarted worker shows the badge when the restore still fails', async () => {
+      fake = installFakeChrome()
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('needs a user gesture'))
+      fake.chrome.management.get.mockResolvedValue({
+        id: 'a',
+        enabled: false,
+      } as chrome.management.ExtensionInfo)
+      await chrome.storage.local.set({ focusMode: { disabledExtensionIds: ['a'] } })
+      startBackground()
+      await vi.waitFor(() => expect(badge()).toBe('!'))
+    })
   })
 
   describe('Snapshots', () => {
