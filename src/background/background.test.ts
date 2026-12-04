@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
+import type { ConsoleEntry } from '../domain/console'
 import { monitorPortName } from '../domain/messages'
 import type { Recording } from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
@@ -773,7 +774,10 @@ describe('Recordings', () => {
     const before = changes(panel).length + failures(panel).length
     panel.postMessage(message)
     await vi.waitFor(() => expect(changes(panel).length + failures(panel).length).toBe(before + 1))
-    return panel.peer.sent.at(-1) as { type: string; id: string }
+    // A FOCUS_MODE_ENGAGED may follow the answer.
+    return [...changes(panel), ...failures(panel)]
+      .sort((a, b) => panel.peer.sent.indexOf(a) - panel.peer.sent.indexOf(b))
+      .at(-1) as { type: string; id: string }
   }
 
   test('Start writes an active Recording named after the tab and tells every panel', async () => {
@@ -953,6 +957,191 @@ describe('Recordings', () => {
     const { id } = await command(panel, START, 1000)
     fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?v=2'))
     expect(inFlight(panel)).toEqual([expect.objectContaining({ recordingId: id })])
+  })
+
+  describe('Focus Mode', () => {
+    const focusModeOn = (focusModeExcludedExtensionIds: string[] = []) =>
+      chrome.storage.local.set({
+        recordingSettings: { focusMode: true, focusModeExcludedExtensionIds },
+      })
+    const extension = (id: string, info: Partial<chrome.management.ExtensionInfo> = {}) =>
+      ({
+        id,
+        name: `Extension ${id}`,
+        type: 'extension',
+        enabled: true,
+        mayDisable: true,
+        ...info,
+      }) as chrome.management.ExtensionInfo
+    const storedState = async () => (await chrome.storage.local.get('focusMode')).focusMode
+    const disabledIds = () =>
+      fake.chrome.management.setEnabled.mock.calls
+        .filter(([, enabled]) => !enabled)
+        .map(([id]) => id)
+    const BLOCK = { primaryPattern: '<all_urls>', setting: 'block' }
+
+    test('Start disables every enabled extension it may, except Tracer and excluded ones, and blocks notifications', async () => {
+      await focusModeOn(['kept'])
+      fake.chrome.management.getAll.mockResolvedValue([
+        extension('a'),
+        extension(EXTENSION_ID),
+        extension('kept'),
+        extension('off', { enabled: false }),
+        extension('policy', { mayDisable: false }),
+        extension('app', { type: 'hosted_app' }),
+        extension('b'),
+      ])
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() =>
+        expect(fake.chrome.contentSettings.notifications.set).toHaveBeenCalledWith(BLOCK),
+      )
+      await vi.waitFor(() => expect(disabledIds()).toEqual(['a', 'b']))
+      expect(await storedState()).toEqual({
+        disabledExtensionIds: ['a', 'b'],
+        notificationsBlocked: true,
+      })
+    })
+
+    test('the state is saved before each change', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      const seen: unknown[] = []
+      fake.chrome.contentSettings.notifications.set.mockImplementation(async () => {
+        seen.push(await storedState())
+      })
+      fake.chrome.management.setEnabled.mockImplementation(async () => {
+        seen.push(await storedState())
+      })
+      await command(fake.connect(monitorPortName(5)), START)
+      await vi.waitFor(() => expect(seen).toHaveLength(3))
+      expect(seen).toEqual([
+        { disabledExtensionIds: [], notificationsBlocked: true },
+        { disabledExtensionIds: ['a'], notificationsBlocked: true },
+        { disabledExtensionIds: ['a', 'b'], notificationsBlocked: true },
+      ])
+    })
+
+    const summaries = (panel: FakePort) =>
+      panel.peer.sent.filter(
+        (message) => (message as { type: string }).type === 'FOCUS_MODE_ENGAGED',
+      )
+
+    test('the panel that started the Recording is told what Focus Mode turned off', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      await command(panel, START)
+      await vi.waitFor(() =>
+        expect(summaries(panel)).toEqual([
+          { type: 'FOCUS_MODE_ENGAGED', disabled: 2, notificationsBlocked: true, failed: [] },
+        ]),
+      )
+      expect(summaries(other)).toEqual([])
+    })
+
+    test('what Focus Mode could not change is listed by name and left out of the saved state', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('b')])
+      fake.chrome.management.setEnabled.mockImplementation(async (id) => {
+        if (id === 'b') throw new Error('refused')
+      })
+      fake.chrome.contentSettings.notifications.set.mockRejectedValue(new Error('refused'))
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() =>
+        expect(summaries(panel)).toEqual([
+          {
+            type: 'FOCUS_MODE_ENGAGED',
+            disabled: 1,
+            notificationsBlocked: false,
+            failed: ['site notifications', 'Extension b'],
+          },
+        ]),
+      )
+      expect(await storedState()).toEqual({
+        disabledExtensionIds: ['a'],
+        notificationsBlocked: false,
+      })
+    })
+
+    test('a Focus Mode failure does not stop a Recording starting or stopping', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockRejectedValue(new Error('management is gone'))
+      const panel = fake.connect(monitorPortName(5))
+      const { id } = await command(panel, START, 1000)
+      expect(await getRecording(id)).toMatchObject({ startedAt: 1000 })
+      fake.chrome.management.setEnabled.mockRejectedValue(new Error('management is gone'))
+      expect(await command(panel, STOP, 2000)).toEqual({ type: 'RECORDING_CHANGED', id })
+      expect(await getRecording(id)).toMatchObject({ stoppedAt: 2000 })
+    })
+
+    test.each([
+      ['Focus Mode is off', () => chrome.storage.local.set({ recordingSettings: {} })],
+      [
+        'its permissions were removed',
+        async () => {
+          await focusModeOn()
+          fake.chrome.permissions.contains.mockResolvedValue(false)
+        },
+      ],
+    ])('nothing is turned off when %s', async (_, setUp) => {
+      await setUp()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a')])
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await command(panel, STOP)
+      // Engaging runs in order, so this later engage arriving proves the first was skipped.
+      await focusModeOn()
+      fake.chrome.permissions.contains.mockResolvedValue(true)
+      await command(panel, START)
+      await vi.waitFor(() => expect(summaries(panel)).toHaveLength(1))
+      expect(disabledIds()).toEqual(['a'])
+      expect(fake.chrome.contentSettings.notifications.set).toHaveBeenCalledTimes(1)
+    })
+
+    /** Waits until the background has put back what Focus Mode saved. */
+    const released = () => vi.waitFor(async () => expect(await storedState()).toBeUndefined())
+
+    test('overlapping Recordings engage once and release when the last one stops', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a')])
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      await command(panel, START)
+      await vi.waitFor(() => expect(disabledIds()).toEqual(['a']))
+      await command(other, START)
+      await command(panel, STOP)
+      await command(fake.connect(monitorPortName(7)), START)
+      await command(other, STOP)
+      // Tab 7 is still recording.
+      expect(fake.chrome.management.setEnabled).not.toHaveBeenCalledWith('a', true)
+      expect(fake.chrome.management.getAll).toHaveBeenCalledTimes(1)
+      fake.chrome.tabs.onRemoved.dispatch(7, { windowId: 1, isWindowClosing: false })
+      await released()
+      expect(fake.chrome.management.setEnabled).toHaveBeenLastCalledWith('a', true)
+      expect(fake.chrome.contentSettings.notifications.clear).toHaveBeenCalledWith({})
+    })
+
+    test('an id Chrome will not turn back on stays saved; the rest are removed', async () => {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue([extension('a'), extension('stuck')])
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() => expect(disabledIds()).toEqual(['a', 'stuck']))
+      fake.chrome.management.setEnabled.mockImplementation(async (id, enabled) => {
+        if (id === 'stuck' && enabled) throw new Error('needs a user gesture')
+      })
+      await command(panel, STOP)
+      await vi.waitFor(async () =>
+        expect(await storedState()).toEqual({
+          disabledExtensionIds: ['stuck'],
+          notificationsBlocked: false,
+        }),
+      )
+      expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
+    })
   })
 
   describe('Snapshots', () => {
@@ -1408,5 +1597,119 @@ describe('Recordings', () => {
         vi.useRealTimers()
       }
     })
+  })
+})
+
+describe('Console', () => {
+  const consoleObserved = (message = 'boom', pageUrl = 'https://a.com/') => ({
+    type: 'CONSOLE_OBSERVED',
+    level: 'error',
+    source: 'console',
+    message,
+    args: [message],
+    timestamp: 1000,
+    pageUrl,
+  })
+
+  /** Sends a Console Entry from `frameId` of `tabId`, as a bridge does. */
+  const fromFrame = (tabId: number, message: unknown, frameId = 0) =>
+    fake.chrome.runtime.onMessage.dispatch(
+      message,
+      { id: EXTENSION_ID, url: 'https://a.com/', tab: { id: tabId }, frameId },
+      vi.fn(),
+    )
+
+  type Sent = { type: string; entry?: ConsoleEntry; entries?: ConsoleEntry[]; truncated?: boolean }
+  const sentOf = (panel: FakePort, type: string) =>
+    (panel.peer.sent as Sent[]).filter((message) => message.type === type)
+
+  /** What LIST_CONSOLE answers the panel with now. */
+  function listed(panel: FakePort) {
+    panel.postMessage({ type: 'LIST_CONSOLE' })
+    const [reply] = sentOf(panel, 'CONSOLE_LISTED').slice(-1)
+    return reply
+  }
+
+  test('an entry from any frame of a monitored tab is announced to that tab’s panels', () => {
+    const panel = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    fromFrame(5, consoleObserved(), 3)
+    expect(sentOf(panel, 'CONSOLE_ENTRY_ADDED')).toEqual([
+      {
+        type: 'CONSOLE_ENTRY_ADDED',
+        entry: {
+          id: expect.any(String),
+          level: 'error',
+          source: 'console',
+          message: 'boom',
+          args: ['boom'],
+          timestamp: 1000,
+          lastTimestamp: 1000,
+          pageUrl: 'https://a.com/',
+          count: 1,
+        },
+        truncated: false,
+      },
+    ])
+    expect(sentOf(other, 'CONSOLE_ENTRY_ADDED')).toEqual([])
+    expect(listed(panel)?.entries).toEqual([sentOf(panel, 'CONSOLE_ENTRY_ADDED')[0].entry])
+  })
+
+  test('entries from unmonitored tabs or that fail the guard are ignored', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(6, consoleObserved('elsewhere'))
+    fromFrame(5, { ...consoleObserved('bad'), level: 'trace' })
+    fromFrame(5, consoleObserved('good'))
+    expect(listed(panel)?.entries?.map(({ message }) => message)).toEqual(['good'])
+  })
+
+  test('a consecutive duplicate is announced as the same entry, counted', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(5, consoleObserved())
+    fromFrame(5, { ...consoleObserved(), timestamp: 2000 })
+    const [first, second] = sentOf(panel, 'CONSOLE_ENTRY_ADDED')
+    expect(second.entry).toEqual({ ...first.entry, count: 2, lastTimestamp: 2000 })
+    expect(listed(panel)?.entries).toEqual([second.entry])
+  })
+
+  test('past 500 entries the oldest are dropped and the buffer reported truncated', () => {
+    const panel = fake.connect(monitorPortName(5))
+    for (let i = 0; i < 501; i++) fromFrame(5, consoleObserved(`m${i}`))
+    expect(sentOf(panel, 'CONSOLE_ENTRY_ADDED').at(-1)?.truncated).toBe(true)
+    const reply = listed(panel)
+    expect(reply?.entries).toHaveLength(500)
+    expect(reply?.entries?.[0].message).toBe('m1')
+    expect(reply?.truncated).toBe(true)
+  })
+
+  test('entries survive a navigation of the tab', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(5, consoleObserved('before'))
+    fake.chrome.webRequest.onBeforeRequest.dispatch({
+      ...request(5, 'https://a.com/next'),
+      type: 'main_frame',
+      frameId: 0,
+    })
+    fromFrame(5, { type: 'ROUTE_CHANGED', url: 'https://a.com/next', at: 2000 })
+    fromFrame(5, consoleObserved('after', 'https://a.com/next'))
+    expect(listed(panel)?.entries?.map(({ message }) => message)).toEqual(['before', 'after'])
+  })
+
+  test('CLEAR_CONSOLE empties the tab’s buffer and tells its panels', () => {
+    const panel = fake.connect(monitorPortName(5))
+    const second = fake.connect(monitorPortName(5))
+    for (let i = 0; i < 501; i++) fromFrame(5, consoleObserved(`m${i}`))
+    panel.postMessage({ type: 'CLEAR_CONSOLE' })
+    expect(sentOf(second, 'CONSOLE_LISTED')).toEqual([
+      { type: 'CONSOLE_LISTED', entries: [], truncated: false },
+    ])
+    expect(listed(panel)).toEqual({ type: 'CONSOLE_LISTED', entries: [], truncated: false })
+  })
+
+  test('the buffer is cleared when the tab’s panel disconnects', () => {
+    const panel = fake.connect(monitorPortName(5))
+    fromFrame(5, consoleObserved())
+    panel.disconnect()
+    expect(listed(fake.connect(monitorPortName(5)))?.entries).toEqual([])
   })
 })

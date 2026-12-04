@@ -1,7 +1,17 @@
 // Runs in the page's MAIN world (SOURCE §5.2 channel 2). Stays dormant until the bridge
 // hands it a private port, and must never throw, log or change a page request (ADR-0002).
+import {
+  CONSOLE_ARG_LIMIT,
+  type ConsoleLevel,
+  errorHead,
+  isError,
+  MAX_CONSOLE_ARGS,
+  serialiseArg,
+  topFrame,
+} from '../domain/console'
 import { firstMatch } from '../domain/match'
 import {
+  type ConsoleObserved,
   type HistoryPushed,
   PAGE_HOOK_INIT,
   type PageHookApi,
@@ -16,6 +26,21 @@ type Page = Window & typeof globalThis
 type Observation = Omit<PageRequestObserved, 'type' | 'hookId' | 'via' | 'sourceUrl'>
 
 const GUARD = Symbol.for('tracer.page-hook')
+
+const CONSOLE_METHODS = [
+  ['error', 'error'],
+  ['warn', 'warn'],
+  ['info', 'info'],
+  ['log', 'log'],
+  ['debug', 'log'],
+] as const satisfies [keyof Console, ConsoleLevel][]
+
+type ConsoleCapture = Omit<ConsoleObserved, 'type' | 'timestamp' | 'pageUrl'>
+
+// V8 only; elsewhere the stack keeps the hook's frames, which topFrame skips as extension frames.
+const captureStackTrace = (
+  Error as { captureStackTrace?: (holder: object, above: unknown) => void }
+).captureStackTrace
 
 export function installPageHook(page: Page): void {
   if (GUARD in page) return
@@ -52,6 +77,74 @@ export function installPageHook(page: Page): void {
       sourceUrl: page.location.href,
     } satisfies PageRequestObserved)
   }
+
+  // Set while a Console Entry is written, so a console call that makes is not captured (SOURCE §13.1).
+  let inConsoleHook = false
+  /** Posts what `capture` writes down. Every console call is captured: Match Patterns play no part. */
+  function observeConsole(capture: () => ConsoleCapture) {
+    if (!port || inConsoleHook) return
+    inConsoleHook = true
+    try {
+      port.postMessage({ type: 'CONSOLE_OBSERVED', ...capture(), timestamp: Date.now() })
+    } catch {
+    } finally {
+      inConsoleHook = false
+    }
+  }
+
+  const { console } = page
+  for (const [method, level] of CONSOLE_METHODS) {
+    const original = console[method]
+    console[method] = function hooked(this: Console, ...args: unknown[]) {
+      observeConsole(() => {
+        const kept = args.slice(0, MAX_CONSOLE_ARGS).map(serialiseArg)
+        const caller: { stack?: string } = {}
+        captureStackTrace?.(caller, hooked)
+        return {
+          level,
+          source: 'console',
+          message: clip(kept.join(' ')),
+          args: kept,
+          stack: stackOf(args.find(isError)),
+          ...topFrame(caller.stack ?? new Error().stack),
+        }
+      })
+      return original.apply(this, args)
+    }
+  }
+
+  page.addEventListener('error', (event) =>
+    observeConsole(() => {
+      const { message, filename, lineno, colno, error } = event as ErrorEvent
+      const stack = stackOf(error)
+      return {
+        level: 'error',
+        source: 'exception',
+        message: clip(String(message)),
+        // A cross-origin script error carries no error.
+        args: error == null ? [] : [serialiseArg(error)],
+        stack,
+        ...(filename
+          ? { sourceUrl: filename, lineNumber: lineno, columnNumber: colno }
+          : topFrame(stack)),
+      }
+    }),
+  )
+  page.addEventListener('unhandledrejection', (event) =>
+    observeConsole(() => {
+      const { reason } = event as PromiseRejectionEvent
+      const arg = serialiseArg(reason)
+      const stack = stackOf(reason)
+      return {
+        level: 'error',
+        source: 'rejection',
+        message: isError(reason) ? clip(errorHead(reason)) : arg,
+        args: [arg],
+        stack,
+        ...topFrame(stack),
+      }
+    }),
+  )
 
   const { navigator } = page
   const sendBeacon = navigator.sendBeacon
@@ -214,6 +307,11 @@ const capped = (body: string) => ({
   body: body.slice(0, RESPONSE_BODY_LIMIT),
   bodyTruncated: body.length > RESPONSE_BODY_LIMIT,
 })
+
+const clip = (text: string) => text.slice(0, CONSOLE_ARG_LIMIT)
+
+const stackOf = (value: unknown) =>
+  isError(value) && typeof value.stack === 'string' ? clip(value.stack) : undefined
 
 /** Runs `work`, swallowing every error so the page never sees one from Tracer. */
 function attempt(work: () => Promise<void>) {

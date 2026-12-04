@@ -1,4 +1,5 @@
 import type { CapturedRequest } from '../domain/captured-request'
+import { addConsoleEntry, type ConsoleBuffer } from '../domain/console'
 import { createCorrelator } from '../domain/correlator'
 import { manualPaste } from '../domain/manual-paste'
 import { firstMatch } from '../domain/match'
@@ -10,6 +11,7 @@ import {
   tabIdFromPortName,
 } from '../domain/messages'
 import {
+  isConsoleObserved,
   isPageRequestObserved,
   isRouteChanged,
   REQUEST_BODY_LIMIT,
@@ -35,6 +37,7 @@ import {
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
 import { readRecordingSettings } from '../storage/recording-settings'
+import { engageFocusMode, releaseFocusMode } from './focus-mode'
 import { createSnapshots } from './snapshots'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
@@ -95,6 +98,13 @@ export function startBackground(): void {
     chrome.sidePanel
       .open({ tabId: tab.id })
       .catch((err) => console.error('sidePanel.open failed', err))
+  })
+
+  // Console Entries live only here, per tab, never in IndexedDB (SOURCE §13.2).
+  const consoles = new Map<number, ConsoleBuffer>()
+  const consoleListed = (tabId: number): BackgroundMessage => ({
+    type: 'CONSOLE_LISTED',
+    ...(consoles.get(tabId) ?? { entries: [], truncated: false }),
   })
 
   // Timers are looked up per call so tests can swap in fake time after start.
@@ -228,11 +238,23 @@ export function startBackground(): void {
       ),
     )
     .catch((err) => console.error('resuming Recordings failed', err))
+  // Engaging and releasing run one at a time, in the order Recordings start and stop.
+  let focusModeQueue: Promise<unknown> = Promise.resolve()
+  const focusMode = <T>(change: () => Promise<T>): Promise<T> => {
+    const next = focusModeQueue.then(change)
+    focusModeQueue = next
+    return next
+  }
+  const activeOnOtherTab = (tabId: number) => (recording: Recording) =>
+    !recording.stoppedAt && recording.tabId !== tabId
   const tagged = (request: CapturedRequest): CapturedRequest => {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
   }
-  async function startRecording(tabId: number) {
+  async function startRecording(
+    tabId: number,
+    tellFocusMode: (message: BackgroundMessage) => void,
+  ) {
     if (recordings.some(activeOnTab(tabId))) throw new Error('this tab is already recording')
     const { url } = await chrome.tabs.get(tabId)
     const blocked = recordBlockedReason(url)
@@ -254,6 +276,10 @@ export function startBackground(): void {
     await putRecording(recording)
     recordings.push(recording)
     snapshots.start(recording)
+    if (!recordings.some(activeOnOtherTab(tabId)))
+      void focusMode(engageFocusMode).then(
+        (summary) => summary && tellFocusMode({ type: 'FOCUS_MODE_ENGAGED', ...summary }),
+      )
     return recording.id
   }
   async function stopRecording(tabId: number, stoppedAt = Date.now()) {
@@ -263,6 +289,7 @@ export function startBackground(): void {
     const stopped = { ...recordings[at], stoppedAt }
     recordings[at] = stopped
     snapshots.stop(tabId)
+    if (!recordings.some((recording) => !recording.stoppedAt)) void focusMode(releaseFocusMode)
     await putRecording(stopped)
     return stopped.id
   }
@@ -289,7 +316,10 @@ export function startBackground(): void {
     tabId: number,
     command: RecordingCommand,
   ) {
-    const run = command === 'START_RECORDING' ? startRecording : stopRecording
+    const run =
+      command === 'START_RECORDING'
+        ? (tabId: number) => startRecording(tabId, (message) => replyIfOpen(port, tabId, message))
+        : stopRecording
     restored
       .then(() => run(tabId))
       .then(
@@ -365,7 +395,11 @@ export function startBackground(): void {
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
     port.onMessage.addListener((message: PanelMessage) => {
       if (message.type === 'LIST_IN_FLIGHT') port.postMessage(inFlightChanged(tabId))
-      else if (message.type === 'DELETE_CAPTURED_REQUESTS')
+      else if (message.type === 'LIST_CONSOLE') port.postMessage(consoleListed(tabId))
+      else if (message.type === 'CLEAR_CONSOLE') {
+        consoles.delete(tabId)
+        tell(tabId, consoleListed(tabId))
+      } else if (message.type === 'DELETE_CAPTURED_REQUESTS')
         deleteHistory().then(
           (ids) => tellAll({ type: 'REQUESTS_DELETED', ids }),
           (err) => {
@@ -390,6 +424,7 @@ export function startBackground(): void {
       ports?.delete(port)
       if (ports?.size === 0) {
         monitored.delete(tabId)
+        consoles.delete(tabId)
         autoStop(tabId)
         updateLandings((current) => current.filter((landing) => landing.tabId !== tabId))
         tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
@@ -410,6 +445,16 @@ export function startBackground(): void {
     else if (monitored.has(tabId) && sender.frameId === 0 && isRouteChanged(message)) {
       land(tabId, message.url, message.at)
       snapshots.routeChanged(tabId, message.url, message.at)
+    } else if (monitored.has(tabId) && isConsoleObserved(message)) {
+      const { type: _, ...entry } = message
+      const buffer = addConsoleEntry(consoles.get(tabId) ?? { entries: [], truncated: false }, {
+        ...entry,
+        id: crypto.randomUUID(),
+      })
+      consoles.set(tabId, buffer)
+      const added = buffer.entries.at(-1)
+      if (added)
+        tell(tabId, { type: 'CONSOLE_ENTRY_ADDED', entry: added, truncated: buffer.truncated })
     } else if (monitored.has(tabId) && isPageRequestObserved(message)) {
       // The page-hook filters too, but it runs in the page and is not trusted.
       const matchedPattern = firstMatch(message.url, patterns)

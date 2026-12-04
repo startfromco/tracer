@@ -55,13 +55,22 @@ export function installFakeChrome() {
   function area(name: 'local' | 'session') {
     const store: Record<string, unknown> = {}
     return {
-      get: vi.fn(async (key: string) => (key in store ? { [key]: store[key] } : {})),
+      // Copies in and out, as Chrome serialises what it stores.
+      get: vi.fn(async (key: string) =>
+        key in store ? { [key]: structuredClone(store[key]) } : {},
+      ),
       set: vi.fn(async (items: Record<string, unknown>) => {
         const changes: Record<string, chrome.storage.StorageChange> = {}
         for (const [key, newValue] of Object.entries(items)) {
           changes[key] = { oldValue: store[key], newValue }
-          store[key] = newValue
+          store[key] = structuredClone(newValue)
         }
+        onChanged.dispatch(changes, name)
+      }),
+      remove: vi.fn(async (key: string) => {
+        if (!(key in store)) return
+        const changes = { [key]: { oldValue: store[key] } }
+        delete store[key]
         onChanged.dispatch(changes, name)
       }),
     }
@@ -92,8 +101,16 @@ export function installFakeChrome() {
     },
     management: {
       getAll: vi.fn(async (): Promise<chrome.management.ExtensionInfo[]> => []),
+      setEnabled: vi.fn(async (_id: string, _enabled: boolean) => {}),
+    },
+    contentSettings: {
+      notifications: {
+        set: vi.fn(async (_: chrome.contentSettings.ContentSettingSetParams<string>) => {}),
+        clear: vi.fn(async (_: chrome.contentSettings.ContentSettingClearParams) => {}),
+      },
     },
     permissions: {
+      contains: vi.fn(async (_: chrome.permissions.Permissions) => true),
       request: vi.fn(async (_: chrome.permissions.Permissions) => true),
     },
     sidePanel: {
