@@ -224,6 +224,16 @@ test('the Recordings tab shows a red icon while this tab records', async () => {
   expect(tab.querySelector('svg')?.classList).toContain('text-destructive')
 })
 
+test('screen readers hear that this tab records, and the tab keeps its Recordings name', async () => {
+  render(<App tabId={3} />)
+  const tab = screen.getByRole('tab', { name: 'Recordings' })
+  expect(tab.getAttribute('aria-describedby')).toBeNull()
+  await changed(recording)
+  expect(screen.getByRole('tab', { name: 'Recordings' })).toBe(tab)
+  const description = document.getElementById(tab.getAttribute('aria-describedby') ?? '')
+  expect(description?.textContent).toBe('This tab is recording')
+})
+
 test('on a page Tracer cannot record, Record is disabled with the reason, until the tab navigates', async () => {
   fake.chrome.tabs.get.mockResolvedValue({ id: 3, url: 'chrome://extensions/' } as chrome.tabs.Tab)
   render(<App tabId={3} />)

@@ -426,6 +426,10 @@ export function App({ tabId }: { tabId: number }) {
                   <Tabs.Trigger
                     key={label}
                     value={label.toLowerCase()}
+                    // The red icon's meaning, for screen readers, without changing the tab's name.
+                    aria-describedby={
+                      label === 'Recordings' && active ? 'recordings-tab-live' : undefined
+                    }
                     className="h-8 flex-1 text-xs text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-accent data-[state=active]:text-primary"
                   >
                     {label}
@@ -435,6 +439,9 @@ export function App({ tabId }: { tabId: number }) {
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
+              <span id="recordings-tab-live" hidden>
+                This tab is recording
+              </span>
               <Tabs.Content value="requests">
                 <HistoryFilters
                   search={search}
