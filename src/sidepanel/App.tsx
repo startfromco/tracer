@@ -83,7 +83,7 @@ export function App({ tabId }: { tabId: number }) {
   const active = recordings.find((recording) => recording.tabId === tabId && !recording.stoppedAt)
   // Every request saved into a Recording.
   const [recorded, setRecorded] = useState<CapturedRequest[]>([])
-  // shortcut: read once on open; refresh on SNAPSHOT_SAVED when #48 adds it.
+  // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const tabUrl = useTabUrl(tabId)
@@ -183,6 +183,7 @@ export function App({ tabId }: { tabId: number }) {
             ),
           )
       } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
+      else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
     let queue = Promise.all([
