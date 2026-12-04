@@ -2,6 +2,7 @@
 // (ADR-0002, SOURCE.md §5.3).
 import type { CapturedRequest, HttpHeader } from './captured-request'
 import type { PageRequestObserved } from './page-messages'
+import type { Timers } from './timers'
 
 /** What `onBeforeRequest` tells the correlator, after the background matched a pattern. */
 export interface WebRequestStart {
@@ -20,11 +21,6 @@ export type WebRequestOutcome = Pick<
   CapturedRequest,
   'statusCode' | 'statusLine' | 'responseHeaders' | 'error'
 >
-
-export interface Timers {
-  setTimeout: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>
-  clearTimeout: (handle: ReturnType<typeof setTimeout>) => void
-}
 
 export const PAGE_GRACE_MS = 2_000
 export const CAPTURE_TIMEOUT_MS = 10_000

@@ -1,5 +1,5 @@
 // When to take a Snapshot (SOURCE §11.3): once the tab's network has settled.
-import type { Timers } from './correlator'
+import type { Timers } from './timers'
 
 export const QUIET_MS = 500
 /** Long-polling pages never settle, so a Snapshot waits at most this long. */
