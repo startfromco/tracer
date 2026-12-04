@@ -1,7 +1,12 @@
 import { Camera, ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
-import type { HistoryDay, HistorySection, SnapshotItem } from '../domain/history'
+import {
+  type HistoryDay,
+  type HistorySection,
+  isSnapshotItem,
+  type SnapshotItem,
+} from '../domain/history'
 import { recordingOffset } from '../domain/recording-list'
 import { describeRequest } from './RequestDetails'
 import { Badge } from './ui/badge'
@@ -67,7 +72,7 @@ export function HistorySidebar({
     list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(next.id)}"]`)?.focus()
   }
   const row = (request: Row | SnapshotItem) =>
-    'snapshot' in request ? (
+    isSnapshotItem(request) ? (
       <SnapshotRow
         key={request.id}
         item={request}

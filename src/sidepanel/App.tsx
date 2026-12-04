@@ -14,7 +14,7 @@ import { Tabs } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Toaster, toast } from 'sonner'
 import type { CapturedRequest } from '../domain/captured-request'
-import { groupHistory, timelineSections, visibleRows } from '../domain/history'
+import { groupHistory, isSnapshotItem, timelineSections, visibleRows } from '../domain/history'
 import { filterHistory, historyKinds } from '../domain/history-search'
 import {
   type BackgroundMessage,
@@ -172,7 +172,7 @@ export function App({ tabId }: { tabId: number }) {
   // Stepping walks the shown, filtered order and skips collapsed sections.
   const requests: Row[] = sections
     ? visibleRows([{ label: '', sections }], collapsed).filter(
-        (item): item is Row => !('snapshot' in item),
+        (item): item is Row => !isSnapshotItem(item),
       )
     : [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1

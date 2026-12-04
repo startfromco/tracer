@@ -13,6 +13,9 @@ export interface SnapshotItem {
   page?: PageVisitRef
 }
 
+export const isSnapshotItem = (item: CapturedRequest | SnapshotItem): item is SnapshotItem =>
+  'snapshot' in item
+
 export interface HistoryDay<T> {
   label: string
   sections: HistorySection<T>[]
@@ -63,10 +66,9 @@ export function groupHistory<T extends CapturedRequest | SnapshotItem>(
       day.sections.push(section)
     }
     if (shown(request)) section.requests.push(request)
-    const item: CapturedRequest | SnapshotItem = request
     // Snapshots are not requests, so they leave the counts alone.
-    if (section.visit && !('snapshot' in item)) {
-      if (requestVendor(item)) section.visit.analytics++
+    if (section.visit && !isSnapshotItem(request)) {
+      if (requestVendor(request)) section.visit.analytics++
       else section.visit.api++
     }
   }
