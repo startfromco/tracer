@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react'
 import { Dialog, RadioGroup, Switch } from 'radix-ui'
 import { useState } from 'react'
+import { type AnalyticsExportInput, analyticsJson } from '../domain/analytics-export'
 import { exportFilename, type TimelineExportInput, timelineHtml } from '../domain/timeline-export'
 import { readPinnedKeys } from './DecodedPayloadView'
 import { Button } from './ui/button'
@@ -10,7 +11,7 @@ import { Tooltip } from './ui/tooltip'
 export function ExportDialog({
   onExport,
 }: {
-  onExport: (options: { includeCredentials: boolean }) => Promise<void>
+  onExport: (options: ExportOptions) => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -43,11 +44,14 @@ export function ExportDialog({
   )
 }
 
-function ExportForm({
-  onExport,
-}: {
-  onExport: (options: { includeCredentials: boolean }) => Promise<void>
-}) {
+export type ExportFormat = 'timeline' | 'analytics-data'
+export interface ExportOptions {
+  format: ExportFormat
+  includeCredentials: boolean
+}
+
+function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promise<void> }) {
+  const [format, setFormat] = useState<ExportFormat>('timeline')
   const [includeCredentials, setIncludeCredentials] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -55,7 +59,7 @@ function ExportForm({
     setBusy(true)
     setFailed(false)
     try {
-      await onExport({ includeCredentials })
+      await onExport({ format, includeCredentials })
     } catch (err) {
       console.error('exporting failed', err)
       setFailed(true)
@@ -64,7 +68,12 @@ function ExportForm({
   }
   return (
     <div className="mt-2 flex flex-col gap-2">
-      <RadioGroup.Root value="timeline" aria-label="Export" className="flex flex-col border">
+      <RadioGroup.Root
+        value={format}
+        onValueChange={(value) => setFormat(value as ExportFormat)}
+        aria-label="Export"
+        className="flex flex-col border"
+      >
         <RadioGroup.Item
           value="timeline"
           className="flex items-start gap-2 p-2 text-left aria-checked:bg-accent"
@@ -73,6 +82,17 @@ function ExportForm({
             <span className="block font-semibold">Timeline</span>
             <span className="block text-muted-foreground">
               One offline HTML file with every request and Snapshot.
+            </span>
+          </span>
+        </RadioGroup.Item>
+        <RadioGroup.Item
+          value="analytics-data"
+          className="flex items-start gap-2 p-2 text-left aria-checked:bg-accent"
+        >
+          <span>
+            <span className="block font-semibold">Analytics Data</span>
+            <span className="block text-muted-foreground">
+              Every GA4 and Adobe event as JSON, grouped by Page Visit.
             </span>
           </span>
         </RadioGroup.Item>
@@ -139,6 +159,12 @@ export async function exportTimeline({
     exportedAt: Date.now(),
   })
   downloadFile(exportFilename(input.recording), html, 'text/html')
+}
+
+/** Builds the Analytics Data Export from saved records only and saves it (SOURCE.md §12.4). */
+export function exportAnalyticsData(input: Omit<AnalyticsExportInput, 'exportedAt'>) {
+  const json = analyticsJson({ ...input, exportedAt: Date.now() })
+  downloadFile(exportFilename(input.recording, '-analytics.json'), json, 'application/json')
 }
 
 /** Saves `text` as a file through an ordinary download link: the only exit SOURCE.md §3.1 allows. */
