@@ -59,7 +59,8 @@ function useNames(ids: string[]) {
   return (id: string) => names[id] ?? id
 }
 
-export function PendingRestoreBanner() {
+/** `primary` is false when the view below has its own filled button (DESIGN.md One Filled Button Rule). */
+export function PendingRestoreBanner({ primary }: { primary: boolean }) {
   const ids = usePendingIds()
   const name = useNames(ids)
   // The user can revoke `management` in Chrome; asking again needs this click too.
@@ -123,7 +124,7 @@ export function PendingRestoreBanner() {
         >
           Leave them off
         </Button>
-        <Button variant="primary" onClick={() => void restore(ids)}>
+        <Button variant={primary ? 'primary' : 'ghost'} onClick={() => void restore(ids)}>
           {permitted ? 'Turn all on' : 'Grant permission'}
         </Button>
       </div>

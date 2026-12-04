@@ -178,3 +178,16 @@ test('the button follows the management permission as Chrome removes and grants 
   act(() => void fake.chrome.permissions.onAdded.dispatch({ permissions: ['management'] }))
   await screen.findByRole('button', { name: 'Turn all on' })
 })
+
+test('Turn all on is a ghost button above a view with its own filled button, else the filled one', async () => {
+  await leftOff('a')
+  render(<App tabId={3} />)
+  await banner()
+  // The empty Request Details offers its own filled Open Match patterns.
+  expect(
+    screen.getAllByRole('button').filter((b) => b.classList.contains('bg-primary')),
+  ).toHaveLength(1)
+  expect(button('Turn all on').classList).not.toContain('bg-primary')
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  await vi.waitFor(() => expect(button('Turn all on').classList).toContain('bg-primary'))
+})

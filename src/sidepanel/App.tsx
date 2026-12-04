@@ -368,6 +368,10 @@ export function App({ tabId }: { tabId: number }) {
       const save: PanelMessage = { type: 'SAVE_MANUAL_PASTE', text }
       port.current?.postMessage(save)
     })
+  const showsDetails =
+    !['console', 'match-patterns', 'settings'].includes(view) && !(view === 'snapshot' && viewed)
+  // Match patterns has Upload, and empty Request Details its own call to action.
+  const viewHasPrimary = view === 'match-patterns' || (showsDetails && !current)
   const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
 
   return (
@@ -595,7 +599,9 @@ export function App({ tabId }: { tabId: number }) {
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1">
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
-          {!recordings.some(({ stoppedAt }) => !stoppedAt) && <PendingRestoreBanner />}
+          {!recordings.some(({ stoppedAt }) => !stoppedAt) && (
+            <PendingRestoreBanner primary={!viewHasPrimary} />
+          )}
           {view === 'console' ? (
             <ConsolePage
               buffer={consoleBuffer}
