@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { CapturedRequest } from './captured-request'
-import { groupHistory } from './history'
+import { groupHistory, timelineSections } from './history'
+import type { Snapshot } from './snapshot'
 
 const at = (iso: string) => new Date(iso).getTime()
 const NOW = at('2026-11-21T15:00:00')
@@ -112,4 +113,30 @@ test('a Page Visit keeps its start and counts when only some of its requests are
   expect(days).toHaveLength(1)
   expect(days[0].sections[0].requests).toEqual([second])
   expect(days[0].sections[0].visit).toMatchObject({ startedAt: first.sentAt, analytics: 1, api: 1 })
+})
+
+test('a timeline interleaves Snapshots with requests by time, inside their Page Visit sections, without counting them', () => {
+  const home: [string, string] = ['home', 'https://shop.com/']
+  const cart: [string, string] = ['cart', 'https://shop.com/cart']
+  const snapshot = (id: string, time: string, visitId: string, url: string): Snapshot => ({
+    id,
+    recordingId: 'rec',
+    url,
+    at: at(time),
+    page: { visitId, url },
+    width: 1,
+    height: 1,
+    png: new Blob(),
+  })
+  const hit = request('2026-11-21T10:00:02', home, 'page_view')
+  const api = request('2026-11-21T10:00:10', home)
+  const shotHome = snapshot('s1', '2026-11-21T10:00:05', ...home)
+  // A Page Visit with only a Snapshot still gets its section.
+  const shotCart = snapshot('s2', '2026-11-21T10:01:00', ...cart)
+  const sections = timelineSections([api, hit], [shotCart, shotHome])
+  expect(sections.map((s) => s.visit?.path)).toEqual(['/', '/cart'])
+  expect(sections[0].requests.map((item) => item.id)).toEqual([hit.id, 's1', api.id])
+  expect(sections[0].visit).toMatchObject({ analytics: 1, api: 1 })
+  expect(sections[1].requests.map((item) => item.id)).toEqual(['s2'])
+  expect(sections[1].visit).toMatchObject({ analytics: 0, api: 0, startedAt: shotCart.at })
 })

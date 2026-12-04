@@ -1,13 +1,13 @@
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import type { HistorySection } from '../domain/history'
+import type { HistorySection, SnapshotItem } from '../domain/history'
 import type { Recording } from '../domain/recording'
 import { recordingDuration } from '../domain/recording-list'
 import { HistorySidebar, type Row } from './HistorySidebar'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
 
-/** A Recording's timeline (SOURCE.md §11.2, without Snapshots and Export); Delete confirms inline before `onDelete`. */
+/** A Recording's timeline (SOURCE.md §11.2, without Export); Delete confirms inline before `onDelete`. */
 export function RecordingTimeline({
   recording,
   onBack,
@@ -19,10 +19,10 @@ export function RecordingTimeline({
   onBack: () => void
   onDelete: () => void
   /** Oldest first. */
-  sections: HistorySection<Row>[]
+  sections: HistorySection<Row | SnapshotItem>[]
 } & Pick<
   Parameters<typeof HistorySidebar>[0],
-  'collapsed' | 'onToggle' | 'selectedId' | 'onSelect' | 'onPick' | 'order'
+  'collapsed' | 'onToggle' | 'selectedId' | 'onSelect' | 'onPick' | 'order' | 'onOpenSnapshot'
 >) {
   const { startedAt, stoppedAt } = recording
   const active = stoppedAt === undefined

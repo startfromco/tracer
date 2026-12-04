@@ -1,0 +1,101 @@
+import 'fake-indexeddb/auto'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
+import { beforeEach, expect, test } from 'vitest'
+import type { CapturedRequest } from '../domain/captured-request'
+import type { BackgroundMessage } from '../domain/messages'
+import type { Recording } from '../domain/recording'
+import type { Snapshot } from '../domain/snapshot'
+import { putCapturedRequest, putRecording, putSnapshot } from '../storage/db'
+import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { App } from './App'
+
+let fake: ReturnType<typeof installFakeChrome>
+let wide = true
+
+// jsdom has no matchMedia; `wide` answers the 560px breakpoint.
+window.matchMedia = (query: string) =>
+  ({
+    get matches() {
+      return query === '(min-width: 560px)' && wide
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory()
+  fake = installFakeChrome()
+  localStorage.clear()
+  wide = true
+})
+
+const port = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
+const fromBackground = (message: BackgroundMessage) =>
+  act(async () => {
+    port().peer.postMessage(message)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+
+const START = new Date(2026, 10, 21, 14, 5, 0).getTime()
+const recording: Recording = {
+  id: 'rec1',
+  tabId: 3,
+  url: 'https://shop.example.com/',
+  name: 'shop.example.com – 21 Nov 2026, 14:05',
+  startedAt: START,
+  stoppedAt: START + 125_000,
+}
+
+const request = (path: string, offset: number, visit: string): CapturedRequest => ({
+  id: path,
+  tabId: 3,
+  method: 'GET',
+  url: `https://shop.example.com${path}`,
+  query: '',
+  sentAt: START + offset,
+  matchedPattern: 'shop.example.com',
+  resourceType: 'xmlhttprequest',
+  recordingId: 'rec1',
+  page: { visitId: visit, url: `https://shop.example.com/${visit}` },
+})
+
+const snapshot = (id: string, offset: number, visit: string): Snapshot => ({
+  id,
+  recordingId: 'rec1',
+  url: `https://shop.example.com/${visit}?q=1`,
+  at: START + offset,
+  page: { visitId: visit, url: `https://shop.example.com/${visit}` },
+  width: 800,
+  height: 2000,
+  png: new Blob(),
+})
+
+const openTimeline = async () => {
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Recordings' }))
+  fireEvent.click(await screen.findByRole('button', { name: /shop\.example\.com/ }))
+}
+const timelineList = () => screen.getByRole('listbox', { name: 'Recording timeline' })
+const items = () =>
+  within(timelineList())
+    .queryAllByRole('option')
+    .map((option) => option.textContent)
+
+test('Snapshots sit among the timeline requests in time order with their offsets, and new ones arrive live', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  await putCapturedRequest(request('/home-api', 12_345, 'home'))
+  await putSnapshot(snapshot('s1', 5_000, 'home'))
+  render(<App tabId={3} />)
+  await openTimeline()
+  await waitFor(() => expect(items()).toHaveLength(3))
+  expect(items()[1]).toContain('Snapshot')
+  expect(items()[1]).toContain('+00:05.0')
+
+  await putSnapshot(snapshot('s2', 60_000, 'cart'))
+  await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's2', recordingId: 'rec1' })
+  await waitFor(() => expect(items()).toHaveLength(4))
+  const sections = within(timelineList()).getAllByRole('group')
+  expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual(['/home', '/cart'])
+  expect(within(sections[1]).getByRole('option').textContent).toContain('+01:00.0')
+})

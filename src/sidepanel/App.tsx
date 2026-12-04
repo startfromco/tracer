@@ -25,6 +25,7 @@ import {
 } from '../domain/messages'
 import { type Recording, recordBlockedReason } from '../domain/recording'
 import type { SnapshotRef } from '../domain/recording-list'
+import type { Snapshot } from '../domain/snapshot'
 import {
   getCapturedRequest,
   getRecording,
@@ -32,6 +33,7 @@ import {
   listRecordedRequests,
   listRecordings,
   listSnapshotRefs,
+  listSnapshots,
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
@@ -94,7 +96,26 @@ export function App({ tabId }: { tabId: number }) {
     sidebarTab === 'recordings' ? recordings.find(({ id }) => id === timelineId) : undefined
   // The open timeline's requests, newest first like `all`; they replace it for selection and stepping.
   const timelineRows = timeline && recorded.filter((request) => request.recordingId === timeline.id)
-  const sections = timelineRows && timelineSections(timelineRows)
+  const [timelineSnapshots, setTimelineSnapshots] = useState<Snapshot[]>([])
+  // `snapshots` changes on SNAPSHOT_SAVED and on delete, so the open timeline re-reads its own then.
+  useEffect(() => {
+    let current = true
+    if (!snapshots.some(({ recordingId }) => recordingId === timelineId)) setTimelineSnapshots([])
+    else if (timelineId)
+      listSnapshots(timelineId).then(
+        (read) => current && setTimelineSnapshots(read),
+        (err) => console.error('reading the snapshots failed', err),
+      )
+    return () => {
+      current = false
+    }
+  }, [timelineId, snapshots])
+  const sections =
+    timelineRows &&
+    timelineSections(
+      timelineRows,
+      timelineSnapshots.filter(({ recordingId }) => recordingId === timeline.id),
+    )
   // A new list starts by following this tab's newest request again.
   const showList = () => {
     setSelectedId(undefined)
@@ -146,8 +167,10 @@ export function App({ tabId }: { tabId: number }) {
   )
   const list: Row[] = timelineRows ?? all
   // Stepping walks the shown, filtered order and skips collapsed sections.
-  const requests = sections
-    ? visibleRows([{ label: '', sections }], collapsed)
+  const requests: Row[] = sections
+    ? visibleRows([{ label: '', sections }], collapsed).filter(
+        (item): item is Row => !('snapshot' in item),
+      )
     : [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1
   // Requests from other tabs never take the selection.

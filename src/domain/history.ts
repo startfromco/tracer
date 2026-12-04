@@ -1,8 +1,17 @@
 // History grouping (SOURCE.md §10.3): by day, then by Page Visit.
 
 import type { CapturedRequest } from './captured-request'
-import { pagePath } from './page-visits'
+import { type PageVisitRef, pagePath } from './page-visits'
+import type { Snapshot } from './snapshot'
 import { requestVendor } from './vendors'
+
+/** A Snapshot placed in a timeline at the time it was taken. */
+export interface SnapshotItem {
+  snapshot: Snapshot
+  id: string
+  sentAt: number
+  page?: PageVisitRef
+}
 
 export interface HistoryDay<T> {
   label: string
@@ -28,7 +37,7 @@ export interface HistorySection<T> {
  * Groups requests by local day, then Page Visit; everything newest first. Only `shown` requests
  * are listed, but a Page Visit's start and counts come from all of them.
  */
-export function groupHistory<T extends CapturedRequest>(
+export function groupHistory<T extends CapturedRequest | SnapshotItem>(
   requests: T[],
   now: number,
   shown: (request: T) => boolean = () => true,
@@ -54,8 +63,10 @@ export function groupHistory<T extends CapturedRequest>(
       day.sections.push(section)
     }
     if (shown(request)) section.requests.push(request)
-    if (section.visit) {
-      if (requestVendor(request)) section.visit.analytics++
+    const item: CapturedRequest | SnapshotItem = request
+    // Snapshots are not requests, so they leave the counts alone.
+    if (section.visit && !('snapshot' in item)) {
+      if (requestVendor(item)) section.visit.analytics++
       else section.visit.api++
     }
   }
@@ -80,9 +91,23 @@ export const visibleRows = <T>(days: HistoryDay<T>[], collapsed: ReadonlySet<str
     day.sections.flatMap((section) => (collapsed.has(section.key) ? [] : section.requests)),
   )
 
-/** A Recording's timeline: its Page Visit sections, and the requests in each, oldest first. */
-export const timelineSections = <T extends CapturedRequest>(requests: T[]) =>
-  groupHistory(requests, 0)
+/** A Recording's timeline: its Page Visit sections, and the requests and Snapshots in each, oldest first. */
+export const timelineSections = <T extends CapturedRequest>(
+  requests: T[],
+  snapshots: Snapshot[] = [],
+) =>
+  groupHistory<T | SnapshotItem>(
+    [
+      ...requests,
+      ...snapshots.map((snapshot) => ({
+        snapshot,
+        id: snapshot.id,
+        sentAt: snapshot.at,
+        page: snapshot.page,
+      })),
+    ],
+    0,
+  )
     .flatMap((day) => day.sections)
     .reverse()
     .map((section) => ({ ...section, requests: [...section.requests].reverse() }))

@@ -1,7 +1,7 @@
-import { ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
+import { Camera, ChevronDown, ChevronRight, Pin, Radio, Search } from 'lucide-react'
 import { useRef } from 'react'
 import type { CapturedRequest } from '../domain/captured-request'
-import type { HistoryDay, HistorySection } from '../domain/history'
+import type { HistoryDay, HistorySection, SnapshotItem } from '../domain/history'
 import { recordingOffset } from '../domain/recording-list'
 import { describeRequest } from './RequestDetails'
 import { Badge } from './ui/badge'
@@ -38,9 +38,10 @@ export function HistorySidebar({
   onTogglePin,
   label = 'Captured requests',
   offsetFrom,
+  onOpenSnapshot,
 }: {
-  /** Days with an empty label get no day header. */
-  days: HistoryDay<Row>[]
+  /** Days with an empty label get no day header; only a timeline has Snapshots. */
+  days: HistoryDay<Row | SnapshotItem>[]
   collapsed: ReadonlySet<string>
   onToggle: (sectionKey: string) => void
   selectedId?: string
@@ -55,6 +56,7 @@ export function HistorySidebar({
   label?: string
   /** Rows show their offset from this time instead of their Sent Time. */
   offsetFrom?: number
+  onOpenSnapshot?: (item: SnapshotItem) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const step = (row: Row, by: 1 | -1) => {
@@ -64,21 +66,33 @@ export function HistorySidebar({
     // Focus moves with the selection.
     list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(next.id)}"]`)?.focus()
   }
-  const row = (request: Row) => (
-    <HistoryRow
-      key={request.id}
-      row={request}
-      selected={request.id === selectedId}
-      pinned={pinnedRows.includes(request)}
-      onTogglePin={onTogglePin && (() => onTogglePin(request.id))}
-      offsetFrom={offsetFrom}
-      onPick={() => {
-        onSelect(request)
-        onPick()
-      }}
-      onStep={(by) => step(request, by)}
-    />
-  )
+  const row = (request: Row | SnapshotItem) =>
+    'snapshot' in request ? (
+      <SnapshotRow
+        key={request.id}
+        item={request}
+        selected={request.id === selectedId}
+        offsetFrom={offsetFrom ?? 0}
+        onPick={() => {
+          onOpenSnapshot?.(request)
+          onPick()
+        }}
+      />
+    ) : (
+      <HistoryRow
+        key={request.id}
+        row={request}
+        selected={request.id === selectedId}
+        pinned={pinnedRows.includes(request)}
+        onTogglePin={onTogglePin && (() => onTogglePin(request.id))}
+        offsetFrom={offsetFrom}
+        onPick={() => {
+          onSelect(request)
+          onPick()
+        }}
+        onStep={(by) => step(request, by)}
+      />
+    )
   return (
     <div ref={list} aria-label={label} role="listbox">
       {pinnedRows.length > 0 && (
@@ -116,7 +130,7 @@ function Section({
   onToggle,
   children,
 }: {
-  section: HistorySection<Row>
+  section: HistorySection<unknown>
   open: boolean
   onToggle: () => void
   children: React.ReactNode
@@ -142,6 +156,44 @@ function Section({
         </span>
       </button>
       {open && <div className="divide-y">{children}</div>}
+    </div>
+  )
+}
+
+/** A Snapshot in a timeline; picking it opens the Snapshot viewer. */
+function SnapshotRow({
+  item,
+  selected,
+  offsetFrom,
+  onPick,
+}: {
+  item: SnapshotItem
+  selected: boolean
+  offsetFrom: number
+  onPick: () => void
+}) {
+  return (
+    <div
+      role="option"
+      data-id={item.id}
+      aria-selected={selected}
+      tabIndex={selected ? 0 : -1}
+      onClick={onPick}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        onPick()
+      }}
+      className={cn(
+        'flex cursor-default items-center gap-2 py-1 pr-2 pl-6',
+        selected && 'bg-accent',
+      )}
+    >
+      <Camera aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 truncate">Snapshot</p>
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {recordingOffset(item.sentAt - offsetFrom)}
+      </p>
     </div>
   )
 }
