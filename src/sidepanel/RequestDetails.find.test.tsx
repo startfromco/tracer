@@ -208,3 +208,48 @@ test('Filter matches prunes a JSON block to its matching branches, and turning i
   fireEvent.click(filterToggle())
   await vi.waitFor(() => expect(codeText()).toBe(full))
 })
+
+test('Filter matches shows only matching lines of a plain-text block, and closing the bar restores them', async () => {
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://api.example.com/v1',
+      query: '',
+      requestBody: 'alpha qq\nbeta\ngamma QQ',
+    }),
+  )
+  openFind('qq')
+  fireEvent.click(filterToggle())
+  await vi.waitFor(() => expect(codeText()).toBe('alpha qq\ngamma QQ'))
+  fireEvent.click(screen.getByRole('button', { name: 'Close Find' }))
+  await vi.waitFor(() => expect(codeText()).toBe('alpha qq\nbeta\ngamma QQ'))
+})
+
+const rowKeys = (list: Element) => [...list.querySelectorAll('dt')].map((dt) => dt.textContent)
+
+test('Filter matches shows only raw parameters and headers whose key or value matches', async () => {
+  show(
+    captured({
+      method: 'POST',
+      url: 'https://api.example.com/v1',
+      query: '',
+      requestBody: 'qqkey=1&b=has_qq&c=3',
+      requestHeaders: [
+        { name: 'X-Qq', value: '1' },
+        { name: 'Accept', value: 'qq/json' },
+        { name: 'Other', value: 'x' },
+      ],
+    }),
+  )
+  openFind('qq')
+  fireEvent.click(filterToggle())
+  const panel = () => screen.getByRole('tabpanel')
+  await vi.waitFor(() => expect(rowKeys(panel())).toEqual(['qqkey', 'b']))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Headers' }))
+  await vi.waitFor(() =>
+    expect(rowKeys(screen.getByRole('region', { name: 'Request headers' }))).toEqual([
+      'X-Qq',
+      'Accept',
+    ]),
+  )
+})

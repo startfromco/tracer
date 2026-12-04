@@ -1,5 +1,5 @@
 import { type ReactNode, useContext } from 'react'
-import { filterJson, filterLines } from '../domain/find'
+import { anyMatches, filterJson, filterLines } from '../domain/find'
 import { detectValueType, hitPairs, safeDecode, splitHits } from '../domain/hit'
 import { FindFilter } from './FindBar'
 import { cn } from './ui/cn'
@@ -82,7 +82,11 @@ function JsonTokens({ json }: { json: string }) {
 }
 
 function Parameters({ payload }: { payload: string }) {
-  const pairs = splitHits(payload).flatMap(hitPairs)
+  const filter = useContext(FindFilter)
+  const pairs = splitHits(payload)
+    .flatMap(hitPairs)
+    .map(([key, value]) => [safeDecode(key), safeDecode(value)])
+    .filter((pair) => !filter || anyMatches(pair, filter))
   return (
     <section>
       <div className="flex items-center justify-between">
@@ -90,18 +94,14 @@ function Parameters({ payload }: { payload: string }) {
         <CopyButton text={payload} label="Copy raw payload" />
       </div>
       <dl className="border">
-        {pairs.map(([rawKey, rawValue], index) => {
-          const key = safeDecode(rawKey)
-          const value = safeDecode(rawValue)
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
-            <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
-              <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
-              <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
-              <CopyButton text={value} label={`Copy ${key}`} />
-            </div>
-          )
-        })}
+        {pairs.map(([key, value], index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat and the list never reorders
+          <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
+            <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{key}</dt>
+            <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
+            <CopyButton text={value} label={`Copy ${key}`} />
+          </div>
+        ))}
       </dl>
     </section>
   )
