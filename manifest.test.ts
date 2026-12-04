@@ -11,3 +11,11 @@ test('declares the permissions capture needs', async () => {
   )
   expect(resolved.host_permissions).toEqual(['<all_urls>'])
 })
+
+test('declares the Focus Mode permissions as optional', async () => {
+  const resolved =
+    typeof manifest === 'function'
+      ? await manifest({ command: 'build', mode: 'production' })
+      : manifest
+  expect(resolved.optional_permissions).toEqual(['management', 'contentSettings'])
+})

@@ -87,6 +87,16 @@
   }
 }
 
+/* Find matches (SOURCE.md §15): tinted, and the active one solid. */
+mark[data-find-match] {
+  background: var(--primary-tint);
+  color: inherit;
+}
+mark[data-find-active] {
+  background: var(--primary);
+  color: var(--surface);
+}
+
 .main-pane {
   padding: 8px;
 }
