@@ -269,3 +269,23 @@ test('Copy copies the entry formatted for a bug report', async () => {
     '[ERROR] 1970-01-01T00:00:01.000Z (×2)\nboom\nPage: https://a.com/',
   )
 })
+
+const BLOCKED = "Tracer can't observe this tab, so no console messages will show here."
+
+test('a chrome:// tab shows a notice that it cannot be observed', async () => {
+  fake.chrome.tabs.get.mockResolvedValue({ id: 3, url: 'chrome://extensions/' } as chrome.tabs.Tab)
+  render(<App tabId={3} />)
+  fireEvent.click(consoleButton())
+  expect(await within(consoleView()).findByText(BLOCKED)).toBeDefined()
+})
+
+test('a panel with no tab id shows the notice', () => {
+  render(<App tabId={0} />)
+  fireEvent.click(consoleButton())
+  expect(within(consoleView()).getByText(BLOCKED)).toBeDefined()
+})
+
+test('an ordinary tab shows no notice', async () => {
+  await openWith([entry('a', 'boom')])
+  expect(within(consoleView()).queryByText(BLOCKED)).toBeNull()
+})

@@ -583,6 +583,7 @@ export function App({ tabId }: { tabId: number }) {
           {view === 'console' ? (
             <ConsolePage
               buffer={consoleBuffer}
+              blocked={!tabId || Boolean(tabUrl?.startsWith('chrome://'))}
               onBack={() => setView('details')}
               onClear={() => {
                 const clear: PanelMessage = { type: 'CLEAR_CONSOLE' }

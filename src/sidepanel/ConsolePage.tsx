@@ -30,10 +30,13 @@ const LEVELS: [ConsoleLevel, string][] = [
 /** The monitored tab's Console Entries, oldest first, read-only (SOURCE §13). */
 export function ConsolePage({
   buffer,
+  blocked,
   onBack,
   onClear,
 }: {
   buffer: ConsoleBuffer
+  /** True when the tab cannot be observed: a `chrome://` page or no tab id. */
+  blocked: boolean
   onBack: () => void
   onClear: () => void
 }) {
@@ -91,6 +94,11 @@ export function ConsolePage({
           </button>
         ))}
       </div>
+      {blocked && (
+        <p className="mb-2 border px-2 py-1 text-xs">
+          Tracer can't observe this tab, so no console messages will show here.
+        </p>
+      )}
       {truncated && (
         <p role="status" className="mb-2 text-xs text-muted-foreground">
           Older entries were dropped. The Console keeps the latest {MAX_CONSOLE_ENTRIES}.
