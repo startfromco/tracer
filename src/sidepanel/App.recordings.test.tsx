@@ -234,6 +234,24 @@ test('screen readers hear that this tab records, and the tab keeps its Recording
   expect(description?.textContent).toBe('This tab is recording')
 })
 
+test("Record gives no blocked reason while the tab's URL is still being read", async () => {
+  fake.chrome.tabs.get.mockReturnValue(new Promise(() => {}))
+  render(<App tabId={3} />)
+  openRecordings()
+  expect(record().getAttribute('aria-disabled')).toBe('false')
+  fireEvent.focus(record())
+  expect((await screen.findByRole('tooltip')).textContent).not.toContain('no page')
+})
+
+test('a tab Chrome gives no URL for says it has no page to record', async () => {
+  fake.chrome.tabs.get.mockResolvedValue({ id: 3 } as chrome.tabs.Tab)
+  render(<App tabId={3} />)
+  openRecordings()
+  await vi.waitFor(() => expect(record().getAttribute('aria-disabled')).toBe('true'))
+  fireEvent.focus(record())
+  expect((await screen.findByRole('tooltip')).textContent).toBe('This tab has no page to record')
+})
+
 test('on a page Tracer cannot record, Record is disabled with the reason, until the tab navigates', async () => {
   fake.chrome.tabs.get.mockResolvedValue({ id: 3, url: 'chrome://extensions/' } as chrome.tabs.Tab)
   render(<App tabId={3} />)

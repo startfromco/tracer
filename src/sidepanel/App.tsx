@@ -476,7 +476,8 @@ export function App({ tabId }: { tabId: number }) {
                   requests={recorded}
                   snapshots={snapshots}
                   active={active}
-                  blockedReason={recordBlockedReason(tabUrl)}
+                  // The background checks the URL again at Start, so an unread one blocks nothing.
+                  blockedReason={tabUrl === undefined ? undefined : recordBlockedReason(tabUrl)}
                   recordSnapshots={recordingSettings?.snapshots ?? false}
                   failed={failedCommand}
                   onCommand={sendCommand}
@@ -607,13 +608,13 @@ function readPinnedIds(): string[] {
   }
 }
 
-/** The tab's top-level URL, following its navigations; undefined until read, or when Chrome gives none. */
+/** The tab's top-level URL, following its navigations; undefined until read, empty when Chrome gives none. */
 function useTabUrl(tabId: number) {
   const [url, setUrl] = useState<string>()
   useEffect(() => {
     chrome.tabs.get(tabId).then(
-      (tab) => setUrl(tab.url),
-      () => setUrl(undefined),
+      (tab) => setUrl(tab.url ?? ''),
+      () => setUrl(''),
     )
     const onUpdated = (id: number, change: { url?: string }) => {
       if (id === tabId && change.url !== undefined) setUrl(change.url)
