@@ -208,6 +208,7 @@ export function startBackground(): void {
       (err) => console.error('auto-stopping a Recording failed', err),
     )
   }
+  chrome.tabs.onRemoved.addListener(autoStop)
   function runRecordingCommand(
     port: chrome.runtime.Port,
     tabId: number,
