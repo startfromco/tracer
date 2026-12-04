@@ -128,3 +128,37 @@ test('a Hit with an unknown suite is a Baseline', () => {
   const page = html([adobe('v1=x', '/collect'), adobe('v1=x', '/collect')])
   expect(cell(page, 'eVar1', 2)).toBe('Baseline x')
 })
+
+const json = (value: unknown) => encodeURIComponent(JSON.stringify(value))
+
+test('JSON values compare ignoring object key order', () => {
+  const page = html([
+    adobe(`v1=${json({ a: 1, b: [1, 2] })}`),
+    adobe(`v1=${json({ b: [1, 2], a: 1 })}`),
+  ])
+  expect(cell(page, 'eVar1', 2)).toMatch(/^Same/)
+})
+
+test('JSON values respect array order and value types', () => {
+  const page = html([
+    adobe(`v1=${json([1, 2])}&v2=${json({ a: 1 })}`),
+    adobe(`v1=${json([2, 1])}&v2=${json({ a: '1' })}`),
+  ])
+  expect(cell(page, 'eVar1', 2)).toMatch(/^~ Changed/)
+  expect(cell(page, 'eVar2', 2)).toMatch(/^~ Changed/)
+})
+
+test('plain strings compare literally', () => {
+  const page = html([adobe('v1=1&v2=a'), adobe('v1=01&v2=a%20')])
+  expect(cell(page, 'eVar1', 2)).toMatch(/^~ Changed/)
+  expect(cell(page, 'eVar2', 2)).toMatch(/^~ Changed/)
+})
+
+test('a value over 80 characters or on several lines collapses into a details element', () => {
+  const long = 'y'.repeat(81)
+  const page = html([adobe(`v1=${long}&v2=${encodeURIComponent('one\ntwo')}&v3=${'z'.repeat(80)}`)])
+  const doc = new DOMParser().parseFromString(page, 'text/html')
+  expect(doc.querySelector('tr[data-key="eVar1"] td details')?.textContent).toContain(long)
+  expect(doc.querySelector('tr[data-key="eVar2"] td details')?.textContent).toContain('one\ntwo')
+  expect(doc.querySelector('tr[data-key="eVar3"] td details')).toBeNull()
+})

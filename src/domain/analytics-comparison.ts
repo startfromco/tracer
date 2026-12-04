@@ -2,7 +2,7 @@
 
 import type { CapturedRequest } from './captured-request'
 import { requestPayload } from './captured-request'
-import { safeDecode } from './hit'
+import { detectValueType, safeDecode } from './hit'
 import type { Recording } from './recording'
 import { recordingHost } from './recording-list'
 import { esc, STYLES } from './timeline-export'
@@ -91,14 +91,42 @@ function cellHtml(
 ) {
   if (value === undefined && was === undefined) return '<td class="none">—</td>'
   if (previous === undefined)
-    return `<td><span class="tag">Baseline</span> ${esc(value ?? '')}</td>`
+    return `<td><span class="tag">Baseline</span> ${valueHtml(value ?? '')}</td>`
   if (value === undefined)
     return `<td class="removed"><span class="tag">− Removed</span> Not sent ${wasHtml(was ?? '')}</td>`
   if (was === undefined)
-    return `<td class="added"><span class="tag">+ Added</span> ${esc(value)}</td>`
-  if (value === was) return `<td class="same"><span class="tag">Same</span> ${esc(value)}</td>`
-  return `<td class="changed"><span class="tag">~ Changed</span> ${esc(value)} ${wasHtml(was)}</td>`
+    return `<td class="added"><span class="tag">+ Added</span> ${valueHtml(value)}</td>`
+  if (sameValue(value, was))
+    return `<td class="same"><span class="tag">Same</span> ${valueHtml(value)}</td>`
+  return `<td class="changed"><span class="tag">~ Changed</span> ${valueHtml(value)} ${wasHtml(was)}</td>`
 }
+
+/** Strings compare literally; JSON compares ignoring object key order (SOURCE.md §12.3). */
+const sameValue = (a: string, b: string) =>
+  a === b || (canonicalJson(a) ?? a) === (canonicalJson(b) ?? b)
+
+/** The value re-serialised with sorted object keys, or undefined when it isn't JSON. */
+function canonicalJson(value: string) {
+  if (detectValueType(value).type !== 'json') return undefined
+  const sorted = (node: unknown): unknown =>
+    Array.isArray(node)
+      ? node.map(sorted)
+      : node !== null && typeof node === 'object'
+        ? Object.fromEntries(
+            Object.entries(node)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, child]) => [key, sorted(child)]),
+          )
+        : node
+  // A leading marker keeps a JSON value from ever equalling a plain string.
+  return `json:${JSON.stringify(sorted(JSON.parse(value)))}`
+}
+
+/** Long or multi-line values collapse into an expandable `<details>`. */
+const valueHtml = (value: string) =>
+  value.length > 80 || value.includes('\n')
+    ? `<details><summary>${esc(`${value.split('\n')[0].slice(0, 40)}…`)}</summary><pre>${esc(value)}</pre></details>`
+    : esc(value)
 
 const wasHtml = (was: string) =>
   `<s title="${esc(was)}">was: ${esc(was.length > 40 ? `${was.slice(0, 40)}…` : was)}</s>`
@@ -133,5 +161,7 @@ thead th{background:var(--surface-sunken)}
 .changed .tag{background:var(--primary);color:var(--surface)}
 .removed .tag{background:var(--destructive);color:var(--surface)}
 .none,s{color:var(--text-muted)}
+td details{margin:0;border:0}
+td summary{padding:0}
 s{display:block}
 `
