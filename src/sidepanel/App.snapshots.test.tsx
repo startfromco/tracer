@@ -149,3 +149,15 @@ test('opening a Snapshot shows its PNG at full width with its offset, Recording 
   fireEvent.click(within(viewer()).getByRole('button', { name: 'Back' }))
   expect(screen.queryByRole('region', { name: 'Snapshot' })).toBeNull()
 })
+
+test('a visible-area Snapshot shows a Visible area only badge with a tooltip', async () => {
+  await openSnapshot({ ...snapshot('s1', 5_000, 'home'), visibleAreaOnly: true })
+  const badge = within(viewer()).getByText('Visible area only')
+  fireEvent.focus(badge)
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Another extension')
+})
+
+test('a full-page Snapshot has no Visible area only badge', async () => {
+  await openSnapshot()
+  expect(within(viewer()).queryByText('Visible area only')).toBeNull()
+})

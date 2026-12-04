@@ -3,6 +3,7 @@ import type { Recording } from '../domain/recording'
 import { recordingOffset } from '../domain/recording-list'
 import type { Snapshot } from '../domain/snapshot'
 import { SecondaryView } from './SecondaryView'
+import { Badge } from './ui/badge'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
 
@@ -47,6 +48,14 @@ export function SnapshotView({
             </p>
           </Tooltip>
         </div>
+        {snapshot.visibleAreaOnly && (
+          <Tooltip label="Another extension's frame blocked a full-page Snapshot, so only the visible area was taken.">
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users reach the explanation. */}
+            <Badge tabIndex={0} className="shrink-0">
+              Visible area only
+            </Badge>
+          </Tooltip>
+        )}
         <CopyButton text={snapshot.url} label="Copy URL" />
       </div>
       {src && <img src={src} alt="Snapshot" className="w-full" />}
