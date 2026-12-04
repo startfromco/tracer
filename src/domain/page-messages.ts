@@ -1,6 +1,12 @@
 // Messages between the page-hook, the bridge and the background (#7, SOURCE §4.2, §5.2).
 // Everything here comes from the page, so the bridge size-checks it and the background
 // type-checks it.
+import {
+  type ConsoleLevel,
+  type ConsoleSource,
+  MAX_CONSOLE_ARGS,
+  type SourceLocation,
+} from './console'
 
 /** The browser API the page-hook saw the request through. */
 export type PageHookApi = 'sendBeacon' | 'fetch' | 'xhr'
@@ -26,6 +32,18 @@ export interface PageRequestObserved {
   sentAt: number
   sourceUrl: string
   response?: PageResponse
+}
+
+/** One console call, uncaught exception or unhandled rejection; `pageUrl` is added by the bridge (SOURCE §13.1). */
+export interface ConsoleObserved extends SourceLocation {
+  type: 'CONSOLE_OBSERVED'
+  level: ConsoleLevel
+  source: ConsoleSource
+  message: string
+  args: string[]
+  stack?: string
+  timestamp: number
+  pageUrl: string
 }
 
 /** window.postMessage marker the bridge uses to hand the page-hook its private port. */
@@ -77,6 +95,21 @@ export function withinBridgeLimits(message: PageRequestObserved): boolean {
   )
 }
 
+/** The §4.2 console limits the bridge applies before relaying a Console Entry. */
+export function withinConsoleLimits(message: ConsoleObserved): boolean {
+  const { message: text, args, stack, sourceUrl } = message
+  return (
+    maxLength(text, CONSOLE_TEXT_LIMIT) &&
+    Array.isArray(args) &&
+    args.length <= MAX_CONSOLE_ARGS &&
+    args.every((arg) => maxLength(arg, CONSOLE_TEXT_LIMIT)) &&
+    (stack === undefined || maxLength(stack, CONSOLE_TEXT_LIMIT)) &&
+    (sourceUrl === undefined || maxLength(sourceUrl, 8 * KB))
+  )
+}
+
+const CONSOLE_TEXT_LIMIT = 32 * KB
+
 const maxLength = (value: unknown, max: number) => typeof value === 'string' && value.length <= max
 
 const REQUEST_KEYS = new Set([
@@ -121,6 +154,44 @@ function isPageResponse(value: unknown): value is PageResponse {
     isStringRecord(headers) &&
     (body === undefined || typeof body === 'string') &&
     typeof bodyTruncated === 'boolean'
+  )
+}
+
+const CONSOLE_KEYS = new Set([
+  'type',
+  'level',
+  'source',
+  'message',
+  'args',
+  'stack',
+  'sourceUrl',
+  'lineNumber',
+  'columnNumber',
+  'timestamp',
+  'pageUrl',
+])
+const LEVELS = new Set(['error', 'warn', 'info', 'log'])
+const SOURCES = new Set(['console', 'exception', 'rejection'])
+
+/** Background guard on Console Entries from the bridge; unknown keys are an error (#5). */
+export function isConsoleObserved(value: unknown): value is ConsoleObserved {
+  if (!isRecord(value) || !onlyKeys(value, CONSOLE_KEYS)) return false
+  const { type, level, source, message, args, stack, sourceUrl, lineNumber, columnNumber } = value
+  const optional = (field: unknown, type: 'string' | 'number') =>
+    field === undefined || typeof field === type
+  return (
+    type === 'CONSOLE_OBSERVED' &&
+    LEVELS.has(level as string) &&
+    SOURCES.has(source as string) &&
+    typeof message === 'string' &&
+    Array.isArray(args) &&
+    args.every((arg) => typeof arg === 'string') &&
+    optional(stack, 'string') &&
+    optional(sourceUrl, 'string') &&
+    optional(lineNumber, 'number') &&
+    optional(columnNumber, 'number') &&
+    Number.isFinite(value.timestamp) &&
+    typeof value.pageUrl === 'string'
   )
 }
 

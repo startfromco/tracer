@@ -171,3 +171,63 @@ test('no Route changes are reported while the tab is not monitored', async () =>
   page.dispatchEvent(new Event('popstate'))
   expect(routes()).toEqual([])
 })
+
+const consoleEntry = {
+  type: 'CONSOLE_OBSERVED',
+  level: 'error',
+  source: 'console',
+  message: 'boom',
+  args: ['boom'],
+  sourceUrl: 'https://a.com/app.js',
+  lineNumber: 1,
+  columnNumber: 2,
+  timestamp: 1000,
+}
+
+const consoleRelayed = () =>
+  fake.chrome.runtime.sendMessage.mock.calls
+    .map(([message]) => message)
+    .filter((message) => (message as { type: string }).type === 'CONSOLE_OBSERVED')
+
+test('a Console Entry is relayed with the page URL read from location, not the page', async () => {
+  const page = await bridge(true)
+  const { port } = hook(page)
+  page.location.href = 'https://a.com/now'
+  port.postMessage({ ...consoleEntry, pageUrl: 'https://evil.com/' })
+  await vi.waitFor(() => expect(consoleRelayed()).toHaveLength(1))
+  expect(consoleRelayed()).toEqual([{ ...consoleEntry, pageUrl: 'https://a.com/now' }])
+})
+
+test.each([
+  ['a message over 32 KB', { message: 'x'.repeat(32 * 1024 + 1) }],
+  ['an argument over 32 KB', { args: ['x'.repeat(32 * 1024 + 1)] }],
+  ['a stack over 32 KB', { stack: 'x'.repeat(32 * 1024 + 1) }],
+  ['over 20 arguments', { args: Array.from({ length: 21 }, () => 'a') }],
+  ['a source URL over 8 KB', { sourceUrl: `https://a.com/${'x'.repeat(8 * 1024)}` }],
+])('a Console Entry with %s is dropped', async (_, change) => {
+  const { port } = hook(await bridge(true))
+  port.postMessage({ ...consoleEntry, ...change })
+  port.postMessage({ ...consoleEntry, message: 'next' })
+  // The port delivers in order, so the dropped one relayed by mistake would arrive first.
+  await vi.waitFor(() => expect(consoleRelayed()).toHaveLength(1))
+  expect(consoleRelayed()).toEqual([
+    { ...consoleEntry, message: 'next', pageUrl: 'https://a.com/start' },
+  ])
+})
+
+test('Console Entries stop when the tab stops being monitored', async () => {
+  const { port, received } = hook(await bridge(true))
+  background('TAB_MONITORING_STOPPED')
+  await vi.waitFor(() => expect(received).toHaveLength(1))
+  port.postMessage(consoleEntry)
+  // A stopped bridge does nothing observable with it, so there is nothing later to wait on.
+  await flushed()
+  expect(consoleRelayed()).toEqual([])
+  background('TAB_MONITORING_STARTED')
+  await vi.waitFor(() => expect(received).toHaveLength(2))
+  port.postMessage({ ...consoleEntry, message: 'back' })
+  await vi.waitFor(() => expect(consoleRelayed()).toHaveLength(1))
+  expect(consoleRelayed()).toEqual([
+    { ...consoleEntry, message: 'back', pageUrl: 'https://a.com/start' },
+  ])
+})

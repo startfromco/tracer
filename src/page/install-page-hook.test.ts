@@ -1,5 +1,9 @@
-import { afterEach, expect, test, vi } from 'vitest'
-import { PAGE_HOOK_INIT, type PageRequestObserved } from '../domain/page-messages'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import {
+  type ConsoleObserved,
+  PAGE_HOOK_INIT,
+  type PageRequestObserved,
+} from '../domain/page-messages'
 import { installPageHook } from './install-page-hook'
 
 const PAGE_URL = 'https://site.com/page'
@@ -44,12 +48,20 @@ function fakePage() {
     XMLHttpRequest: class extends FakeXhr {},
     fetch: vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response()),
     history: { pushState: vi.fn((_data: unknown, _unused: string, _url?: string) => {}) },
+    console: {
+      error: vi.fn((..._args: unknown[]) => {}),
+      warn: vi.fn((..._args: unknown[]) => {}),
+      info: vi.fn((..._args: unknown[]) => {}),
+      log: vi.fn((..._args: unknown[]) => {}),
+      debug: vi.fn((..._args: unknown[]) => {}),
+    },
   })
   // The browser's own functions, kept before the hook replaces them.
   const network = {
     fetch: page.fetch,
     sendBeacon: page.navigator.sendBeacon,
     pushState: page.history.pushState,
+    console: { ...page.console },
   }
   const hooked = Object.assign(page, { network })
   installPageHook(hooked as unknown as Window & typeof globalThis)
@@ -342,4 +354,135 @@ test('a pushState is still applied and, once connected, signalled to the bridge 
   // The port delivers in order, so a signal from before connecting would arrive first.
   await vi.waitFor(() => expect(received).toHaveLength(1))
   expect(received).toEqual([{ type: 'HISTORY_PUSHED', at: expect.any(Number) }])
+})
+
+describe('console capture', () => {
+  /** A connected page whose port collects only Console Entries. Match Patterns play no part. */
+  function consolePage() {
+    const page = fakePage()
+    const { received } = connect(page, [])
+    return { page, entries: received as unknown as ConsoleObserved[] }
+  }
+
+  test.each([
+    ['error', 'error'],
+    ['warn', 'warn'],
+    ['info', 'info'],
+    ['log', 'log'],
+    ['debug', 'log'],
+  ] as const)(
+    'console.%s is captured at level %s and still reaches the console',
+    async (method, level) => {
+      const { page, entries } = consolePage()
+      const self = page.console
+      page.console[method]('hit', 3, { a: 1 })
+      expect(page.network.console[method]).toHaveBeenCalledWith('hit', 3, { a: 1 })
+      expect(page.network.console[method].mock.contexts[0]).toBe(self)
+      await vi.waitFor(() => expect(entries).toHaveLength(1))
+      expect(entries[0]).toEqual({
+        type: 'CONSOLE_OBSERVED',
+        level,
+        source: 'console',
+        message: 'hit 3 {\n  "a": 1\n}',
+        args: ['hit', '3', '{\n  "a": 1\n}'],
+        // The caller's frame, not the hook's.
+        sourceUrl: expect.stringContaining('install-page-hook.test.ts'),
+        lineNumber: expect.any(Number),
+        columnNumber: expect.any(Number),
+        timestamp: expect.any(Number),
+      })
+    },
+  )
+
+  test('nothing is captured before the bridge connects', async () => {
+    const page = fakePage()
+    page.console.error('early')
+    expect(page.network.console.error).toHaveBeenCalledWith('early')
+    const { received } = connect(page, [])
+    page.console.error('late')
+    await vi.waitFor(() => expect(received).toHaveLength(1))
+    expect((received[0] as unknown as ConsoleObserved).message).toBe('late')
+  })
+
+  test('an Error argument gives the entry its stack', async () => {
+    const { page, entries } = consolePage()
+    const error = new Error('bad')
+    error.stack = 'Error: bad\n    at f (https://a.com/app.js:4:2)'
+    page.console.error(error)
+    await vi.waitFor(() => expect(entries).toHaveLength(1))
+    expect(entries[0].stack).toBe('Error: bad\n    at f (https://a.com/app.js:4:2)')
+  })
+
+  test('at most 20 arguments are kept', async () => {
+    const { page, entries } = consolePage()
+    page.console.log(...Array.from({ length: 25 }, (_, i) => i))
+    await vi.waitFor(() => expect(entries).toHaveLength(1))
+    expect(entries[0].args).toHaveLength(20)
+    expect(page.network.console.log.mock.calls[0]).toHaveLength(25)
+  })
+
+  test('a console call made while serialising is not captured', async () => {
+    const { page, entries } = consolePage()
+    const noisy = {
+      toJSON() {
+        page.console.warn('inside')
+        return 'noisy'
+      },
+    }
+    page.console.log(noisy)
+    page.console.info('after')
+    await vi.waitFor(() => expect(entries).toHaveLength(2))
+    expect(entries.map(({ message }) => message)).toEqual(['"noisy"', 'after'])
+    expect(page.network.console.warn).toHaveBeenCalledWith('inside')
+  })
+
+  test('an uncaught exception is captured with its location', async () => {
+    const { page, entries } = consolePage()
+    const error = new TypeError('x is undefined')
+    error.stack = 'TypeError: x is undefined\n    at f (https://a.com/app.js:9:3)'
+    page.dispatchEvent(
+      new ErrorEvent('error', {
+        message: 'Uncaught TypeError: x is undefined',
+        filename: 'https://a.com/app.js',
+        lineno: 9,
+        colno: 3,
+        error,
+      }),
+    )
+    await vi.waitFor(() => expect(entries).toHaveLength(1))
+    expect(entries[0]).toEqual({
+      type: 'CONSOLE_OBSERVED',
+      level: 'error',
+      source: 'exception',
+      message: 'Uncaught TypeError: x is undefined',
+      args: [error.stack],
+      stack: error.stack,
+      sourceUrl: 'https://a.com/app.js',
+      lineNumber: 9,
+      columnNumber: 3,
+      timestamp: expect.any(Number),
+    })
+  })
+
+  test("an unhandled rejection is captured, located by its reason's stack", async () => {
+    const { page, entries } = consolePage()
+    const reason = new Error('nope')
+    reason.stack = 'Error: nope\n    at g (https://a.com/b.js:2:7)'
+    page.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }))
+    page.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'plain' }))
+    await vi.waitFor(() => expect(entries).toHaveLength(2))
+    expect(entries[0]).toEqual({
+      type: 'CONSOLE_OBSERVED',
+      level: 'error',
+      source: 'rejection',
+      message: 'Error: nope',
+      args: [reason.stack],
+      stack: reason.stack,
+      sourceUrl: 'https://a.com/b.js',
+      lineNumber: 2,
+      columnNumber: 7,
+      timestamp: expect.any(Number),
+    })
+    expect(entries[1]).toMatchObject({ source: 'rejection', message: 'plain', args: ['plain'] })
+  })
 })

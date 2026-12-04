@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
 import {
+  type ConsoleObserved,
+  isConsoleObserved,
   isPageRequestObserved,
   type PageRequestObserved,
   type PageResponse,
@@ -85,4 +87,37 @@ test.each([
   ['a hook id that is not a string', { hookId: 7 as unknown as string }],
 ])('the bridge limits drop %s', (_, overrides) => {
   expect(withinBridgeLimits(observed(overrides))).toBe(false)
+})
+
+const consoleObserved: ConsoleObserved = {
+  type: 'CONSOLE_OBSERVED',
+  level: 'warn',
+  source: 'console',
+  message: 'm',
+  args: ['m'],
+  stack: 'Error: m',
+  sourceUrl: 'https://a.com/app.js',
+  lineNumber: 1,
+  columnNumber: 2,
+  timestamp: 1000,
+  pageUrl: 'https://a.com/',
+}
+
+test('the console guard accepts a well-formed Console Entry, with or without a location', () => {
+  expect(isConsoleObserved(consoleObserved)).toBe(true)
+  const { stack: _, sourceUrl: __, lineNumber: ___, columnNumber: ____, ...bare } = consoleObserved
+  expect(isConsoleObserved(bare)).toBe(true)
+})
+
+test.each([
+  ['an unknown key', { extra: 1 }],
+  ['an unknown level', { level: 'trace' }],
+  ['an unknown source', { source: 'network' }],
+  ['a non-string argument', { args: [1] }],
+  ['a missing page URL', { pageUrl: undefined }],
+  ['a string line number', { lineNumber: '1' }],
+  ['a missing timestamp', { timestamp: undefined }],
+])('the console guard rejects %s', (_, overrides) => {
+  expect(isConsoleObserved({ ...consoleObserved, ...overrides })).toBe(false)
+  expect(isConsoleObserved(null)).toBe(false)
 })
