@@ -45,7 +45,7 @@ import {
 } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { ConsolePage } from './ConsolePage'
-import { exportTimeline } from './ExportDialog'
+import { exportAnalyticsComparison, exportAnalyticsData, exportTimeline } from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
 import { PasteDialog } from './PasteDialog'
@@ -553,15 +553,25 @@ export function App({ tabId }: { tabId: number }) {
                           const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
                           port.current?.postMessage(remove)
                         }}
-                        onExport={({ includeCredentials }) =>
-                          exportTimeline({
-                            recording: timeline,
-                            requests: timelineRows ?? [],
-                            snapshots: timelineSnapshots.filter(
-                              ({ recordingId }) => recordingId === timeline.id,
-                            ),
-                            includeCredentials,
-                          })
+                        onExport={async ({ format, includeCredentials }) =>
+                          format === 'analytics-data'
+                            ? exportAnalyticsData({
+                                recording: timeline,
+                                requests: timelineRows ?? [],
+                              })
+                            : format === 'analytics-comparison'
+                              ? exportAnalyticsComparison({
+                                  recording: timeline,
+                                  requests: timelineRows ?? [],
+                                })
+                              : exportTimeline({
+                                  recording: timeline,
+                                  requests: timelineRows ?? [],
+                                  snapshots: timelineSnapshots.filter(
+                                    ({ recordingId }) => recordingId === timeline.id,
+                                  ),
+                                  includeCredentials,
+                                })
                         }
                         sections={sections ?? []}
                         collapsed={collapsed}

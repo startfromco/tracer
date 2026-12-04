@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
 import type { CapturedRequest, HttpHeader } from '../domain/captured-request'
+import { anyMatches } from '../domain/find'
+import { FindFilter } from './FindBar'
 import { WaitingForResponse } from './ResponseView'
 import { CopyButton } from './ui/copy-button'
 
@@ -40,6 +42,8 @@ function HeaderSection({
   pageHookOnly: boolean
   empty: ReactNode
 }) {
+  const filter = useContext(FindFilter)
+  const shown = filter ? headers.filter((h) => anyMatches([h.name, h.value], filter)) : headers
   return (
     <section aria-label={title}>
       <h2 className="font-semibold">
@@ -57,7 +61,7 @@ function HeaderSection({
         <div className="mt-1 text-muted-foreground">{empty}</div>
       ) : (
         <dl className="mt-1 border">
-          {headers.map(({ name, value = '' }, index) => (
+          {shown.map(({ name, value = '' }, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: names may repeat and the list never reorders
             <div key={index} className="flex items-start gap-2 border-b px-2 py-1 last:border-b-0">
               <dt className="w-2/5 shrink-0 font-mono text-xs break-all">{name}</dt>
