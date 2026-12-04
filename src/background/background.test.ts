@@ -1139,6 +1139,31 @@ describe('Recordings', () => {
       await snapshotsSaved(panel, id, 2)
     })
 
+    test('cancelling the debugging bar turns Snapshots off for every active Recording; requests go on', async () => {
+      await snapshotsOn(true)
+      await savePattern('g/collect')
+      const panel = fake.connect(monitorPortName(5))
+      const other = fake.connect(monitorPortName(6))
+      const { id } = await send(panel, START, 10_000)
+      const { id: otherId } = await send(other, START, 10_000)
+      // The bar is browser-wide: one Cancel ends every session.
+      fake.chrome.debugger.onDetach.dispatch(tab5, 'canceled_by_user')
+      await until(() => changes(panel).length === 4)
+      for (const recordingId of [id, otherId])
+        expect(await getRecording(recordingId)).toMatchObject({
+          snapshotsUnavailable: 'canceled_by_user',
+        })
+      expect((await getRecording(id))?.stoppedAt).toBeUndefined()
+      routeChanged('https://shop.example.com/checkout', 10_000)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(fake.chrome.debugger.attach).toHaveBeenCalledTimes(2)
+      expect(fake.chrome.debugger.sendCommand).not.toHaveBeenCalled()
+      observe({ ...request(5, 'https://a.com/g/collect?v=2'), timeStamp: 10_000 })
+      await until(() => captured(panel).length === 1)
+      const [{ id: requestId }] = captured(panel) as { id: string }[]
+      expect(await getCapturedRequest(requestId)).toMatchObject({ recordingId: id })
+    })
+
     test('a detach from another tab or after Stop re-attaches nothing', async () => {
       await snapshotsOn(true)
       const panel = fake.connect(monitorPortName(5))

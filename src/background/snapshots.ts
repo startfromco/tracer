@@ -69,8 +69,7 @@ export function createSnapshots(
     session.ready.catch((err) => {
       if (!current()) return
       console.error('Snapshots unavailable', err)
-      stop(tabId)
-      unavailable(session.recordingId, causeOf(err))
+      end(tabId, causeOf(err))
     })
   }
 
@@ -82,9 +81,20 @@ export function createSnapshots(
     chrome.debugger.detach({ tabId }).catch(() => {})
   }
 
-  chrome.debugger.onDetach.addListener(({ tabId }) => {
+  /** Ends the tab's session for the rest of its Recording. */
+  function end(tabId: number, cause: SnapshotsUnavailable) {
+    const session = sessions.get(tabId)
+    if (!session) return
+    stop(tabId)
+    unavailable(session.recordingId, cause)
+  }
+
+  chrome.debugger.onDetach.addListener(({ tabId }, reason) => {
     const session = tabId === undefined ? undefined : sessions.get(tabId)
-    if (tabId !== undefined && session) connect(tabId, session, REATTACH_DELAY_MS)
+    if (tabId === undefined || !session) return
+    // Chrome's debugging bar is browser-wide: its Cancel ends every session (#42).
+    if (reason === 'canceled_by_user') for (const id of [...sessions.keys()]) end(id, reason)
+    else connect(tabId, session, REATTACH_DELAY_MS)
   })
 
   async function capture(
