@@ -253,3 +253,33 @@ test('Filter matches shows only raw parameters and headers whose key or value ma
     ]),
   )
 })
+
+test('Filter matches shows decoded parameters matching both the Find query and the parameter filter, in Table and List views', async () => {
+  show(
+    captured({
+      url: 'https://www.google-analytics.com/g/collect?v=2&en=page_view&dl=https%3A%2F%2Fqq.example&dt=qq%20title&ul=en',
+      query: 'v=2&en=page_view&dl=https%3A%2F%2Fqq.example&dt=qq%20title&ul=en',
+    }),
+  )
+  const panel = () => screen.getByRole('tabpanel')
+  const keys = () => [...panel().querySelectorAll('code')].map((code) => code.textContent)
+  fireEvent.click(screen.getByRole('button', { name: 'Table view' }))
+  openFind('qq')
+  const all = keys()
+  fireEvent.click(filterToggle())
+  await vi.waitFor(() => expect(keys()).toEqual(['dl', 'dt']))
+  expect(screen.getByText(`1 of ${marks().length}`)).toBeDefined()
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filter parameters' }), {
+    target: { value: 'title' },
+  })
+  await vi.waitFor(() => expect(keys()).toEqual(['dt']))
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+  await vi.waitFor(() => expect(keys()).toEqual(['dt']))
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filter parameters' }), {
+    target: { value: '' },
+  })
+  await vi.waitFor(() => expect(keys()).toEqual(['dl', 'dt']))
+  fireEvent.click(filterToggle())
+  fireEvent.click(screen.getByRole('button', { name: 'Table view' }))
+  await vi.waitFor(() => expect(keys()).toEqual(all))
+})
