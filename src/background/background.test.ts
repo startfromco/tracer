@@ -1141,6 +1141,34 @@ describe('Recordings', () => {
       )
       expect(fake.chrome.management.setEnabled).toHaveBeenCalledWith('a', true)
     })
+
+    /** Engages Focus Mode on tab 5 over `ids`, then gives the panel. */
+    async function engaged(...ids: string[]) {
+      await focusModeOn()
+      fake.chrome.management.getAll.mockResolvedValue(ids.map((id) => extension(id)))
+      const panel = fake.connect(monitorPortName(5))
+      await command(panel, START)
+      await vi.waitFor(() => expect(disabledIds()).toEqual(ids))
+      return panel
+    }
+
+    test('a restore keeps an id Chrome still reports off, and drops one that no longer exists', async () => {
+      const panel = await engaged('a', 'quiet', 'gone')
+      fake.chrome.management.get.mockImplementation(async (id) => {
+        if (id === 'gone') throw new Error('no such extension')
+        return { id, enabled: id === 'a' } as chrome.management.ExtensionInfo
+      })
+      fake.chrome.management.setEnabled.mockImplementation(async (id) => {
+        if (id === 'gone') throw new Error('no such extension')
+      })
+      await command(panel, STOP)
+      await vi.waitFor(async () =>
+        expect(await storedState()).toEqual({
+          disabledExtensionIds: ['quiet'],
+          notificationsBlocked: false,
+        }),
+      )
+    })
   })
 
   describe('Snapshots', () => {

@@ -88,7 +88,10 @@ export function installFakeChrome() {
   }
 
   const fake = {
-    action: { onClicked: new FakeEvent() },
+    action: {
+      onClicked: new FakeEvent(),
+      setBadgeText: vi.fn(async (_: chrome.action.BadgeTextDetails) => {}),
+    },
     debugger: {
       attach: vi.fn(async (_target: chrome.debugger.Debuggee, _version: string) => {}),
       detach: vi.fn(async (_target: chrome.debugger.Debuggee) => {}),
@@ -102,6 +105,18 @@ export function installFakeChrome() {
     management: {
       getAll: vi.fn(async (): Promise<chrome.management.ExtensionInfo[]> => []),
       setEnabled: vi.fn(async (_id: string, _enabled: boolean) => {}),
+      /** Enabled as the last setEnabled for `id` that succeeded left it; enabled if none did. */
+      get: vi.fn(async (id: string): Promise<chrome.management.ExtensionInfo> => {
+        const { calls, settledResults } = fake.management.setEnabled.mock
+        const last = calls.findLastIndex(
+          ([called], at) => called === id && settledResults[at]?.type === 'fulfilled',
+        )
+        return {
+          id,
+          name: `Extension ${id}`,
+          enabled: last < 0 || calls[last][1],
+        } as chrome.management.ExtensionInfo
+      }),
     },
     contentSettings: {
       notifications: {
@@ -143,6 +158,7 @@ export function installFakeChrome() {
         async (_windowId: number, _options: chrome.extensionTypes.ImageDetails) =>
           `data:image/png;base64,${FAKE_PNG}`,
       ),
+      create: vi.fn(async (_: chrome.tabs.CreateProperties) => ({}) as chrome.tabs.Tab),
       onUpdated: new FakeEvent(),
       onRemoved: new FakeEvent(),
     },

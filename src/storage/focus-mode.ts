@@ -26,3 +26,17 @@ export async function writeFocusModeState(state: FocusModeState): Promise<void> 
     await chrome.storage.local.remove(FOCUS_MODE_KEY)
   else await chrome.storage.local.set({ [FOCUS_MODE_KEY]: state })
 }
+
+/**
+ * Tries to turn `id` back on; true once it is on, or no longer exists (#9). Shared by the background's silent
+ * restore and the panel's click, which Chrome may require; it lives here because both may import storage.
+ */
+export async function turnBackOn(id: string): Promise<boolean> {
+  await chrome.management
+    .setEnabled(id, true)
+    .catch((err) => console.error(`turning ${id} back on failed`, err))
+  return chrome.management.get(id).then(
+    ({ enabled }) => enabled,
+    () => true,
+  )
+}
