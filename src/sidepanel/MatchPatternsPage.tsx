@@ -10,6 +10,7 @@ import {
 import { SecondaryView } from './SecondaryView'
 import { UploadedApps } from './UploadedApps'
 import { Button } from './ui/button'
+import { cn, REVEAL } from './ui/cn'
 
 /** Custom patterns (SOURCE §6.2) and uploaded Apps (§6.3). Writes go straight to chrome.storage.local; every panel follows onChanged. */
 export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
@@ -73,7 +74,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
             <Button
               variant="icon"
               aria-label={`Delete pattern ${pattern}`}
-              className="opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+              className={cn(REVEAL, 'hover:text-destructive focus-visible:opacity-100')}
               onClick={() => deletePattern(pattern)}
             >
               <Trash2 />

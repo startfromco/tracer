@@ -17,7 +17,7 @@ import { EmptyState } from './EmptyState'
 import { SecondaryView } from './SecondaryView'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { CHIP, cn, FIELD } from './ui/cn'
+import { CHIP, cn, FIELD, REVEAL } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Tooltip } from './ui/tooltip'
 
@@ -192,7 +192,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
             </span>
           </Tooltip>
         )}
-        <span className="absolute top-1 right-0 bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+        <span className={cn('absolute top-1 right-0 bg-background', REVEAL)}>
           <CopyButton text={consoleEntryText(entry)} label="Copy" />
         </span>
       </div>

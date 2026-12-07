@@ -4,7 +4,7 @@ import { type ChangeEvent, useRef, useState } from 'react'
 import { parsePatternUpload, type UploadedApp } from '../domain/pattern-upload'
 import { type AppConfig, updateMatchPatternConfig } from '../storage/match-patterns'
 import { Button } from './ui/button'
-import { cn, DIALOG, SECTION, SWITCH, SWITCH_THUMB } from './ui/cn'
+import { cn, DIALOG, REVEAL, SECTION, SWITCH, SWITCH_THUMB } from './ui/cn'
 
 const FILTER_THRESHOLD = 8
 const COLLAPSE_GROUPS_THRESHOLD = 12
@@ -224,7 +224,10 @@ function AppRow({ app }: { app: AppConfig }) {
             variant="icon"
             aria-label={`Delete App ${app.appName}`}
             // Over the pattern count, so a hidden button leaves no gap before the switch.
-            className="absolute top-1 right-10 bg-background opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+            className={cn(
+              'absolute top-1 right-10 bg-background hover:text-destructive focus-visible:opacity-100',
+              REVEAL,
+            )}
             onClick={() => setConfirming(true)}
           >
             <Trash2 />
