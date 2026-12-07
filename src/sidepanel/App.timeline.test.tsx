@@ -120,6 +120,17 @@ test('selecting a timeline request shows it in Request Details', async () => {
   )
 })
 
+test('a timeline from another tab, with nothing selected, still has one tabbable row: the first', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('/home-hit', 500, 'home'))
+  await putCapturedRequest(request('/home-api', 12_345, 'home'))
+  render(<App tabId={9} />)
+  await openTimeline()
+  await waitFor(() => expect(items()).toHaveLength(2))
+  const options = within(timelineList()).getAllByRole('option')
+  expect(options.filter((o) => o.tabIndex === 0)).toEqual([options[0]])
+})
+
 test('on a narrow panel, selecting a timeline request closes the sidebar overlay', async () => {
   wide = false
   await putRecording(recording)

@@ -69,12 +69,15 @@ export function HistorySidebar({
     // Focus moves with the selection.
     list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(next.id)}"]`)?.focus()
   }
+  // The selected row takes Tab; with none in the list, the first row does, so the list is never unreachable.
+  const tabbableId = order.some(({ id }) => id === selectedId) ? selectedId : order[0]?.id
   const row = (request: Row | SnapshotItem) =>
     isSnapshotItem(request) ? (
       <SnapshotRow
         key={request.id}
         item={request}
         selected={request.id === selectedId}
+        tabbable={request.id === tabbableId}
         offsetFrom={offsetFrom ?? 0}
         onPick={() => {
           onSelect(request)
@@ -87,6 +90,7 @@ export function HistorySidebar({
         key={request.id}
         row={request}
         selected={request.id === selectedId}
+        tabbable={request.id === tabbableId}
         pinned={pinnedRows.includes(request)}
         onTogglePin={onTogglePin && (() => onTogglePin(request.id))}
         offsetFrom={offsetFrom}
@@ -171,12 +175,14 @@ function Section({
 function SnapshotRow({
   item,
   selected,
+  tabbable,
   offsetFrom,
   onPick,
   onStep,
 }: {
   item: SnapshotItem
   selected: boolean
+  tabbable: boolean
   offsetFrom: number
   onPick: () => void
   onStep: (by: 1 | -1) => void
@@ -186,7 +192,7 @@ function SnapshotRow({
       role="option"
       data-id={item.id}
       aria-selected={selected}
-      tabIndex={selected ? 0 : -1}
+      tabIndex={tabbable ? 0 : -1}
       onClick={onPick}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') onPick()
@@ -209,6 +215,7 @@ function SnapshotRow({
 function HistoryRow({
   row,
   selected,
+  tabbable,
   pinned,
   onTogglePin,
   onPick,
@@ -217,6 +224,7 @@ function HistoryRow({
 }: {
   row: Row
   selected: boolean
+  tabbable: boolean
   pinned: boolean
   onTogglePin?: () => void
   offsetFrom?: number
@@ -240,7 +248,7 @@ function HistoryRow({
         role="option"
         data-id={row.id}
         aria-selected={selected}
-        tabIndex={selected ? 0 : -1}
+        tabIndex={tabbable ? 0 : -1}
         onClick={onPick}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return
