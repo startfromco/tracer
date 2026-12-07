@@ -77,12 +77,7 @@ typography:
     lineHeight: 1.33
     fontFeature: "'tnum'"
 rounded:
-  sm: "4px"
-  md: "8px"
-  lg: "12px"
-  xl: "16px"
-  dialog: "28px"
-  full: "9999px"
+  none: "0px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -93,30 +88,30 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.label}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     height: "36px"
     padding: "0 16px"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.on-destructive}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     height: "36px"
   button-outlined:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
     borderColor: "{colors.outline}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     height: "36px"
   button-text:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     height: "36px"
     padding: "0 12px"
   button-icon:
     backgroundColor: "transparent"
     textColor: "{colors.text-muted}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     size: "32px"
   button-icon-selected:
     backgroundColor: "{colors.secondary-container}"
@@ -124,7 +119,7 @@ components:
   search-field:
     backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.text}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     height: "36px"
     padding: "0 12px"
   tab:
@@ -133,25 +128,25 @@ components:
     height: "40px"
   tab-active:
     textColor: "{colors.primary}"
-    indicator: "3px {colors.primary}, rounded top"
+    indicator: "3px {colors.primary}, square"
   filter-chip:
     backgroundColor: "transparent"
     borderColor: "{colors.border}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.none}"
     height: "32px"
     padding: "0 12px"
   filter-chip-selected:
     backgroundColor: "{colors.secondary-container}"
     textColor: "{colors.on-secondary-container}"
-  assist-pill:
+  assist-chip:
     borderColor: "{colors.border}"
     typography: "{typography.mono}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.none}"
     height: "26px"
   list-row:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     height: "36px"
   list-row-hover:
     backgroundColor: "{colors.surface-container}"
@@ -164,28 +159,28 @@ components:
   switch:
     backgroundColor: "{colors.surface-container-high}"
     borderColor: "{colors.outline}"
-    rounded: "{rounded.full}"
+    rounded: "{rounded.none}"
     size: "36px x 20px"
   tooltip:
     backgroundColor: "{colors.text}"
     textColor: "{colors.surface}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.none}"
     padding: "4px 8px"
   dialog:
     backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.text}"
-    rounded: "{rounded.dialog}"
+    rounded: "{rounded.none}"
     padding: "24px"
     shadow: "shadow-xl"
   toast:
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.none}"
 ---
 
 # Design System: Tracer
 
 ## Overview
 
-Tracer is a Chrome side panel for analytics QA. It sits beside a live site, so it borrows Chrome's own side-panel language (Material 3, as in Reading list and Bookmarks) and reads as part of the browser rather than a guest in it. Mode: Operate. Ambition shows as precision: Material tokens, shapes and state layers applied to every atom, with the system font stack so the panel matches Chrome on each OS.
+Tracer is a Chrome side panel for analytics QA. It sits beside a live site, so it borrows Chrome's own side-panel language (Material 3, as in Reading list and Bookmarks) and reads as part of the browser rather than a guest in it. Mode: Operate. Ambition shows as precision: Material colour tokens and state layers applied to every atom, with every corner square, with the system font stack so the panel matches Chrome on each OS.
 
 ## Colors
 
@@ -209,28 +204,28 @@ System UI stack (`system-ui, -apple-system, "Segoe UI", Roboto`) for interface t
 
 ## Layout
 
-A 48px tonal rail (sidebar toggle at top; Console, Match patterns, Settings and theme at the bottom), a resizable sidebar, and the main pane (12px padding, 16px at the sides from 560px). Below 560px the sidebar overlays the main pane right of the rail and closes on selection. Rows are inset 8px from the sidebar edges so their pill shape reads.
+A 48px tonal rail (sidebar toggle at top; Console, Match patterns, Settings and theme at the bottom), a resizable sidebar, and the main pane (12px padding, 16px at the sides from 560px). Below 560px the sidebar overlays the main pane right of the rail and closes on selection. Rows are inset 8px from the sidebar edges.
 
 ## Elevation & Depth
 
-Tonal, not shadowed. The rail and hovered rows sit on surface-container; fields on container-high. The dialog sheet is the one raised surface: container-high, shadow-xl, over the 45% black `.dialog-scrim`. Toasts use Sonner's default shadow with 12px corners.
+Tonal, not shadowed. The rail and hovered rows sit on surface-container; fields on container-high. The dialog sheet is the one raised surface: container-high, shadow-xl, over the 45% black `.dialog-scrim`. Toasts use Sonner's default shadow with square corners.
 
 ## Shapes
 
-Pills (`rounded-full`) for buttons, search fields, history rows and switches; circles for icon buttons and the lamp and record dots; 8px for chips and assist pills; 12px for payload blocks, notices and recording rows; 16px for the Pending Restore card; 28px for dialogs; 4px for tooltips.
+None. Every corner is square: buttons, fields, rows, chips, switches, cards, dialogs, tooltips, toasts, and the lamp and record dots. No `rounded-*` class ships; `scripts/design-rules.test.ts` enforces it.
 
 ## Components
 
-- **Buttons**: filled primary, filled destructive, outlined (outline border, primary text), text (primary text, 8% primary hover), all 36px pills; icon buttons are 32px circles (36px in the rail) with an 8%/12% state layer and the secondary container when pressed.
-- **Search field**: 36px pill on container-high, leading search icon, ringed with primary on focus.
-- **Tabs**: 40px, medium labels; the active tab is primary text over a 3px primary indicator with rounded top corners.
-- **Filter chips**: 32px, 8px corners, outline-variant border; chosen ones take the secondary container.
-- **History rows**: 36px pills: time (58px mono column, muted), name, Vendor; hover to surface-container; selected rows take the secondary container and a medium-weight name. Page Visit headers are rounded hover targets with the path in mono medium.
-- **Recording rows**: 12px-rounded two-line rows: time, host (mono medium) over length and counts.
-- **Parameter table / list**: header row in muted medium labels; rows split by hairlines, the last one dropped; JSON values in 8px-rounded container blocks.
-- **Switch**: 36×20 pill track with outline border; checked fills primary with an on-primary thumb.
-- **Dialog**: container-high sheet, 28px corners, 24px padding, shadow-xl, 20px title.
-- **Tooltip**: inverse surface, 4px corners.
+- **Buttons**: filled primary, filled destructive, outlined (outline border, primary text), text (primary text, 8% primary hover), all 36px and square; icon buttons are 32px squares (36px in the rail) with an 8%/12% state layer and the secondary container when pressed.
+- **Search field**: 36px square field on container-high, leading search icon, ringed with primary on focus.
+- **Tabs**: 40px, medium labels; the active tab is primary text over a square 3px primary indicator.
+- **Filter chips**: 32px, square, outline-variant border; chosen ones take the secondary container.
+- **History rows**: 36px square rows: time (58px mono column, muted), name, Vendor; hover to surface-container; selected rows take the secondary container and a medium-weight name. Page Visit headers are square hover targets with the path in mono medium.
+- **Recording rows**: Square two-line rows: time, host (mono medium) over length and counts.
+- **Parameter table / list**: header row in muted medium labels; rows split by hairlines, the last one dropped; JSON values in square container blocks.
+- **Switch**: 36×20 square track with outline border and a square thumb; checked fills primary with an on-primary thumb.
+- **Dialog**: container-high sheet, square corners, 24px padding, shadow-xl, 20px title.
+- **Tooltip**: inverse surface, square corners.
 - **Empty state**: 48px secondary-container icon disc, medium title, one plain sentence, then the action.
 
 ## Do's and Don'ts

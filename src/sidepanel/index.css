@@ -73,12 +73,6 @@
   --color-record: var(--record);
   --color-code-string: var(--code-string);
   --color-code-number: var(--code-number);
-  /* Material 3's shape scale: small controls, rows, cards, dialogs. */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-3xl: 28px;
   /* The request title and the brand; everything else is 12 to 18px. */
   --text-title: 22px;
   --text-brand: 16px;
@@ -122,7 +116,6 @@
 
 /* Find matches (SOURCE.md §15): tinted, and the active one solid. */
 mark[data-find-match] {
-  border-radius: 2px;
   background: var(--primary-container);
   color: inherit;
 }

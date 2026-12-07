@@ -49,10 +49,7 @@ export function SidebarHeader({
             aria-label={status}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can read its tooltip (SOURCE.md §10.2).
             tabIndex={0}
-            className={cn(
-              'mr-1 ml-2 size-2 shrink-0 rounded-full',
-              capturing ? 'bg-primary' : 'bg-outline',
-            )}
+            className={cn('mr-1 ml-2 size-2 shrink-0', capturing ? 'bg-primary' : 'bg-outline')}
           />
         </Tooltip>
         <p className="flex-1 truncate text-brand font-medium">
@@ -115,7 +112,7 @@ export function SidebarHeader({
         </p>
       )}
       {onClear && confirming && (
-        <div role="alert" className="mt-2 flex flex-col gap-2 rounded-xl bg-muted p-3">
+        <div role="alert" className="mt-2 flex flex-col gap-2 bg-muted p-3">
           <p>
             Remove {clearCount} {clearCount === 1 ? 'request' : 'requests'} from history? This can't
             be undone.

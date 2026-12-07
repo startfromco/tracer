@@ -36,7 +36,7 @@ export function CodeBlock({
       : (JSON.stringify(filterJson(JSON.parse(text), filter), null, 2) ?? '')
   return (
     <div className={cn('relative', className)}>
-      <pre className="h-full overflow-auto rounded-xl bg-muted p-3 pr-10 font-mono text-xs whitespace-pre-wrap break-all">
+      <pre className="h-full overflow-auto bg-muted p-3 pr-10 font-mono text-xs whitespace-pre-wrap break-all">
         {pretty === undefined ? shown : <JsonTokens json={shown} />}
       </pre>
       <div className="absolute top-1 right-1">

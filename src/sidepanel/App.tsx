@@ -405,7 +405,7 @@ export function App({ tabId }: { tabId: number }) {
             >
               <Terminal />
               {errorCount > 0 && view !== 'console' && (
-                <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive" />
+                <span className="absolute top-1.5 right-1.5 size-2 bg-destructive" />
               )}
             </Button>
           </Tooltip>
@@ -631,7 +631,7 @@ export function App({ tabId }: { tabId: number }) {
         </main>
       </div>
       <PasteDialog open={pasting} onOpenChange={setPasting} onSave={savePaste} />
-      <Toaster position="bottom-right" toastOptions={{ style: { borderRadius: 12 } }} />
+      <Toaster position="bottom-right" toastOptions={{ style: { borderRadius: 0 } }} />
     </TooltipProvider>
   )
 }

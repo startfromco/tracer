@@ -101,7 +101,7 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
             key={value}
             value={value}
             className={cn(
-              'flex items-start gap-2 rounded-xl p-2 text-left hover:bg-foreground/8 aria-checked:bg-secondary aria-checked:text-secondary-foreground',
+              'flex items-start gap-2 p-2 text-left hover:bg-foreground/8 aria-checked:bg-secondary aria-checked:text-secondary-foreground',
             )}
           >
             <span>

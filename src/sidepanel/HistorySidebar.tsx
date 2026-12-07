@@ -17,9 +17,9 @@ import { Tooltip } from './ui/tooltip'
 
 /** A day or Pinned label above its rows. */
 const DAY = 'px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground'
-/** One 36px rounded row: time, name, then Vendor; the selected one takes the secondary container. */
+/** One 36px row: time, name, then Vendor; the selected one takes the secondary container. */
 const ROW =
-  'group relative mx-2 flex h-9 cursor-default items-center gap-2 rounded-full pr-1 pl-3 hover:bg-muted'
+  'group relative mx-2 flex h-9 cursor-default items-center gap-2 pr-1 pl-3 hover:bg-muted'
 const SELECTED = 'bg-secondary text-secondary-foreground hover:bg-secondary'
 const TIME = '-order-1 w-[58px] shrink-0 font-mono text-xs tabular-nums text-muted-foreground'
 
@@ -148,7 +148,7 @@ function Section({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-muted"
+        className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 px-3 py-1.5 text-left hover:bg-muted"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate font-mono font-medium">{visit.path}</span>

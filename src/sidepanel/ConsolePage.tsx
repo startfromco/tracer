@@ -97,7 +97,7 @@ export function ConsolePage({
         ))}
       </div>
       {blocked && (
-        <p className="mb-2 rounded-lg bg-muted px-3 py-2 text-xs">
+        <p className="mb-2 bg-muted px-3 py-2 text-xs">
           Tracer can't observe this tab, so no Console Entries will show here.
         </p>
       )}
@@ -121,7 +121,7 @@ export function ConsolePage({
           {visible.map((entry, i) => (
             <Fragment key={entry.id}>
               {i > 0 && visible[i - 1].pageUrl !== entry.pageUrl && (
-                <li className="my-1 flex gap-2 rounded-lg bg-muted px-3 py-1 text-xs text-muted-foreground">
+                <li className="my-1 flex gap-2 bg-muted px-3 py-1 text-xs text-muted-foreground">
                   <span className="min-w-0 flex-1 truncate">
                     Navigated to {pathOf(entry.pageUrl)}
                   </span>
@@ -188,7 +188,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
             </span>
           </Tooltip>
         )}
-        <span className="absolute top-1 right-0 rounded-full bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+        <span className="absolute top-1 right-0 bg-background opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
           <CopyButton text={consoleEntryText(entry)} label="Copy" />
         </span>
       </div>
@@ -206,7 +206,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
             args.map((arg, i) => (
               // Arguments have no identity but their place in the call.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above.
-              <pre key={i} className="rounded-lg bg-muted p-2 break-words whitespace-pre-wrap">
+              <pre key={i} className="bg-muted p-2 break-words whitespace-pre-wrap">
                 {arg}
               </pre>
             ))}

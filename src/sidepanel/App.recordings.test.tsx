@@ -79,7 +79,7 @@ test('idle, the Recordings tab offers Record journey with a red dot and says wha
   openRecordings()
   await vi.waitFor(() => expect(record().getAttribute('aria-disabled')).toBe('false'))
   const dot = record().querySelector<HTMLElement>('.bg-destructive')
-  expect(dot?.classList).toContain('rounded-full')
+  expect(dot?.className).not.toMatch(/rounded/)
   // DESIGN.md Record journey: full width.
   expect(record().classList).toContain('w-full')
   fireEvent.focus(record())

@@ -53,7 +53,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
     >
       <form
         onSubmit={addPattern}
-        className="flex items-center rounded-full bg-field pr-1 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
+        className="flex items-center bg-field pr-1 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
         <input
           aria-label="Custom pattern"

@@ -144,7 +144,7 @@ function CapturedSections({
       {moreInfo && (
         <p
           data-testid="full-url"
-          className="mt-2 overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs whitespace-nowrap min-[35rem]:hidden"
+          className="mt-2 overflow-x-auto bg-muted px-3 py-2 font-mono text-xs whitespace-nowrap min-[35rem]:hidden"
         >
           {request.url}
         </p>
@@ -195,9 +195,9 @@ const TABS = [
   ['response', 'Response'],
 ] as const
 
-/** DESIGN.md assist pill: 26px, outlined, mono text. */
+/** DESIGN.md assist chip: 26px, outlined, mono text. */
 const CHIP =
-  'inline-flex h-[26px] shrink-0 items-center rounded-md border border-border px-2 font-mono text-xs font-medium'
+  'inline-flex h-[26px] shrink-0 items-center border border-border px-2 font-mono text-xs font-medium'
 
 function StepButton({
   label,

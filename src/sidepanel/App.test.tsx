@@ -146,13 +146,13 @@ test('every icon-only button has an aria-label', () => {
   }
 })
 
-test('toasts appear bottom-right with 12px corners', async () => {
+test('toasts appear bottom-right with square corners', async () => {
   render(<App tabId={3} />)
   act(() => void toast('Saved'))
   const item = (await screen.findByText('Saved')).closest('[data-sonner-toast]') as HTMLElement
   expect(item.dataset.yPosition).toBe('bottom')
   expect(item.dataset.xPosition).toBe('right')
-  expect(item.style.borderRadius).toBe('12px')
+  expect(item.style.borderRadius).toBe('0px')
 })
 
 test('connects to the background for its tab and pings every 20 s', () => {

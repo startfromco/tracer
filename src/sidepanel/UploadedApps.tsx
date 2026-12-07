@@ -103,7 +103,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
         />
       </header>
       {errors.length > 0 && (
-        <div role="alert" className="mb-2 rounded-xl border border-destructive p-3 text-xs">
+        <div role="alert" className="mb-2 border border-destructive p-3 text-xs">
           <p className="font-semibold text-destructive">The file was not saved:</p>
           <ul className="mt-1">
             {errors.map((error) => (
@@ -115,7 +115,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
         </div>
       )}
       {pending && (
-        <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted py-1 pr-1 pl-3 text-xs">
+        <div className="mb-2 flex items-center gap-2 bg-muted py-1 pr-1 pl-3 text-xs">
           <span className="flex-1">Replace {replacing}? Each App's on/off state is kept.</span>
           <Button onClick={() => setPending(undefined)}>Cancel</Button>
           <Button className="text-foreground" onClick={() => void replace()}>
@@ -155,7 +155,7 @@ function SampleDialog() {
               <li key={rule}>{rule}</li>
             ))}
           </ul>
-          <pre className="mt-2 overflow-auto rounded-lg bg-background p-3 font-mono">
+          <pre className="mt-2 overflow-auto bg-background p-3 font-mono">
             {JSON.stringify(SAMPLE, null, 2)}
           </pre>
           <a
@@ -221,7 +221,7 @@ function AppRow({ app }: { app: AppConfig }) {
             variant="icon"
             aria-label={`Delete App ${app.appName}`}
             // Over the pattern count, so a hidden button leaves no gap before the switch.
-            className="absolute top-1 right-10 rounded-full bg-background opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+            className="absolute top-1 right-10 bg-background opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
             onClick={() => setConfirming(true)}
           >
             <Trash2 />
@@ -239,7 +239,7 @@ function AppRow({ app }: { app: AppConfig }) {
       {open && (
         <div className="pl-5">
           {total > FILTER_THRESHOLD && (
-            <div className="my-1 flex items-center gap-2 rounded-full bg-field">
+            <div className="my-1 flex items-center gap-2 bg-field">
               <input
                 type="search"
                 aria-label={`Filter ${app.appName} patterns`}

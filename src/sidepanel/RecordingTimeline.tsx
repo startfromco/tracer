@@ -74,7 +74,7 @@ export function RecordingTimeline({
           </p>
         )}
         {confirming && !active && (
-          <div role="alert" className="mt-2 flex flex-col gap-2 rounded-xl bg-muted p-3">
+          <div role="alert" className="mt-2 flex flex-col gap-2 bg-muted p-3">
             <p>Delete this recording and everything in it? This can't be undone.</p>
             <div className="flex justify-end gap-1">
               <Button onClick={() => setConfirming(false)}>Cancel</Button>

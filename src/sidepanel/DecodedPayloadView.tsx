@@ -327,7 +327,7 @@ function ParamsList({
                       {param.prettyValue === undefined ? (
                         param.decodedValue
                       ) : (
-                        <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-muted p-2">
+                        <pre className="mt-1 max-h-40 overflow-auto bg-muted p-2">
                           {param.prettyValue}
                         </pre>
                       )}
@@ -349,7 +349,7 @@ function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
   const pinned = pins.keys.includes(pinKey(param))
   return (
     <div className="absolute top-1 right-0 flex">
-      <span className={cn('rounded-full bg-background', !pinned && REVEAL)}>
+      <span className={cn('bg-background', !pinned && REVEAL)}>
         <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
           <Button
             variant="icon"
@@ -361,7 +361,7 @@ function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
           </Button>
         </Tooltip>
       </span>
-      <span className={cn('rounded-full bg-background', REVEAL)}>
+      <span className={cn('bg-background', REVEAL)}>
         <CopyButton text={param.decodedValue} label="Copy value" />
       </span>
     </div>

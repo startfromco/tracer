@@ -69,7 +69,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           <FocusModeExclusions excluded={settings.focusModeExcludedExtensionIds} />
         )}
         {denied && (
-          <p role="alert" className="mt-2 rounded-xl border border-destructive p-3 text-xs">
+          <p role="alert" className="mt-2 border border-destructive p-3 text-xs">
             Focus Mode needs permission to manage your extensions and site notifications. It stays
             off until you allow it.
           </p>

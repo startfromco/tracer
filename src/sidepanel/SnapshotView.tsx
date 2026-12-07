@@ -72,7 +72,7 @@ export function SnapshotView({
         </p>
       )}
       {state === 'failed' && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl bg-muted py-1 pr-1 pl-3">
+        <div role="alert" className="flex items-center gap-2 bg-muted py-1 pr-1 pl-3">
           <p className="flex-1">Couldn't load the Snapshot.</p>
           <Button onClick={() => setAttempt(attempt + 1)}>Retry</Button>
         </div>

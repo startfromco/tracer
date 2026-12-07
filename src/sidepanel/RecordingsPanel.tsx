@@ -91,7 +91,7 @@ export function RecordingsPanel({
               onClick={() => blockedReason === undefined && onCommand('START_RECORDING')}
               className="w-full aria-disabled:opacity-50"
             >
-              <span aria-hidden className="size-2.5 rounded-full bg-destructive" />
+              <span aria-hidden className="size-2.5 bg-destructive" />
               Record journey
             </Button>
           </Tooltip>
@@ -100,7 +100,7 @@ export function RecordingsPanel({
       {failed && (
         <div
           role="alert"
-          className="mx-3 flex items-center gap-1 rounded-xl border border-destructive py-1 pr-1 pl-3"
+          className="mx-3 flex items-center gap-1 border border-destructive py-1 pr-1 pl-3"
         >
           <p className="flex-1 text-destructive">
             Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the recording
@@ -212,7 +212,7 @@ function RecordingRow({
         type="button"
         data-row
         onClick={onOpen}
-        className="mx-2 flex w-[calc(100%-1rem)] items-baseline gap-3 rounded-xl px-3 py-2 text-left hover:bg-muted active:bg-field"
+        className="mx-2 flex w-[calc(100%-1rem)] items-baseline gap-3 px-3 py-2 text-left hover:bg-muted active:bg-field"
       >
         <span className="font-mono text-xs text-muted-foreground tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">

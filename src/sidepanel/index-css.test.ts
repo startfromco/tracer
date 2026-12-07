@@ -27,8 +27,8 @@ test('every DESIGN.md colour is a light token on :root and a dark token on .dark
   }
 })
 
-test('radii follow the Material shape scale and nothing is translucent', () => {
-  expect(css).toMatch(/--radius-md: 8px;[^}]*--radius-lg: 12px;[^}]*--radius-3xl: 28px;/)
+test('nothing is rounded and nothing is translucent', () => {
+  expect(css).not.toMatch(/--radius-|border-radius/)
   expect(css).not.toMatch(/backdrop-filter|rgba\(|opacity:/)
   // The dialog backdrop is the one see-through surface.
   expect(css.match(/transparent\)/g)).toHaveLength(1)
