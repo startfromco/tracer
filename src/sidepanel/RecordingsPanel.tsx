@@ -132,26 +132,34 @@ export function RecordingsPanel({
               className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
             />
           </label>
-          <ul aria-label="Recordings">
-            {groupRecordings(shown, Date.now()).map((day) => (
-              <li key={day.label} role="none">
-                <h3 className={cn(SECTION, 'sticky top-0 z-10 mt-2 bg-field px-5 py-1.5')}>
-                  {day.label}
-                </h3>
-                <ul>
-                  {day.recordings.map((recording) => (
-                    <RecordingRow
-                      key={recording.id}
-                      recording={recording}
-                      requests={countOf(requests, recording.id)}
-                      snapshots={countOf(snapshots, recording.id)}
-                      onOpen={() => onOpen(recording)}
-                    />
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+          {shown.length === 0 ? (
+            <p className="px-5 py-3 text-muted-foreground">
+              {recordings.length === 0
+                ? "No Recordings yet. Record journey saves this tab's matching requests until you stop."
+                : 'No Recordings match.'}
+            </p>
+          ) : (
+            <ul aria-label="Recordings">
+              {groupRecordings(shown, Date.now()).map((day) => (
+                <li key={day.label} role="none">
+                  <h3 className={cn(SECTION, 'sticky top-0 z-10 mt-2 bg-field px-5 py-1.5')}>
+                    {day.label}
+                  </h3>
+                  <ul>
+                    {day.recordings.map((recording) => (
+                      <RecordingRow
+                        key={recording.id}
+                        recording={recording}
+                        requests={countOf(requests, recording.id)}
+                        snapshots={countOf(snapshots, recording.id)}
+                        onOpen={() => onOpen(recording)}
+                      />
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </div>

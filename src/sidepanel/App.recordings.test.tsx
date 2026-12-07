@@ -90,6 +90,12 @@ test('idle, the Recordings tab offers Record journey with a red dot and says wha
   expect(commands()).toEqual([{ type: 'START_RECORDING' }])
 })
 
+test('with nothing stored, the Recordings tab says there are no Recordings yet', async () => {
+  render(<App tabId={3} />)
+  openRecordings()
+  expect(await screen.findByText(/^No Recordings yet\./)).toBeDefined()
+})
+
 test('with Focus Mode on, the Record tooltip says it will turn off other extensions', async () => {
   await chrome.storage.local.set({ recordingSettings: { focusMode: true } })
   render(<App tabId={3} />)
