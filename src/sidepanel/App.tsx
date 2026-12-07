@@ -599,12 +599,11 @@ export function App({ tabId }: { tabId: number }) {
                         onExport={async ({ format, includeCredentials }) => {
                           const input = { recording: timeline, requests: timelineRows ?? [] }
                           const exporters: Record<ExportFormat, () => unknown> = {
-                            timeline: () =>
+                            timeline: async () =>
                               exportTimeline({
                                 ...input,
-                                snapshots: timelineSnapshots.filter(
-                                  ({ recordingId }) => recordingId === timeline.id,
-                                ),
+                                // Read here, not from panel state, so an export never misses a Snapshot (a failed read fails the export).
+                                snapshots: await listSnapshots(timeline.id),
                                 includeCredentials,
                               }),
                             'analytics-data': () => exportAnalyticsData(input),

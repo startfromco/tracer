@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { BackgroundMessage } from '../domain/messages'
 import type { Recording } from '../domain/recording'
-import { putCapturedRequest, putRecording } from '../storage/db'
+import { putCapturedRequest, putRecording, putSnapshot } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
 import { App } from './App'
 import { exportTimeline } from './ExportDialog'
@@ -137,6 +137,29 @@ test('a Snapshot PNG is embedded as base64 data', async () => {
   })
   await waitFor(() => expect(downloads).toHaveLength(1))
   expect(await downloads[0].text).toContain('src="data:image/png;base64,iVBORw=="')
+})
+
+test('a Snapshot saved without a broadcast is still exported', async () => {
+  await putRecording(recording)
+  await putCapturedRequest(request('saved-hit', 1_000))
+  render(<App tabId={3} />)
+  await openTimeline()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await putSnapshot({
+    id: 's1',
+    recordingId: 'rec1',
+    url: 'https://shop.example.com/quiet-snapshot',
+    at: START + 500,
+    width: 1,
+    height: 1,
+    png: new Blob(),
+  })
+  fireEvent.click(within(openExport()).getByRole('button', { name: 'Export' }))
+  await waitFor(() => expect(downloads).toHaveLength(1))
+  // jsdom's Blob does not survive fake-indexeddb, so the image itself is unreadable here; the Snapshot must still be in the file.
+  expect(await downloads[0].text).toContain(
+    'https://shop.example.com/quiet-snapshot</span></figcaption>',
+  )
 })
 
 test('choosing Analytics Data saves the GA4 and Adobe events as named JSON, In-flight Requests left out', async () => {
