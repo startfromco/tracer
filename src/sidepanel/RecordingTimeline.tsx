@@ -46,7 +46,10 @@ export function RecordingTimeline({
           <ArrowLeft aria-hidden />
           All recordings
         </Button>
-        <h2 className="mt-1 truncate font-mono text-base font-medium">
+        <h2
+          className="mt-1 truncate font-mono text-base font-medium"
+          title={recordingHost(recording)}
+        >
           {recordingHost(recording)}
         </h2>
         <p className="text-xs text-muted-foreground tabular-nums">

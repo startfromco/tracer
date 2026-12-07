@@ -146,7 +146,9 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
       </p>
       {extensions.map((ext) => (
         <label key={ext.id} className="flex items-center gap-2 py-1">
-          <span className="flex-1 truncate">{ext.name}</span>
+          <span className="flex-1 truncate" title={ext.name}>
+            {ext.name}
+          </span>
           <input
             type="checkbox"
             className="size-4 shrink-0 appearance-none border-2 border-outline bg-field checked:border-primary checked:bg-primary"

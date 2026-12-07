@@ -165,7 +165,10 @@ function Section({
         className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 px-3 py-1.5 text-left hover:bg-muted"
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-mono font-medium">{visit.path}</span>
+          {/* shortcut: a native title shows the full path on hover only; use Tooltip with a focusable element if keyboard users need it. */}
+          <span className="block truncate font-mono font-medium" title={visit.path}>
+            {visit.path}
+          </span>
           <span className="block truncate text-xs text-muted-foreground">
             {timeWithSeconds(visit.startedAt)} · {visit.hostname} · {visit.analytics} analytics ·{' '}
             {visit.api} API

@@ -202,7 +202,10 @@ function AppRow({ app }: { app: AppConfig }) {
           onClick={() => setOpen(!open)}
         >
           {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-          <span className={cn('truncate font-semibold', !app.enabled && 'text-muted-foreground')}>
+          <span
+            className={cn('truncate font-semibold', !app.enabled && 'text-muted-foreground')}
+            title={app.appName}
+          >
             {app.appName}
           </span>
           <span className="ml-auto text-muted-foreground tabular-nums">

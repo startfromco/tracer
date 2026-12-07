@@ -232,7 +232,9 @@ function RecordingRow({
                 className="size-3 shrink-0 text-destructive"
               />
             )}
-            <span className="truncate font-mono font-medium">{recordingHost(recording)}</span>
+            <span className="truncate font-mono font-medium" title={recordingHost(recording)}>
+              {recordingHost(recording)}
+            </span>
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">
             {recordingLength(recording)} · {plural(requests, 'request')} ·{' '}
