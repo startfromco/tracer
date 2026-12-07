@@ -193,6 +193,7 @@ Rules:
 - The State Layer Rule. Hover is an 8% tint of the content colour and press is 12%; rows hover to surface-container.
 - The Wire Is Mono Rule. Values that came from the network or the page are set in the system mono stack; text the tool wrote is set in the system UI stack.
 - The Time Column Rule. History rows keep the time in one fixed 58px mono column before the name; the name stays first in the DOM.
+- The Guide Rule. Grouped list rows (under a day, Pinned, a Page Visit) indent 16px behind a 1px `border-border` hairline on their left, like a file tree. It marks nesting, not state.
 - The Square Rule. Nothing is rounded. Shape comes from tonal fills and hairlines, never from corners.
 - The 12px Floor Rule. No text goes below 12px.
 - The Dot Separator Rule. Join metadata into one line with " · ".
