@@ -489,6 +489,34 @@ test('an empty request list says so', async () => {
   expect(await screen.findByText('No requests yet.')).toBeDefined()
 })
 
+test('a history that cannot be read shows an alert', async () => {
+  globalThis.indexedDB = {
+    open: () => {
+      throw new Error('quota')
+    },
+  } as unknown as IDBFactory
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  render(<App tabId={3} />)
+  expect(await screen.findByRole('alert')).toHaveProperty(
+    'textContent',
+    expect.stringContaining("couldn't read the saved history"),
+  )
+  vi.restoreAllMocks()
+})
+
+test('a failed connection to the background shows an alert', async () => {
+  fake.chrome.runtime.connect.mockImplementationOnce(() => {
+    throw new Error('Extension context invalidated')
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  render(<App tabId={3} />)
+  expect(await screen.findByRole('alert')).toHaveProperty(
+    'textContent',
+    expect.stringContaining('lost its connection'),
+  )
+  vi.restoreAllMocks()
+})
+
 test('the rail toggle at the top hides and shows the sidebar', async () => {
   setWide(true)
   render(<App tabId={3} />)

@@ -112,6 +112,7 @@ export function App({ tabId }: { tabId: number }) {
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
   // The lists say they are empty only once the history has loaded.
   const [loaded, setLoaded] = useState(false)
+  const [fault, setFault] = useState<'history' | 'connection'>()
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>(EMPTY_CONSOLE)
   const errorCount = consoleBuffer.entries.filter(({ level }) => level === 'error').length
@@ -308,7 +309,10 @@ export function App({ tabId }: { tabId: number }) {
       listSnapshotRefs().then(setSnapshots),
     ])
       .then(() => setLoaded(true))
-      .catch((err) => console.error('reading the history failed', err))
+      .catch((err) => {
+        console.error('reading the history failed', err)
+        setFault('history')
+      })
     const onMessage = (message: BackgroundMessage) => {
       queue = queue
         .then(() => handle(message))
@@ -316,17 +320,23 @@ export function App({ tabId }: { tabId: number }) {
     }
     // The background only drops the port when its service worker stops; connecting wakes it.
     const connect = () => {
-      // The old port took any unanswered paste with it.
-      pasteReply.current?.({ type: 'MANUAL_PASTE_FAILED' })
-      const next = chrome.runtime.connect({ name: monitorPortName(tabId) })
-      port.current = next
-      next.onMessage.addListener(onMessage)
-      next.onDisconnect.addListener(connect)
-      const list: PanelMessage = { type: 'LIST_IN_FLIGHT' }
-      next.postMessage(list)
-      // The rail's error dot needs the Console before it is opened.
-      const listConsole: PanelMessage = { type: 'LIST_CONSOLE' }
-      next.postMessage(listConsole)
+      try {
+        // The old port took any unanswered paste with it.
+        pasteReply.current?.({ type: 'MANUAL_PASTE_FAILED' })
+        const next = chrome.runtime.connect({ name: monitorPortName(tabId) })
+        port.current = next
+        next.onMessage.addListener(onMessage)
+        next.onDisconnect.addListener(connect)
+        const list: PanelMessage = { type: 'LIST_IN_FLIGHT' }
+        next.postMessage(list)
+        // The rail's error dot needs the Console before it is opened.
+        const listConsole: PanelMessage = { type: 'LIST_CONSOLE' }
+        next.postMessage(listConsole)
+      } catch (err) {
+        // For example "Extension context invalidated" after an update; only a reload recovers.
+        console.error('connecting to the background failed', err)
+        setFault('connection')
+      }
     }
     connect()
     // An open port alone no longer keeps the service worker alive; messages do.
@@ -626,6 +636,21 @@ export function App({ tabId }: { tabId: number }) {
         )}
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
         <main className="main-pane min-w-0 flex-1" inert={!wide && sidebarOpen}>
+          {fault && (
+            <div
+              role="alert"
+              className="mb-3 flex items-center gap-2 border border-destructive p-3"
+            >
+              <p className="flex-1">
+                {fault === 'history'
+                  ? "Tracer couldn't read the saved history."
+                  : 'Tracer lost its connection to the browser.'}
+              </p>
+              <Button variant="outline" onClick={() => location.reload()}>
+                Reload panel
+              </Button>
+            </div>
+          )}
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
           {!recordings.some(isActive) && (
             <PendingRestoreBanner
