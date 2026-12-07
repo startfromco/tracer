@@ -3,7 +3,7 @@
 import type { CapturedRequest } from './captured-request'
 import { type PageVisitRef, pagePath, urlHost } from './page-visits'
 import type { Snapshot } from './snapshot'
-import { requestVendor } from './vendors'
+import { decodeRequest } from './vendors'
 
 /** A Snapshot placed in a timeline at the time it was taken. */
 export interface SnapshotItem {
@@ -69,7 +69,7 @@ export function groupHistory<T extends CapturedRequest | SnapshotItem>(
     if (shown(request)) section.requests.push(request)
     // Snapshots are not requests, so they leave the counts alone.
     if (section.visit && !isSnapshotItem(request)) {
-      if (requestVendor(request)) section.visit.analytics++
+      if (decodeRequest(request).vendor) section.visit.analytics++
       else section.visit.api++
     }
   }

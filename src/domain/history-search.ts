@@ -1,11 +1,12 @@
 // History search and kind filter (SOURCE.md §10.3).
 
-import { type CapturedRequest, requestPayload, requestTitle } from './captured-request'
+import { type CapturedRequest, requestTitle } from './captured-request'
 import { pagePath } from './page-visits'
-import { requestVendor } from './vendors'
+import { decodeRequest } from './vendors'
 
 /** A filter chip's kind: a Vendor's short name, or API for an API Call. */
-export const requestKind = (request: CapturedRequest) => requestVendor(request)?.shortName ?? 'API'
+export const requestKind = (request: CapturedRequest) =>
+  decodeRequest(request).vendor?.shortName ?? 'API'
 
 const KINDS = ['GA4', 'Adobe', 'API']
 
@@ -17,8 +18,7 @@ export const historyKinds = (requests: CapturedRequest[]) => {
 
 /** The text a search matches against, lower-cased. */
 function searchText(request: CapturedRequest): string {
-  const vendor = requestVendor(request)
-  const events = vendor?.decode(requestPayload(request)) ?? []
+  const { vendor, events } = decodeRequest(request)
   const page = request.page && new URL(request.page.url)
   return [
     requestTitle(request, events),

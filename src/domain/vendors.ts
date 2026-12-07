@@ -2,7 +2,7 @@ import { adobeVendor } from './adobe'
 import { type CapturedRequest, isJsonDocument, requestPayload } from './captured-request'
 import { ga4Vendor } from './ga4'
 import { splitHits } from './hit'
-import type { Vendor } from './vendor'
+import type { DecodedEvent, Vendor } from './vendor'
 
 /** Detection runs in this order (SOURCE.md §7). */
 export const VENDORS: Vendor[] = [ga4Vendor, adobeVendor]
@@ -29,6 +29,19 @@ export function requestVendor(request: CapturedRequest) {
     requestPayload(request),
     pasted,
   )
+}
+
+const decoded = new WeakMap<CapturedRequest, { vendor?: Vendor; events: DecodedEvent[] }>()
+
+/** The request's Vendor and decoded Events, worked out once per record: stored records are never changed, and lists ask on every render. */
+export function decodeRequest(request: CapturedRequest) {
+  let result = decoded.get(request)
+  if (!result) {
+    const vendor = requestVendor(request)
+    result = { vendor, events: vendor?.decode(requestPayload(request)) ?? [] }
+    decoded.set(request, result)
+  }
+  return result
 }
 
 /** The Vendor whose dictionary recognises at least 2, and at least half, of the first Hit's distinct keys. */

@@ -8,7 +8,7 @@ import {
   requestTitle,
 } from '../domain/captured-request'
 import { hitPairs, splitHits } from '../domain/hit'
-import { requestVendor } from '../domain/vendors'
+import { decodeRequest } from '../domain/vendors'
 import { DecodedPayloadView } from './DecodedPayloadView'
 import { FindBar, FindFilter } from './FindBar'
 import { HeadersView } from './HeadersView'
@@ -183,8 +183,7 @@ function CapturedSections({
 /** The request's Payload, Vendor and decoded events, shared by the details card and the sidebar. */
 export function describeRequest(request: CapturedRequest) {
   const payload = requestPayload(request)
-  const vendor = requestVendor(request)
-  const events = vendor?.decode(payload) ?? []
+  const { vendor, events } = decodeRequest(request)
   const named = requestTitle(request, events)
   return { payload, vendor, events, title: named ?? 'Pasted payload', untitled: !named }
 }

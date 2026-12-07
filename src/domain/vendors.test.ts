@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { detectVendor, VENDORS } from './vendors'
+import type { CapturedRequest } from './captured-request'
+import { decodeRequest, detectVendor, VENDORS } from './vendors'
 
 test('the Vendor registry is GA4, then Adobe', () => {
   expect(VENDORS.map((v) => v.id)).toEqual(['ga', 'adobe'])
@@ -47,4 +48,30 @@ test('only the first Hit is scored', () => {
 test('the qualifying Vendor recognising the most keys wins; a tie goes to GA4', () => {
   expect(detectVendor(undefined, 'v=x&en=a&pageName=b&ch=c')?.id).toBe('adobe')
   expect(detectVendor(undefined, 'v=x&en=a&pageName=b')?.id).toBe('ga')
+})
+
+const ga: CapturedRequest = {
+  id: 'r1',
+  tabId: 7,
+  method: 'GET',
+  url: 'https://www.google-analytics.com/g/collect?v=2&en=page_view',
+  query: 'v=2&en=page_view',
+  sentAt: 1000,
+  matchedPattern: 'g/collect',
+  resourceType: 'ping',
+}
+
+test('a request is decoded once: the same record gives the same result object', () => {
+  const first = decodeRequest(ga)
+  expect(first.vendor?.id).toBe('ga')
+  expect(first.events[0]?.name).toBe('page_view')
+  expect(decodeRequest(ga)).toBe(first)
+  // A copy is a different record, decoded on its own.
+  expect(decodeRequest({ ...ga })).not.toBe(first)
+})
+
+test('an API Call decodes to no Vendor and no Events', () => {
+  const api = decodeRequest({ ...ga, url: 'https://example.com/api', query: '' })
+  expect(api.vendor).toBeUndefined()
+  expect(api.events).toEqual([])
 })
