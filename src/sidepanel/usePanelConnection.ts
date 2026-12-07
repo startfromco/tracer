@@ -114,25 +114,36 @@ export function usePanelConnection(tabId: number, onHistoryCleared: () => void) 
           message satisfies never
       }
     }
+    // Reads and messages that settle after cleanup must not set state on an unmounted panel.
+    let live = true
+    const whileLive =
+      <T>(set: (value: T) => void) =>
+      (value: T) => {
+        if (live) set(value)
+      }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
     let queue = Promise.all([
-      listCapturedRequests().then((history) =>
-        setSaved((current) => current.reduce(withSaved, history)),
+      listCapturedRequests().then(
+        whileLive((history: CapturedRequest[]) =>
+          setSaved((current) => current.reduce(withSaved, history)),
+        ),
       ),
-      listRecordings().then(setRecordings),
-      listRecordedRequests().then((stored) =>
-        setRecorded((current) => current.reduce(withSaved, stored)),
+      listRecordings().then(whileLive(setRecordings)),
+      listRecordedRequests().then(
+        whileLive((stored: CapturedRequest[]) =>
+          setRecorded((current) => current.reduce(withSaved, stored)),
+        ),
       ),
-      listSnapshotRefs().then(setSnapshots),
+      listSnapshotRefs().then(whileLive(setSnapshots)),
     ])
-      .then(() => setLoaded(true))
+      .then(whileLive(() => setLoaded(true)))
       .catch((err) => {
         console.error('reading the history failed', err)
-        setFault('history')
+        if (live) setFault('history')
       })
     const onMessage = (message: BackgroundMessage) => {
       queue = queue
-        .then(() => handle(message))
+        .then(() => (live ? handle(message) : undefined))
         .catch((err) => console.error('panel message failed', err))
     }
     // The background only drops the port when its service worker stops; connecting wakes it.
@@ -160,6 +171,7 @@ export function usePanelConnection(tabId: number, onHistoryCleared: () => void) 
     const ping: PanelMessage = { type: 'PING' }
     const timer = setInterval(() => port.current?.postMessage(ping), PING_INTERVAL_MS)
     return () => {
+      live = false
       clearInterval(timer)
       port.current?.onDisconnect.removeListener(connect)
       port.current?.disconnect()
