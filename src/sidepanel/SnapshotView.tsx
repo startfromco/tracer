@@ -57,7 +57,6 @@ export function SnapshotView({
         </div>
         {snapshot.visibleAreaOnly && (
           <Tooltip label="Another extension's frame blocked a full-page Snapshot, so only the visible area was taken.">
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users reach the explanation. */}
             <Badge tabIndex={0} className="shrink-0">
               Visible area only
             </Badge>

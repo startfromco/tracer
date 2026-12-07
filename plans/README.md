@@ -29,7 +29,7 @@ Baseline when written: `pnpm verify` green (768 tests), one lint warning
 | [011](011-extract-recordings-module.md) | The Recording lifecycle lives in its own background module | P3 | L | 001 (required), after 010 | DONE |
 | [012](012-glossary-terms-in-ui-copy.md) | UI copy capitalises the glossary terms | P3 | S | run last among UI plans | TODO |
 | [013](013-in-flight-deltas.md) | In-flight updates send one request, not the whole list | P3 | M | 008, 010 (recommended) | DONE |
-| [014](014-small-ui-debt.md) | Small UI debt: hit targets, focus ring, checkbox, truncation, Delete App confirm | P3 | S | — | TODO |
+| [014](014-small-ui-debt.md) | Small UI debt: hit targets, focus ring, checkbox, truncation, Delete App confirm | P3 | S | — | DONE |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale — finding fixed independently or approach abandoned)
 
