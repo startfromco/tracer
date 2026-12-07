@@ -73,7 +73,7 @@
   --color-record: var(--record);
   --color-code-string: var(--code-string);
   --color-code-number: var(--code-number);
-  /* The request title and the brand; everything else is 12 to 18px. */
+  /* The request title and the brand; everything else is 12px, as in DevTools, up to 20px for dialog titles. */
   --text-title: 22px;
   --text-brand: 16px;
   /* Chrome DevTools' own stacks: system UI for text, Menlo (Mac) / Consolas (Windows) / DejaVu Sans Mono (Linux) for code. */
@@ -89,7 +89,7 @@
     margin: 0;
     background: var(--surface);
     color: var(--text);
-    font: 13px / 1.4 var(--font-sans);
+    font: 12px / 1.4 var(--font-sans);
     scrollbar-color: var(--border) transparent;
     scrollbar-width: thin;
   }

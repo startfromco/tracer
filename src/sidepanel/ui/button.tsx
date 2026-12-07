@@ -7,7 +7,7 @@ const variants = {
   destructive: 'h-9 bg-destructive px-4 text-destructive-foreground hover:brightness-110',
   outline: 'h-9 border border-outline px-4 text-primary hover:bg-primary/8',
   ghost: 'h-9 px-3 text-primary hover:bg-primary/8 active:bg-primary/12',
-  icon: 'size-8 text-muted-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground [&_svg]:size-[18px]',
+  icon: 'size-8 text-muted-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground [&_svg]:size-4',
 }
 
 export function Button({

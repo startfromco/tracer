@@ -90,7 +90,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
         <span className="ml-auto" />
         <SampleDialog />
         <Button variant="primary" onClick={() => fileRef.current?.click()}>
-          <Upload className="size-3.5!" />
+          <Upload />
           Upload
         </Button>
         <input

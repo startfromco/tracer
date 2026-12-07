@@ -42,14 +42,14 @@ export function SidebarHeader({
       : 'Capturing · waiting for a matching request'
   return (
     <header className="px-3 pt-2 pb-1">
-      <div className="flex h-10 items-center gap-1">
+      <div className="flex h-10 items-center">
         <Tooltip label={status}>
           <span
             role="status"
             aria-label={status}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can read its tooltip (SOURCE.md §10.2).
             tabIndex={0}
-            className={cn('mr-1 ml-2 size-2 shrink-0', capturing ? 'bg-primary' : 'bg-outline')}
+            className={cn('mr-1.5 size-2 shrink-0', capturing ? 'bg-primary' : 'bg-outline')}
           />
         </Tooltip>
         <p className="flex-1 truncate text-brand font-medium">

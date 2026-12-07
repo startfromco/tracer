@@ -56,12 +56,12 @@ typography:
     fontWeight: 500
   section:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "12px"
     fontWeight: 500
     lineHeight: 1.4
   body:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.4
   label:
@@ -206,7 +206,7 @@ Don't:
 - Don't open new pages, tabs or windows for content that belongs in the main pane (ADR-0005).
 Do:
 - Do keep every corner square: buttons, fields, rows, chips, cards, dialogs, toasts, dots and switches.
-- Do set section headings in 13px medium primary, with no rule beneath.
+- Do set section headings in 12px medium primary, with no rule beneath.
 - Do separate key and value rows with outline-variant hairlines and drop the last one.
 - Do put the scope and count in placeholders and headings ("Search 9 recordings…", "Response headers 6").
 - Do use `tabular-nums` for times and counts.
