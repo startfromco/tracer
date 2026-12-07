@@ -26,7 +26,7 @@ Baseline when written: `pnpm verify` green (768 tests), one lint warning
 | [008](008-panel-connection-hook.md) | Panel port, loading and message handling in one hook, exhaustive switch | P2 | M | after 002–004, 006 (same file) | DONE |
 | [009](009-decode-each-request-once.md) | Each stored request is detected and decoded once | P2 | S | — | DONE |
 | [010](010-exhaustive-panel-commands.md) | Background handles panel commands exhaustively; no reply on a closed port | P2 | S | — | DONE |
-| [011](011-extract-recordings-module.md) | The Recording lifecycle lives in its own background module | P3 | L | 001 (required), after 010 | TODO |
+| [011](011-extract-recordings-module.md) | The Recording lifecycle lives in its own background module | P3 | L | 001 (required), after 010 | DONE |
 | [012](012-glossary-terms-in-ui-copy.md) | UI copy capitalises the glossary terms | P3 | S | run last among UI plans | TODO |
 | [013](013-in-flight-deltas.md) | In-flight updates send one request, not the whole list | P3 | M | 008, 010 (recommended) | TODO |
 | [014](014-small-ui-debt.md) | Small UI debt: hit targets, focus ring, checkbox, truncation, Delete App confirm | P3 | S | — | TODO |

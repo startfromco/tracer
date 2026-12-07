@@ -18,34 +18,16 @@ import {
   type TabMonitoringMessage,
 } from '../domain/page-messages'
 import { addLanding, type PageLanding, visitAt } from '../domain/page-visits'
-import {
-  activeOnTab,
-  isActive,
-  isRecorded,
-  type Recording,
-  recordBlockedReason,
-  recordingName,
-} from '../domain/recording'
 import bridgePath from '../page/bridge.ts?script'
 import pageHookPath from '../page/page-hook.ts?script'
-import {
-  deleteHistory,
-  deleteRecording,
-  listRecordings,
-  putCapturedRequest,
-  putRecording,
-} from '../storage/db'
-import { readFocusModeState } from '../storage/focus-mode'
+import { deleteHistory, putCapturedRequest } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { readPageLandings, writePageLandings } from '../storage/page-tracker'
-import { readRecordingSettings } from '../storage/recording-settings'
-import { engageFocusMode, forgetPendingRestore, releaseFocusMode } from './focus-mode'
-import { createSnapshots } from './snapshots'
+import { createRecordings } from './recordings'
+
+export { PANEL_RECONNECT_GRACE_MS } from './recordings'
 
 const PANEL_PATH = 'src/sidepanel/index.html'
-
-/** A resumed Recording whose panel has not reconnected by then is stopped (SOURCE.md §11.1). */
-export const PANEL_RECONNECT_GRACE_MS = 15_000
 
 /** An In-flight Request not completed by then is dropped (SOURCE.md §5.4). */
 export const IN_FLIGHT_EXPIRY_MS = 15_000
@@ -134,6 +116,12 @@ export function startBackground(): void {
   const replyIfOpen = (port: chrome.runtime.Port, tabId: number, message: BackgroundMessage) => {
     if (monitored.get(tabId)?.has(port)) port.postMessage(message)
   }
+  const recordings = createRecordings({
+    tellAll,
+    isMonitored: (tabId) => monitored.has(tabId),
+    visitAt: async (tabId, at) => visitAt(await landings, tabId, at),
+  })
+  const { snapshots, tagged } = recordings
   const inFlightChanged = (tabId: number): BackgroundMessage => ({
     type: 'IN_FLIGHT_CHANGED',
     requests: [...inFlight.values()]
@@ -191,7 +179,7 @@ export function startBackground(): void {
     // Its pattern was removed while it was in flight.
     if (!firstMatch(request.url, patterns)) return untrack(request)
     try {
-      await restored // so a request captured after a resume is tagged
+      await recordings.restored // so a request captured after a resume is tagged
       // Iframe requests share the tab id, so they land in the top-level Page Visit too.
       const page = visitAt(await landings, request.tabId, request.sentAt)
       await putCapturedRequest(tagged(page ? { ...request, page } : request))
@@ -203,155 +191,21 @@ export function startBackground(): void {
     tellAll({ type: 'REQUEST_CAPTURED', id: request.id })
     untrack(request)
   }
-  // Recordings this worker started or resumed, so a request sent before Stop that completes later is still tagged.
-  const recordings: Recording[] = []
-  const snapshots = createSnapshots(
-    async (tabId, at) => visitAt(await landings, tabId, at),
-    ({ id, recordingId }) => tellAll({ type: 'SNAPSHOT_SAVED', id, recordingId }),
-    (id, snapshotsUnavailable) => {
-      const at = recordings.findIndex((recording) => recording.id === id)
-      if (at < 0) return
-      recordings[at] = { ...recordings[at], snapshotsUnavailable }
-      putRecording(recordings[at]).then(
-        () => tellAll({ type: 'RECORDING_CHANGED', id }),
-        (err) => console.error('saving why Snapshots stopped failed', err),
-      )
-    },
-  )
-  const workerStartedAt = Date.now()
-  // A restarted worker resumes open Recordings whose tab still exists (SOURCE.md §11.1).
-  const restored = listRecordings()
-    .then((stored) =>
-      Promise.all(
-        stored.filter(isActive).map(async (recording) => {
-          recordings.push(recording)
-          const tabExists = await chrome.tabs.get(recording.tabId).then(
-            () => true,
-            () => false,
-          )
-          if (!tabExists) return autoStop(recording.tabId, workerStartedAt)
-          snapshots.start(recording, true)
-          setTimeout(() => {
-            if (!monitored.has(recording.tabId)) autoStop(recording.tabId)
-          }, PANEL_RECONNECT_GRACE_MS)
-        }),
-      ),
-    )
-    .catch((err) => console.error('resuming Recordings failed', err))
-  // Engaging and releasing run one at a time, in the order Recordings start and stop.
-  let focusModeQueue: Promise<unknown> = Promise.resolve()
-  const focusMode = <T>(change: () => Promise<T>): Promise<T> => {
-    const next = focusModeQueue.then(change).finally(showPendingRestore)
-    focusModeQueue = next
-    return next
-  }
-  const live = () => recordings.some(isActive)
-  /** The toolbar badge says "!" while a Pending Restore exists (#9). */
-  async function showPendingRestore() {
-    try {
-      const { disabledExtensionIds } = await readFocusModeState()
-      const pending = !live() && disabledExtensionIds.length > 0
-      await chrome.action.setBadgeText({ text: pending ? '!' : '' })
-    } catch (err) {
-      console.error('updating the badge failed', err)
-    }
-  }
-  // A Pending Restore exists only while no Recording is live; checked when its turn comes.
-  const restoreUnlessLive = () =>
-    focusMode(async () => {
-      if (!live()) await releaseFocusMode()
-    })
-  void restored.then(restoreUnlessLive)
-  const activeOnOtherTab = (tabId: number) => (recording: Recording) =>
-    isActive(recording) && recording.tabId !== tabId
-  const tagged = (request: CapturedRequest): CapturedRequest => {
-    const recording = recordings.find((recording) => isRecorded(recording, request))
-    return recording ? { ...request, recordingId: recording.id } : request
-  }
-  // Start, Stop and auto-stop run one at a time, so each sees the last one's result.
-  let recordingQueue: Promise<unknown> = restored
-  const queueRecording = <T>(change: () => Promise<T>): Promise<T> => {
-    const next = recordingQueue.then(change)
-    recordingQueue = next.catch(() => {})
-    return next
-  }
-  async function startRecording(
-    tabId: number,
-    tellFocusMode: (message: BackgroundMessage) => void,
-  ) {
-    if (recordings.some(activeOnTab(tabId))) throw new Error('this tab is already recording')
-    const { url } = await chrome.tabs.get(tabId)
-    const blocked = recordBlockedReason(url)
-    if (blocked || !url) throw new Error(blocked)
-    // Read once at Start (SOURCE §11.3); a resumed Recording keeps what it was started with.
-    const { snapshots: snapshotsOn } = await readRecordingSettings().catch((err) => {
-      console.error('reading Record Snapshots failed', err)
-      return { snapshots: false }
-    })
-    const startedAt = Date.now()
-    const recording: Recording = {
-      id: crypto.randomUUID(),
-      tabId,
-      url,
-      name: recordingName(url, startedAt),
-      startedAt,
-      ...(snapshotsOn && { snapshots: true }),
-    }
-    await putRecording(recording)
-    recordings.push(recording)
-    snapshots.start(recording)
-    if (!recordings.some(activeOnOtherTab(tabId)))
-      void focusMode(engageFocusMode).then(
-        (summary) => summary && tellFocusMode({ type: 'FOCUS_MODE_ENGAGED', ...summary }),
-      )
-    return recording.id
-  }
-  async function stopRecording(tabId: number, stoppedAt = Date.now()) {
-    const at = recordings.findIndex(activeOnTab(tabId))
-    if (at < 0) throw new Error('this tab is not recording')
-    // Marked before the write, so a second stop of the same tab (panel and tab closing together) finds nothing.
-    const stopped = { ...recordings[at], stoppedAt }
-    recordings[at] = stopped
-    snapshots.stop(tabId)
-    if (!live()) void restoreUnlessLive()
-    await putRecording(stopped)
-    return stopped.id
-  }
-  /** Stops the tab's active Recording, if any, without an asking panel. */
-  function autoStop(tabId: number, stoppedAt = Date.now()) {
-    queueRecording(async () =>
-      recordings.some(activeOnTab(tabId)) ? stopRecording(tabId, stoppedAt) : undefined,
-    ).then(
-      (id) => id && tellAll({ type: 'RECORDING_CHANGED', id }),
-      (err) => console.error('auto-stopping a Recording failed', err),
-    )
-  }
-  chrome.tabs.onRemoved.addListener((tabId) => autoStop(tabId))
-  async function removeRecording(id: string) {
-    await restored
-    if (recordings.some((recording) => recording.id === id && isActive(recording)))
-      throw new Error('stop the Recording before deleting it')
-    await deleteRecording(id)
-    // A late-completing request must not be tagged with a Recording that is gone.
-    const at = recordings.findIndex((recording) => recording.id === id)
-    if (at >= 0) recordings.splice(at, 1)
-  }
+  chrome.tabs.onRemoved.addListener((tabId) => recordings.autoStop(tabId))
   function runRecordingCommand(
     port: chrome.runtime.Port,
     tabId: number,
     command: RecordingCommand,
   ) {
-    const run =
-      command === 'START_RECORDING'
-        ? (tabId: number) => startRecording(tabId, (message) => replyIfOpen(port, tabId, message))
-        : stopRecording
-    queueRecording(() => run(tabId)).then(
-      (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
-      (err) => {
-        console.error(`${command} failed`, err)
-        replyIfOpen(port, tabId, { type: 'RECORDING_FAILED', command })
-      },
-    )
+    recordings
+      .run(command, tabId, (message) => replyIfOpen(port, tabId, message))
+      .then(
+        (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
+        (err) => {
+          console.error(`${command} failed`, err)
+          replyIfOpen(port, tabId, { type: 'RECORDING_FAILED', command })
+        },
+      )
   }
   async function saveManualPaste(port: chrome.runtime.Port, tabId: number, text: string) {
     const request = manualPaste(text, { id: crypto.randomUUID(), tabId, sentAt: Date.now() })
@@ -398,7 +252,7 @@ export function startBackground(): void {
     const tabId = tabIdFromPortName(port.name)
     if (tabId === undefined) return
     if (!isExtensionPage(port.sender)) return port.disconnect()
-    void restored.then(restoreUnlessLive)
+    void recordings.restored.then(recordings.restoreUnlessLive)
     if (monitored.size === 0) {
       observeWebRequests()
       queuePageScripts(() =>
@@ -443,7 +297,7 @@ export function startBackground(): void {
           )
           break
         case 'DELETE_RECORDING':
-          removeRecording(message.id).then(
+          recordings.remove(message.id).then(
             () => tellAll({ type: 'RECORDING_CHANGED', id: message.id }),
             (err) => {
               console.error('deleting a Recording failed', err)
@@ -452,7 +306,7 @@ export function startBackground(): void {
           )
           break
         case 'FORGET_PENDING_RESTORE':
-          void focusMode(() => forgetPendingRestore(message.ids))
+          void recordings.forgetPendingRestore(message.ids)
           break
         case 'SAVE_MANUAL_PASTE':
           if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
@@ -472,7 +326,7 @@ export function startBackground(): void {
       if (ports?.size === 0) {
         monitored.delete(tabId)
         consoles.delete(tabId)
-        autoStop(tabId)
+        recordings.autoStop(tabId)
         updateLandings((current) => current.filter((landing) => landing.tabId !== tabId))
         tellTab(tabId, { type: 'TAB_MONITORING_STOPPED' })
       }
