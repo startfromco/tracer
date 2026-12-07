@@ -154,6 +154,19 @@ test('one error reads "Console · 1 error"', async () => {
   expect((await screen.findByRole('tooltip')).textContent).toBe('Console · 1 error')
 })
 
+test('the error dot is described to screen readers', async () => {
+  render(<App tabId={3} />)
+  expect(
+    screen.getByRole('button', { name: 'Console' }).getAttribute('aria-describedby'),
+  ).toBeNull()
+  fromBackground({ type: 'CONSOLE_ENTRY_ADDED', entry: entry('a', 'one'), truncated: false })
+  await vi.waitFor(() => expect(errorDot()).not.toBeNull())
+  expect(screen.getByRole('button', { name: 'Console' }).getAttribute('aria-describedby')).toBe(
+    'console-errors',
+  )
+  expect(document.getElementById('console-errors')?.textContent).toBe('1 error')
+})
+
 const chip = (name: string) =>
   within(consoleView()).getByRole('button', { name: new RegExp(`^${name}`) })
 const openWith = async (entries: ConsoleEntry[]) => {

@@ -399,6 +399,7 @@ export function App({ tabId }: { tabId: number }) {
             <Button
               variant="icon"
               aria-label="Console"
+              aria-describedby={errorCount > 0 ? 'console-errors' : undefined}
               aria-pressed={view === 'console'}
               onClick={toggleConsole}
               className="relative"
@@ -409,6 +410,9 @@ export function App({ tabId }: { tabId: number }) {
               )}
             </Button>
           </Tooltip>
+          <span id="console-errors" hidden>
+            {plural(errorCount, 'error')}
+          </span>
           <Tooltip label="Match patterns">
             <Button
               variant="icon"
