@@ -65,13 +65,22 @@ const announced = (panel: FakePort, count: number) =>
     return captured(panel)
   })
 
-/** The requests the latest IN_FLIGHT_CHANGED told the panel end of `port` about. */
-const inFlight = (panel: FakePort) =>
-  (
-    panel.peer.sent
-      .filter((message) => (message as { type: string }).type === 'IN_FLIGHT_CHANGED')
-      .at(-1) as { requests: CapturedRequest[] } | undefined
-  )?.requests
+/** The In-flight Requests the panel end of `port` knows of, replayed from every in-flight message it received. */
+const inFlight = (panel: FakePort) => {
+  let requests: CapturedRequest[] | undefined
+  for (const message of panel.peer.sent as { type: string }[]) {
+    if (message.type === 'IN_FLIGHT_CHANGED')
+      requests = (message as unknown as { requests: CapturedRequest[] }).requests
+    else if (message.type === 'IN_FLIGHT_UPSERTED') {
+      const { request } = message as unknown as { request: CapturedRequest }
+      requests = [...(requests ?? []).filter(({ id }) => id !== request.id), request]
+    } else if (message.type === 'IN_FLIGHT_REMOVED') {
+      const { id } = message as unknown as { id: string }
+      requests = (requests ?? []).filter((request) => request.id !== id)
+    }
+  }
+  return requests
+}
 
 async function savePattern(pattern: string) {
   await chrome.storage.local.set({ matchPatternConfig: { custom: [pattern] } })
@@ -485,7 +494,24 @@ test('a matching request is broadcast in flight to its tab, never saved, then co
   const [, message] = await announced(port, 2)
   expect(message).toEqual({ type: 'REQUEST_CAPTURED', id: pending.id })
   // The saved record is announced before the in-flight one goes, so the panel can swap it in place.
-  expect(port.peer.sent.slice(-2)).toEqual([message, { type: 'IN_FLIGHT_CHANGED', requests: [] }])
+  expect(port.peer.sent.slice(-2)).toEqual([message, { type: 'IN_FLIGHT_REMOVED', id: pending.id }])
+})
+
+test('an in-flight change sends one request, not the list', async () => {
+  await savePattern('g/collect')
+  const port = fake.connect(monitorPortName(5))
+  port.postMessage({ type: 'LIST_IN_FLIGHT' })
+  fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?one'))
+  fake.chrome.webRequest.onBeforeRequest.dispatch(xhr(5, 'https://a.com/g/collect?two'))
+  expect(inFlight(port)).toHaveLength(2)
+  const sent = port.peer.sent as { type: string }[]
+  expect(sent.filter(({ type }) => type === 'IN_FLIGHT_CHANGED')).toEqual([
+    { type: 'IN_FLIGHT_CHANGED', requests: [] },
+  ])
+  expect(sent.filter(({ type }) => type === 'IN_FLIGHT_UPSERTED').at(-1)).toEqual({
+    type: 'IN_FLIGHT_UPSERTED',
+    request: expect.objectContaining({ url: 'https://a.com/g/collect?two' }),
+  })
 })
 
 test('an in-flight request is dropped, and not saved, once its pattern stops matching', async () => {

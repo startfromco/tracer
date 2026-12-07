@@ -132,14 +132,14 @@ export function startBackground(): void {
     const expiry =
       inFlight.get(request.id)?.expiry ?? setTimeout(() => untrack(request), IN_FLIGHT_EXPIRY_MS)
     inFlight.set(request.id, { request, expiry })
-    tell(request.tabId, inFlightChanged(request.tabId))
+    tell(request.tabId, { type: 'IN_FLIGHT_UPSERTED', request: tagged(request) })
   }
   function untrack(request: CapturedRequest) {
     const entry = inFlight.get(request.id)
     if (!entry) return
     clearTimeout(entry.expiry)
     inFlight.delete(request.id)
-    tell(request.tabId, inFlightChanged(request.tabId))
+    tell(request.tabId, { type: 'IN_FLIGHT_REMOVED', id: request.id })
   }
 
   const onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails): undefined => {
