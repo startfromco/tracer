@@ -239,7 +239,7 @@ function AppRow({ app }: { app: AppConfig }) {
       {open && (
         <div className="pl-5">
           {total > FILTER_THRESHOLD && (
-            <div className="my-1 flex items-center gap-2 bg-field">
+            <div className="my-1 flex items-center gap-2 bg-field focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
               <input
                 type="search"
                 aria-label={`Filter ${app.appName} patterns`}
