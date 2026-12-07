@@ -33,7 +33,7 @@ export function pastePreview(text: string): string {
   const vendor = requestVendor(request)
   if (vendor) {
     const hits = vendor.decode(payload).length
-    return `${vendor.displayName} · ${hits} ${hits === 1 ? 'hit' : 'hits'}`
+    return `${vendor.displayName} · ${hits} ${hits === 1 ? 'Hit' : 'Hits'}`
   }
   return isJsonDocument(payload)
     ? 'JSON body, so it will be shown raw.'

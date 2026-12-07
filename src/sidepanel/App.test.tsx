@@ -765,7 +765,7 @@ describe('Manual Paste', () => {
     render(<App tabId={3} />)
     openDialog()
     type('https://a.test/g/collect?v=2&tid=G-1\nen=page_view\nen=scroll')
-    expect(screen.getByRole('status').textContent).toBe('GA4 · 2 hits')
+    expect(screen.getByRole('status').textContent).toBe('GA4 · 2 Hits')
     type('{"a": 1}')
     expect(screen.getByRole('status').textContent).toBe('JSON body, so it will be shown raw.')
   })

@@ -38,9 +38,9 @@ test('raw JSON and other text are kept as pasted', () => {
 })
 
 test('the preview names the Vendor and counts the Hits', () => {
-  expect(pastePreview('https://a.test/g/collect?v=2&tid=G-1&en=page_view')).toBe('GA4 · 1 hit')
+  expect(pastePreview('https://a.test/g/collect?v=2&tid=G-1&en=page_view')).toBe('GA4 · 1 Hit')
   expect(pastePreview('pageName=Home&events=event1&c1=x\npageName=Cart&events=event2&c1=y')).toBe(
-    'Adobe Analytics · 2 hits',
+    'Adobe Analytics · 2 Hits',
   )
 })
 
@@ -50,5 +50,5 @@ test('the preview says JSON and unrecognised text will be shown raw', () => {
 })
 
 test('a pasted URL that no Vendor recognises still falls back to the keys', () => {
-  expect(pastePreview('https://proxy.test/track?en=page_view&dl=x&cid=1')).toBe('GA4 · 1 hit')
+  expect(pastePreview('https://proxy.test/track?en=page_view&dl=x&cid=1')).toBe('GA4 · 1 Hit')
 })
