@@ -45,48 +45,73 @@ export function usePanelConnection(tabId: number, onHistoryCleared: () => void) 
 
   useEffect(() => {
     const handle = async (message: BackgroundMessage) => {
-      if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
-      else if (message.type === 'DELETE_FAILED')
-        toast.error(
-          message.recordingId ? "Couldn't delete the recording" : "Couldn't clear the history",
-        )
-      else if (message.type === 'REQUESTS_DELETED') {
-        const gone = new Set(message.ids)
-        setSaved((current) => current.filter((request) => !gone.has(request.id)))
-        // Clear history clears every request pin (#38), not just the deleted ones.
-        onHistoryCleared()
-      } else if (message.type === 'MANUAL_PASTE_SAVED' || message.type === 'MANUAL_PASTE_FAILED')
-        pasteReply.current?.(message)
-      else if (message.type === 'REQUEST_CAPTURED') {
-        const request = await getCapturedRequest(message.id)
-        if (!request) return
-        if (request.recordingId === undefined) setSaved((current) => withSaved(current, request))
-        else setRecorded((current) => withSaved(current, request))
-      } else if (message.type === 'RECORDING_CHANGED') {
-        const recording = await getRecording(message.id)
-        // A Recording that is gone was deleted, with everything in it.
-        const kept = <T extends { recordingId?: string }>(items: T[]) =>
-          items.filter(({ recordingId }) => recordingId !== message.id)
-        if (!recording) {
-          setRecorded(kept)
-          setSnapshots(kept)
+      switch (message.type) {
+        case 'IN_FLIGHT_CHANGED':
+          setInFlight(message.requests)
+          break
+        case 'DELETE_FAILED':
+          toast.error(
+            message.recordingId ? "Couldn't delete the recording" : "Couldn't clear the history",
+          )
+          break
+        case 'REQUESTS_DELETED': {
+          const gone = new Set(message.ids)
+          setSaved((current) => current.filter((request) => !gone.has(request.id)))
+          // Clear history clears every request pin (#38), not just the deleted ones.
+          onHistoryCleared()
+          break
         }
-        setRecordings((current) =>
-          [
-            ...current.filter(({ id }) => id !== message.id),
-            ...(recording ? [recording] : []),
-          ].sort((a, b) => b.startedAt - a.startedAt),
-        )
-      } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
-      else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
-      else if (message.type === 'FOCUS_MODE_ENGAGED') {
-        const text = focusModeMessage(message)
-        if (message.failed.length > 0) toast.warning(text)
-        else toast(text)
-      } else if (message.type === 'CONSOLE_LISTED') setConsoleBuffer(message)
-      else if (message.type === 'CONSOLE_ENTRY_ADDED') {
-        const { entry, truncated } = message
-        setConsoleBuffer((buffer) => mergeConsoleEntry(buffer, entry, truncated))
+        case 'MANUAL_PASTE_SAVED':
+        case 'MANUAL_PASTE_FAILED':
+          pasteReply.current?.(message)
+          break
+        case 'REQUEST_CAPTURED': {
+          const request = await getCapturedRequest(message.id)
+          if (!request) return
+          if (request.recordingId === undefined) setSaved((current) => withSaved(current, request))
+          else setRecorded((current) => withSaved(current, request))
+          break
+        }
+        case 'RECORDING_CHANGED': {
+          const recording = await getRecording(message.id)
+          // A Recording that is gone was deleted, with everything in it.
+          const kept = <T extends { recordingId?: string }>(items: T[]) =>
+            items.filter(({ recordingId }) => recordingId !== message.id)
+          if (!recording) {
+            setRecorded(kept)
+            setSnapshots(kept)
+          }
+          setRecordings((current) =>
+            [
+              ...current.filter(({ id }) => id !== message.id),
+              ...(recording ? [recording] : []),
+            ].sort((a, b) => b.startedAt - a.startedAt),
+          )
+          break
+        }
+        case 'RECORDING_FAILED':
+          setFailedCommand(message.command)
+          break
+        case 'SNAPSHOT_SAVED':
+          setSnapshots(await listSnapshotRefs())
+          break
+        case 'FOCUS_MODE_ENGAGED': {
+          const text = focusModeMessage(message)
+          if (message.failed.length > 0) toast.warning(text)
+          else toast(text)
+          break
+        }
+        case 'CONSOLE_LISTED':
+          setConsoleBuffer(message)
+          break
+        case 'CONSOLE_ENTRY_ADDED': {
+          const { entry, truncated } = message
+          setConsoleBuffer((buffer) => mergeConsoleEntry(buffer, entry, truncated))
+          break
+        }
+        default:
+          // A new BackgroundMessage type fails to compile here until it is handled.
+          message satisfies never
       }
     }
     // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
