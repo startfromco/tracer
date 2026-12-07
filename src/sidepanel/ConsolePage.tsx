@@ -167,7 +167,7 @@ function ConsoleRow({ entry }: { entry: ConsoleEntry }) {
         {isExpandable(entry) ? (
           <Button
             variant="icon"
-            className="size-4"
+            className="-m-1 size-6"
             aria-label="Details"
             aria-expanded={open}
             onClick={() => setOpen(!open)}

@@ -290,7 +290,7 @@ function PatternGroupRow({
       <button
         type="button"
         aria-expanded={expanded}
-        className="flex w-full items-center gap-1 py-0.5 text-left text-xs"
+        className="flex min-h-6 w-full items-center gap-1 py-0.5 text-left text-xs"
         onClick={() => setOpen(!expanded)}
       >
         {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}

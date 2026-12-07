@@ -202,7 +202,7 @@ function ParamsTable({
               <button
                 type="button"
                 onClick={() => setSort(NEXT_SORT[sort])}
-                className="inline-flex items-center gap-1 [&_svg]:size-3"
+                className="inline-flex min-h-6 items-center gap-1 [&_svg]:size-3"
               >
                 Key <SortIcon aria-hidden />
               </button>
