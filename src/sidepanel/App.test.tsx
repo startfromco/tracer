@@ -78,6 +78,17 @@ test('the theme toggle switches light and dark and saves the choice', () => {
   expect(localStorage.getItem('tracer:theme')).toBe('light')
 })
 
+test('toasts follow the dark theme', async () => {
+  localStorage.setItem('tracer:theme', 'dark')
+  render(<App tabId={3} />)
+  act(() => void toast('hello'))
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-sonner-toaster]')?.getAttribute('data-sonner-theme')).toBe(
+      'dark',
+    ),
+  )
+})
+
 const panelPort = () => fake.chrome.runtime.connect.mock.results[0].value as FakePort
 
 test('with no active patterns the main pane says Tracer is not capturing', async () => {

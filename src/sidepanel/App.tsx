@@ -631,7 +631,11 @@ export function App({ tabId }: { tabId: number }) {
         </main>
       </div>
       <PasteDialog open={pasting} onOpenChange={setPasting} onSave={savePaste} />
-      <Toaster position="bottom-right" toastOptions={{ style: { borderRadius: 0 } }} />
+      <Toaster
+        theme={theme.dark ? 'dark' : 'light'}
+        position="bottom-right"
+        toastOptions={{ style: { borderRadius: 0 } }}
+      />
     </TooltipProvider>
   )
 }
