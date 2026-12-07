@@ -2,47 +2,47 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Colour tokens from DESIGN.md (Chrome's Material 3 side-panel palette); .dark swaps in the -dark values. */
+/* Colour tokens from DESIGN.md (Chrome DevTools' palette); .dark swaps in the -dark values. */
 :root {
   color-scheme: light;
   --primary: #0b57d0;
   --on-primary: #ffffff;
   --primary-container: #d3e3fd;
-  --secondary-container: #c2e7ff;
-  --on-secondary-container: #001d35;
-  --destructive: #b3261e;
+  --secondary-container: #cfe8fc;
+  --on-secondary-container: #1f1f1f;
+  --destructive: #d93025;
   --on-destructive: #ffffff;
-  --record: #b3261e;
+  --record: #d93025;
   --surface: #ffffff;
-  --surface-container: #f0f4f9;
-  --surface-container-high: #e9eef6;
-  --border: #c4c7c5;
-  --outline: #747775;
+  --surface-container: #f1f3f4;
+  --surface-container-high: #e8eaed;
+  --border: #dadce0;
+  --outline: #80868b;
   --text: #1f1f1f;
-  --text-muted: #444746;
-  --code-string: #146c2e;
-  --code-number: #8e4ec6;
+  --text-muted: #5f6368;
+  --code-string: #c41a16;
+  --code-number: #1c00cf;
 }
 
 .dark {
   color-scheme: dark;
-  --primary: #a8c7fa;
+  --primary: #7cacf8;
   --on-primary: #062e6f;
   --primary-container: #0842a0;
-  --secondary-container: #004a77;
-  --on-secondary-container: #c2e7ff;
-  --destructive: #f2b8b5;
+  --secondary-container: #1c3f66;
+  --on-secondary-container: #e8eaed;
+  --destructive: #f28b82;
   --on-destructive: #601410;
-  --record: #f2b8b5;
-  --surface: #131314;
-  --surface-container: #1e1f20;
-  --surface-container-high: #282a2c;
-  --border: #444746;
-  --outline: #8e918f;
-  --text: #e3e3e3;
-  --text-muted: #c4c7c5;
-  --code-string: #6dd58c;
-  --code-number: #c9a4f5;
+  --record: #f28b82;
+  --surface: #202124;
+  --surface-container: #292a2d;
+  --surface-container-high: #35363a;
+  --border: #3c4043;
+  --outline: #9aa0a6;
+  --text: #e8eaed;
+  --text-muted: #9aa0a6;
+  --code-string: #f29766;
+  --code-number: #9980ff;
 }
 
 @media (prefers-contrast: more) {
@@ -73,9 +73,9 @@
   --color-record: var(--record);
   --color-code-string: var(--code-string);
   --color-code-number: var(--code-number);
-  /* The request title and the brand; everything else is 12px, as in DevTools, up to 20px for dialog titles. */
-  --text-title: 22px;
-  --text-brand: 16px;
+  /* The request title and the brand; everything else is 12px, as in DevTools. */
+  --text-title: 14px;
+  --text-brand: 13px;
   /* Chrome DevTools' own stacks: system UI for text, Menlo (Mac) / Consolas (Windows) / DejaVu Sans Mono (Linux) for code. */
   --font-sans: system-ui, sans-serif;
   --font-mono: Menlo, Consolas, "Lucida Console", "DejaVu Sans Mono", monospace;

@@ -1,58 +1,58 @@
 ---
 name: Tracer
-description: A Chrome side panel for analytics QA that looks like a native part of Chrome, in Chrome's own Material 3 side-panel language.
+description: A Chrome side panel for analytics QA that looks like a native part of Chrome, in Chrome DevTools' own dense toolbar-and-grid language.
 colors:
   primary: "#0b57d0"
-  primary-dark: "#a8c7fa"
+  primary-dark: "#7cacf8"
   on-primary: "#ffffff"
   on-primary-dark: "#062e6f"
   primary-container: "#d3e3fd"
   primary-container-dark: "#0842a0"
-  secondary-container: "#c2e7ff"
-  secondary-container-dark: "#004a77"
-  on-secondary-container: "#001d35"
-  on-secondary-container-dark: "#c2e7ff"
-  destructive: "#b3261e"
-  destructive-dark: "#f2b8b5"
+  secondary-container: "#cfe8fc"
+  secondary-container-dark: "#1c3f66"
+  on-secondary-container: "#1f1f1f"
+  on-secondary-container-dark: "#e8eaed"
+  destructive: "#d93025"
+  destructive-dark: "#f28b82"
   on-destructive: "#ffffff"
   on-destructive-dark: "#601410"
-  record: "#b3261e"
-  record-dark: "#f2b8b5"
+  record: "#d93025"
+  record-dark: "#f28b82"
   surface: "#ffffff"
-  surface-dark: "#131314"
-  surface-container: "#f0f4f9"
-  surface-container-dark: "#1e1f20"
-  surface-container-high: "#e9eef6"
-  surface-container-high-dark: "#282a2c"
-  border: "#c4c7c5"
-  border-dark: "#444746"
-  outline: "#747775"
-  outline-dark: "#8e918f"
+  surface-dark: "#202124"
+  surface-container: "#f1f3f4"
+  surface-container-dark: "#292a2d"
+  surface-container-high: "#e8eaed"
+  surface-container-high-dark: "#35363a"
+  border: "#dadce0"
+  border-dark: "#3c4043"
+  outline: "#80868b"
+  outline-dark: "#9aa0a6"
   text: "#1f1f1f"
-  text-dark: "#e3e3e3"
-  text-muted: "#444746"
-  text-muted-dark: "#c4c7c5"
-  code-string: "#146c2e"
-  code-string-dark: "#6dd58c"
-  code-number: "#8e4ec6"
-  code-number-dark: "#c9a4f5"
+  text-dark: "#e8eaed"
+  text-muted: "#5f6368"
+  text-muted-dark: "#9aa0a6"
+  code-string: "#c41a16"
+  code-string-dark: "#f29766"
+  code-number: "#1c00cf"
+  code-number-dark: "#9980ff"
 typography:
   title:
     fontFamily: "Menlo, Consolas, 'Lucida Console', 'DejaVu Sans Mono', monospace"
-    fontSize: "22px"
+    fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.25
   brand:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "16px"
+    fontSize: "13px"
     fontWeight: 500
   dialog-title:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "20px"
-    fontWeight: 400
+    fontSize: "14px"
+    fontWeight: 500
   view-title:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "18px"
+    fontSize: "12px"
     fontWeight: 500
   section:
     fontFamily: "system-ui, sans-serif"
@@ -89,52 +89,54 @@ components:
     textColor: "{colors.on-primary}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    height: "36px"
-    padding: "0 16px"
+    height: "24px"
+    padding: "0 12px"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.on-destructive}"
     rounded: "{rounded.none}"
-    height: "36px"
+    height: "24px"
   button-outlined:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
-    borderColor: "{colors.outline}"
+    borderColor: "{colors.border}"
     rounded: "{rounded.none}"
-    height: "36px"
+    height: "24px"
   button-text:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
     rounded: "{rounded.none}"
-    height: "36px"
-    padding: "0 12px"
+    height: "24px"
+    padding: "0 8px"
   button-icon:
     backgroundColor: "transparent"
     textColor: "{colors.text-muted}"
     rounded: "{rounded.none}"
-    size: "32px"
+    size: "24px"
   button-icon-selected:
     backgroundColor: "{colors.secondary-container}"
-    textColor: "{colors.on-secondary-container}"
+    textColor: "{colors.primary}"
   search-field:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
     textColor: "{colors.text}"
     rounded: "{rounded.none}"
-    height: "36px"
-    padding: "0 12px"
+    height: "24px"
+    padding: "0 8px"
   tab:
     textColor: "{colors.text-muted}"
     typography: "{typography.label}"
-    height: "40px"
+    height: "26px"
+    backgroundColor: "{colors.surface-container}"
   tab-active:
     textColor: "{colors.primary}"
-    indicator: "3px {colors.primary}, square"
+    indicator: "2px {colors.primary}, square"
   filter-chip:
     backgroundColor: "transparent"
-    borderColor: "{colors.border}"
+    borderColor: "transparent"
     rounded: "{rounded.none}"
-    height: "32px"
-    padding: "0 12px"
+    height: "20px"
+    padding: "0 8px"
   filter-chip-selected:
     backgroundColor: "{colors.secondary-container}"
     textColor: "{colors.on-secondary-container}"
@@ -142,12 +144,12 @@ components:
     borderColor: "{colors.border}"
     typography: "{typography.mono}"
     rounded: "{rounded.none}"
-    height: "26px"
+    height: "20px"
   list-row:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.none}"
-    height: "36px"
+    height: "24px"
   list-row-hover:
     backgroundColor: "{colors.surface-container}"
   list-row-selected:
@@ -167,10 +169,11 @@ components:
     rounded: "{rounded.none}"
     padding: "4px 8px"
   dialog:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
     textColor: "{colors.text}"
     rounded: "{rounded.none}"
-    padding: "24px"
+    padding: "16px"
     shadow: "shadow-xl"
   toast:
     rounded: "{rounded.none}"
@@ -184,10 +187,10 @@ Colors: primary: primary #0b57d0; primary: primary-container #d3e3fd; secondary:
 Fonts: Chrome DevTools stacks. UI: system-ui (brand, titles, body, labels); mono: Menlo / Consolas / DejaVu Sans Mono (request title, every wire value)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px
 Radius: none. Every corner is square (0px), dots and switches included
-North Star: "Native Chrome" (Material 3 side panel)
+North Star: "Native Chrome" (Chrome DevTools)
 Rules:
-- The Native Rule. Tracer should look like a panel Chrome shipped: Material 3 colour tokens and states, the platform's system fonts, nothing bundled.
-- The Tonal Rule. Depth comes from tonal surfaces (surface, container, container-high), not from shadows or rules. The dialog sheet's shadow-xl and its 45% black backdrop (`.dialog-scrim`) are the only exceptions. `scripts/design-rules.test.ts` fails the build on stray shadows, blur, gradients, raw hex colours and any `rounded-*` class.
+- The Native Rule. Tracer should look like a DevTools panel Chrome shipped: DevTools' greys and selection blue, 26px grey toolbars and tab strips, 24px controls, dense grid rows, the platform's system fonts, nothing bundled.
+- The Tonal Rule. Depth comes from tonal surfaces (surface, container, container-high) and hairlines, as in DevTools, not from shadows. The dialog sheet's shadow-xl and its 45% black backdrop (`.dialog-scrim`) are the only exceptions. `scripts/design-rules.test.ts` fails the build on stray shadows, blur, gradients, raw hex colours and any `rounded-*` class.
 - The Selection Is Secondary Rule. Selection, chosen chips and pressed icon buttons take the secondary container (light blue fill, dark-blue text), never a side bar or an ink fill.
 - The One Filled Button Rule. A view has at most one filled primary button.
 - The State Layer Rule. Hover is an 8% tint of the content colour and press is 12%; rows hover to surface-container.
@@ -206,9 +209,9 @@ Don't:
 - Don't open new pages, tabs or windows for content that belongs in the main pane (ADR-0005).
 Do:
 - Do keep every corner square: buttons, fields, rows, chips, cards, dialogs, toasts, dots and switches.
-- Do set section headings in 12px medium primary, with no rule beneath.
+- Do set section headings in 12px medium text colour, as DevTools titles its Headers sections, with no rule beneath.
 - Do separate key and value rows with outline-variant hairlines and drop the last one.
 - Do put the scope and count in placeholders and headings ("Search 9 recordings…", "Response headers 6").
 - Do use `tabular-nums` for times and counts.
-- Do explain empty or limited data in one plain sentence, under a tonal icon disc.
+- Do explain empty or limited data in one plain sentence, under a muted 32px stroke icon.
 Full: .impeccable/design-full.md (read a section when you need its detail)

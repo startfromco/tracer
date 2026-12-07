@@ -1,6 +1,6 @@
 ---
 name: Tracer
-description: A Chrome side panel for analytics QA that looks like a native part of Chrome, in Chrome's own Material 3 side-panel language.
+description: A Chrome side panel for analytics QA that looks like a native part of Chrome, in Chrome DevTools' own dense toolbar-and-grid language.
 colors:
   primary: "#0b57d0"
   primary-dark: "#a8c7fa"
@@ -39,20 +39,20 @@ colors:
 typography:
   title:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "22px"
+    fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.25
   brand:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "16px"
+    fontSize: "13px"
     fontWeight: 500
   dialog-title:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "20px"
-    fontWeight: 400
+    fontSize: "14px"
+    fontWeight: 500
   view-title:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "18px"
+    fontSize: "12px"
     fontWeight: 500
   section:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
@@ -89,52 +89,54 @@ components:
     textColor: "{colors.on-primary}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    height: "36px"
-    padding: "0 16px"
+    height: "24px"
+    padding: "0 12px"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.on-destructive}"
     rounded: "{rounded.none}"
-    height: "36px"
+    height: "24px"
   button-outlined:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
-    borderColor: "{colors.outline}"
+    borderColor: "{colors.border}"
     rounded: "{rounded.none}"
-    height: "36px"
+    height: "24px"
   button-text:
     backgroundColor: "transparent"
     textColor: "{colors.primary}"
     rounded: "{rounded.none}"
-    height: "36px"
-    padding: "0 12px"
+    height: "24px"
+    padding: "0 8px"
   button-icon:
     backgroundColor: "transparent"
     textColor: "{colors.text-muted}"
     rounded: "{rounded.none}"
-    size: "32px"
+    size: "24px"
   button-icon-selected:
     backgroundColor: "{colors.secondary-container}"
-    textColor: "{colors.on-secondary-container}"
+    textColor: "{colors.primary}"
   search-field:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
     textColor: "{colors.text}"
     rounded: "{rounded.none}"
-    height: "36px"
-    padding: "0 12px"
+    height: "24px"
+    padding: "0 8px"
   tab:
     textColor: "{colors.text-muted}"
     typography: "{typography.label}"
-    height: "40px"
+    height: "26px"
+    backgroundColor: "{colors.surface-container}"
   tab-active:
     textColor: "{colors.primary}"
-    indicator: "3px {colors.primary}, square"
+    indicator: "2px {colors.primary}, square"
   filter-chip:
     backgroundColor: "transparent"
-    borderColor: "{colors.border}"
+    borderColor: "transparent"
     rounded: "{rounded.none}"
-    height: "32px"
-    padding: "0 12px"
+    height: "20px"
+    padding: "0 8px"
   filter-chip-selected:
     backgroundColor: "{colors.secondary-container}"
     textColor: "{colors.on-secondary-container}"
@@ -142,12 +144,12 @@ components:
     borderColor: "{colors.border}"
     typography: "{typography.mono}"
     rounded: "{rounded.none}"
-    height: "26px"
+    height: "20px"
   list-row:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.none}"
-    height: "36px"
+    height: "24px"
   list-row-hover:
     backgroundColor: "{colors.surface-container}"
   list-row-selected:
@@ -167,10 +169,11 @@ components:
     rounded: "{rounded.none}"
     padding: "4px 8px"
   dialog:
-    backgroundColor: "{colors.surface-container-high}"
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
     textColor: "{colors.text}"
     rounded: "{rounded.none}"
-    padding: "24px"
+    padding: "16px"
     shadow: "shadow-xl"
   toast:
     rounded: "{rounded.none}"
@@ -180,7 +183,7 @@ components:
 
 ## Overview
 
-Tracer is a Chrome side panel for analytics QA. It sits beside a live site, so it borrows Chrome's own side-panel language (Material 3, as in Reading list and Bookmarks) and reads as part of the browser rather than a guest in it. Mode: Operate. Ambition shows as precision: Material colour tokens and state layers applied to every atom, with every corner square, with the system font stack so the panel matches Chrome on each OS.
+Tracer is a Chrome side panel for analytics QA. It sits beside a live site, so it borrows Chrome DevTools' language (grey toolbars and tab strips, dense data grids, the blue row selection) and reads as part of the browser rather than a guest in it. Mode: Operate. Ambition shows as precision: DevTools' tokens and state layers applied to every atom, with every corner square, with the system font stack so the panel matches Chrome on each OS.
 
 ## Colors
 
@@ -191,7 +194,7 @@ Light and dark sets from Chrome's M3 palette; the `.dark` class swaps them. `pre
 - **Surface container high** (#e9eef6 / #282a2c): search fields, inputs, switch tracks, dialog sheets.
 - **Primary** (#0b57d0 / #a8c7fa): the one filled button, text buttons, active tab, section headings, focus ring, the capture lamp.
 - **Primary container** (#d3e3fd / #0842a0): find matches and text selection.
-- **Secondary container** (#c2e7ff / #004a77) with on-secondary (#001d35 / #c2e7ff): selected rows, chosen chips, pressed icon buttons, the Pending Restore notice, empty-state icon discs.
+- **Secondary container** (#cfe8fc / #1c3f66) with on-secondary (#1f1f1f / #e8eaed): selected rows, chosen chips, pressed icon buttons (their icon in primary), the Pending Restore notice.
 - **Destructive / record** (#b3261e / #f2b8b5): destructive buttons, errors, the record dot and live icon.
 - **Border** (outline-variant #c4c7c5 / #444746): hairlines and chip outlines. **Outline** (#747775 / #8e918f): outlined buttons and switch borders.
 - **Code string / number** (#146c2e, #8e4ec6 / #6dd58c, #c9a4f5): JSON syntax colours, reading aids only.
@@ -200,7 +203,7 @@ All text pairs meet WCAG AA: text-muted on container-high is above 7:1, primary 
 
 ## Typography
 
-System UI stack (`system-ui, -apple-system, "Segoe UI", Roboto`) for interface text; system mono stack (`ui-monospace, SFMono-Regular, Menlo, Consolas`) for wire values (keys, values, URLs, paths, hosts, methods, times). Body 13px/1.4. Labels 12px/500. Section headings 13px/500 in primary. Brand 16px/500. View titles 18px/500. Dialog titles 20px/400. The request title is 22px/500, mono when it is a wire name. Nothing below 12px; times and counts use `tabular-nums`.
+System UI stack (`system-ui, -apple-system, "Segoe UI", Roboto`) for interface text; system mono stack (`ui-monospace, SFMono-Regular, Menlo, Consolas`) for wire values (keys, values, URLs, paths, hosts, methods, times). Body 12px/1.4. Labels 12px/500. Section headings 12px/500 in the text colour. Brand 13px/500. View titles 12px/500 in a 26px toolbar. Dialog titles 14px/500. The request title is 14px/500, mono when it is a wire name. Nothing below 12px; times and counts use `tabular-nums`.
 
 ## Layout
 
@@ -216,11 +219,11 @@ None. Every corner is square: buttons, fields, rows, chips, switches, cards, dia
 
 ## Components
 
-- **Buttons**: filled primary, filled destructive, outlined (outline border, primary text), text (primary text, 8% primary hover), all 36px and square; icon buttons are 32px squares (36px in the rail) with an 8%/12% state layer and the secondary container when pressed.
-- **Search field**: 36px square field on container-high, leading search icon, ringed with primary on focus.
-- **Tabs**: 40px, medium labels; the active tab is primary text over a square 3px primary indicator.
-- **Filter chips**: 32px, square, outline-variant border; chosen ones take the secondary container.
-- **History rows**: 36px square rows: time (58px mono column, muted), name, Vendor; hover to surface-container; selected rows take the secondary container and a medium-weight name. Page Visit headers are square hover targets with the path in mono medium.
+- **Buttons**: filled primary, filled destructive, outlined (outline border, primary text), text (primary text, 8% primary hover), all 24px and square; icon buttons are 24px squares with an 8%/12% state layer and the secondary container with a primary icon when pressed.
+- **Search field**: 24px square field on the base surface in a hairline, leading 14px search icon, ringed with primary on focus; in the sidebar it sits on a grey filter strip.
+- **Tabs**: 26px, sized to their label, on a grey strip with a hairline beneath; the active tab is primary text over a square 2px primary indicator. The Request Details strip runs full bleed across the main pane.
+- **Filter chips**: 20px DevTools filter buttons, borderless; chosen ones take the secondary container.
+- **History rows**: 24px full-bleed rows: time (58px mono column, muted), name, Vendor; hover to surface-container; selected rows take the secondary container. Day labels sit on a grey band between hairlines. Page Visit headers are square hover targets with the path in mono medium.
 - **Recording rows**: Square two-line rows: time, host (mono medium) over length and counts.
 - **Parameter table / list**: header row in muted medium labels; rows split by hairlines, the last one dropped; JSON values in square container blocks.
 - **Switch**: 36×20 square track with outline border and a square thumb; checked fills primary with an on-primary thumb.

@@ -51,7 +51,7 @@ The points below come from the spec (`SOURCE.md` §1). The user has not yet conf
 ## Brand Commitments
 
 - The name is **Tracer**.
-- **The Native Chrome visual system** (confirmed 2026-12-07; it replaces Quiet Timetable). The panel follows Chrome's own Material 3 side panels: system UI and system mono fonts, tonal surfaces instead of rules and shadows, every corner square (no border radius anywhere, confirmed 2026-12-07), a secondary-container tint for selection, and one Google-blue primary for live state and the single filled action, plus a semantic destructive red. Time still leads every list row in a fixed mono column. The minimum text size is 12px, and counts and timestamps use `tabular-nums`. The panel has light and dark themes. Toasts sit bottom-right with square corners.
+- **The Native Chrome visual system** (confirmed 2026-12-07; it replaces Quiet Timetable). The panel follows Chrome DevTools' own look (restyled from Material 3 side panels on 2026-12-07): system UI and system mono fonts, grey toolbars and tab strips, dense 24px rows and data grids with hairlines, no shadows, every corner square (no border radius anywhere, confirmed 2026-12-07), a secondary-container tint for selection, and one Google-blue primary for live state and the single filled action, plus a semantic destructive red. Time still leads every list row in a fixed mono column. The minimum text size is 12px, and counts and timestamps use `tabular-nums`. The panel has light and dark themes. Toasts sit bottom-right with square corners.
 
 ## Evidence on Hand
 
