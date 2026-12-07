@@ -149,7 +149,7 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
           <span className="flex-1 truncate">{ext.name}</span>
           <input
             type="checkbox"
-            className="shrink-0"
+            className="size-4 shrink-0 appearance-none border-2 border-outline bg-field checked:border-primary checked:bg-primary"
             checked={excluded.includes(ext.id)}
             onChange={(event) =>
               void saveRecordingSettings({
