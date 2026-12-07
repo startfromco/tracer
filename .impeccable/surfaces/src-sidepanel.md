@@ -13,14 +13,14 @@ Audience and job: tag implementers, QA testers and front-end developers with the
 
 ## Direction contract
 
-THESIS: Tracer reads like a printed departure sheet: time leads every row in a fixed column, so history is the order things fired. It refuses the grey DevTools clone where every row, chip and heading carries the same weight.
+THESIS: Tracer looks like part of Chrome: a side panel that sits beside the site with the same Material 3 surfaces, shapes and type as Chrome's own reading list and bookmarks panels. Time still leads every row, so history reads as the order things fired. It refuses a bespoke look that fights the browser it lives in.
 
-OWN-WORLD: Neutral greys (white ground, grey rail and header band, hairline rules), ink near-black, one blue accent used only for selection, live state and the single primary action. Exceptions confirmed by the user on 2026-12-04: JSON syntax colours (blue keys, green strings, purple numbers) stay as reading aids, and dialogs sit over a 45% black backdrop. Albert Sans for interface text, Spline Sans Mono for every wire value. Square corners, no shadows. Signature: 2px ink rules under Page Visits and section headings; hairlines between rows.
+OWN-WORLD: Chrome's M3 palette: white (or #131314) ground, a surface-container rail, Google blue primary used for the active tab indicator, live state, section labels and the single filled action, and the secondary container (light blue) for selection and pressed toggles. Hover and press are 8% / 12% state layers. Pill buttons, fields and rows; circular icon buttons; 8px chips; 12–16px cards; 28px dialogs with the only shadow. JSON syntax colours stay as reading aids, and dialogs sit over a 45% black backdrop. System UI font for interface text, system mono for every wire value.
 
 STORY: The user sees what fired and when, picks a request, and reads its parameters in aligned key and value columns, without hunting for where things start.
 
-FIRST VIEWPORT: 40px grey rail; sidebar with a grey header band (Tracer, 17px bold), ink-underlined tabs, search, chips, then 32px rows set as time (mono, tabular) · name · Vendor; selected row tinted blue with a blue leading edge, blue time and bold name. Main pane: request name at 22px mono bold, muted summary line, metadata, tabs, then parameters with a fixed key column: the default Table view is one flat, sortable table under a single 2px rule (sorting is an existing feature, so it stays flat), and the List view groups them into sections under 2px rules.
+FIRST VIEWPORT: 48px tonal rail; sidebar with Tracer and a live dot, tabs with a 3px rounded primary indicator, a pill search field, filter chips, then pill rows set as time (mono, tabular) · name · Vendor; the selected row is filled with the secondary container. Main pane: request name in large mono, muted summary line, method chip and URL, tabs, then a pill filter and a parameters table with a fixed key column and hairlines between rows.
 
-FORM: Quiet Timetable. seed: none (pinned) "i like Timetable but use settle colors like neutral greys one blue accent and keep the layout"
+FORM: Material / Native Chrome. seed: none (pinned) "redesign the UI for native chrome app extension looks"
 
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+FINISH: unreviewed and undocumented is unfinished; this build ends with a visual check in light and dark at narrow and wide widths, and DESIGN.md rewritten for the new system.
