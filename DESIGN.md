@@ -38,40 +38,40 @@ colors:
   code-number-dark: "#c9a4f5"
 typography:
   title:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontFamily: "Menlo, Consolas, 'Lucida Console', 'DejaVu Sans Mono', monospace"
     fontSize: "22px"
     fontWeight: 500
     lineHeight: 1.25
   brand:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 500
   dialog-title:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, sans-serif"
     fontSize: "20px"
     fontWeight: 400
   view-title:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, sans-serif"
     fontSize: "18px"
     fontWeight: 500
   section:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.4
   body:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.4
   label:
-    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 500
     lineHeight: 1.33
     fontFeature: "'tnum'"
   mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontFamily: "Menlo, Consolas, 'Lucida Console', 'DejaVu Sans Mono', monospace"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.33
@@ -181,7 +181,7 @@ components:
 <!-- impeccable:design-map -->
 Name: Tracer
 Colors: primary: primary #0b57d0; primary: primary-container #d3e3fd; secondary: secondary-container #c2e7ff; error: destructive #b3261e; neutral: surface #ffffff; neutral: surface-container #f0f4f9; neutral: surface-container-high #e9eef6; neutral: text #1f1f1f (+ dark values in the frontmatter)
-Fonts: system UI stack (brand, titles, body, labels); system mono stack (request title, every wire value)
+Fonts: Chrome DevTools stacks. UI: system-ui (brand, titles, body, labels); mono: Menlo / Consolas / DejaVu Sans Mono (request title, every wire value)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px
 Radius: none. Every corner is square (0px), dots and switches included
 North Star: "Native Chrome" (Material 3 side panel)

@@ -76,8 +76,9 @@
   /* The request title and the brand; everything else is 12 to 18px. */
   --text-title: 22px;
   --text-brand: 16px;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Chrome DevTools' own stacks: system UI for text, Menlo (Mac) / Consolas (Windows) / DejaVu Sans Mono (Linux) for code. */
+  --font-sans: system-ui, sans-serif;
+  --font-mono: Menlo, Consolas, "Lucida Console", "DejaVu Sans Mono", monospace;
 }
 
 @layer base {

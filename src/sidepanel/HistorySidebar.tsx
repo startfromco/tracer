@@ -15,8 +15,8 @@ import { CHIP, cn, FIELD, REVEAL } from './ui/cn'
 import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
 
-/** A day or Pinned label above its rows. */
-const DAY = 'px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground'
+/** A day or Pinned label above its rows, on a container-high band so days stand apart. */
+const DAY = 'mt-2 bg-field px-5 py-1.5 text-xs font-medium text-muted-foreground'
 /** One 36px row: time, name, then Vendor; the selected one takes the secondary container. */
 const ROW =
   'group relative mx-2 flex h-9 cursor-default items-center gap-2 pr-1 pl-3 hover:bg-muted'

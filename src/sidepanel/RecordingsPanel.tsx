@@ -135,7 +135,7 @@ export function RecordingsPanel({
           <ul aria-label="Recordings">
             {groupRecordings(shown, Date.now()).map((day) => (
               <li key={day.label} role="none">
-                <h3 className={cn(SECTION, 'sticky top-0 z-10 bg-background px-5 pt-3')}>
+                <h3 className={cn(SECTION, 'sticky top-0 z-10 mt-2 bg-field px-5 py-1.5')}>
                   {day.label}
                 </h3>
                 <ul>
