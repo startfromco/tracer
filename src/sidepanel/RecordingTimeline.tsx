@@ -47,7 +47,7 @@ export function RecordingTimeline({
           All Recordings
         </Button>
         <h2
-          className="mt-1 truncate font-mono text-base font-medium"
+          className="mt-1 truncate font-mono text-title font-medium"
           title={recordingHost(recording)}
         >
           {recordingHost(recording)}
@@ -77,7 +77,7 @@ export function RecordingTimeline({
           </p>
         )}
         {confirming && !active && (
-          <div role="alert" className="mt-2 flex flex-col gap-2 bg-muted p-3">
+          <div role="alert" className="mt-2 flex flex-col gap-2 border bg-muted p-2">
             <p>Delete this Recording and everything in it? This can't be undone.</p>
             <div className="flex justify-end gap-1">
               <Button onClick={() => setConfirming(false)}>Cancel</Button>

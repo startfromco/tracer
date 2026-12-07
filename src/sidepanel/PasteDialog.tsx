@@ -20,7 +20,7 @@ export function PasteDialog({
         {/* DESIGN.md: flat, so the overlay only blocks clicks. */}
         <Dialog.Overlay className="dialog-scrim fixed inset-0 z-50" />
         <Dialog.Content aria-describedby={undefined} className={DIALOG}>
-          <Dialog.Title className="text-xl">Paste payload</Dialog.Title>
+          <Dialog.Title className="text-sm font-medium">Paste payload</Dialog.Title>
           {/* Inside Content, so closing the dialog resets it. */}
           <PasteForm onSave={onSave} />
         </Dialog.Content>

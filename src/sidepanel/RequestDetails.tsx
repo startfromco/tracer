@@ -15,7 +15,7 @@ import { HeadersView } from './HeadersView'
 import { RawPayloadView } from './RawPayloadView'
 import { ResponseView } from './ResponseView'
 import { Button } from './ui/button'
-import { cn, TAB } from './ui/cn'
+import { cn, TAB, TAB_STRIP } from './ui/cn'
 import { CopyButton } from './ui/copy-button'
 import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
@@ -64,7 +64,7 @@ export function RequestDetails({
           <div className="min-w-0 flex-1">
             <h1
               className={cn(
-                'text-title leading-tight font-medium break-all',
+                'text-title leading-snug font-medium break-all',
                 !untitled && 'font-mono',
               )}
             >
@@ -120,7 +120,7 @@ function CapturedSections({
   const [moreInfo, setMoreInfo] = useState(false)
   return (
     <>
-      <section aria-label="Request metadata" className="mt-3 flex items-center gap-2">
+      <section aria-label="Request metadata" className="mt-2 flex items-center gap-2">
         <span className={CHIP}>{request.method}</span>
         <Tooltip label={request.url}>
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
@@ -144,12 +144,12 @@ function CapturedSections({
       {moreInfo && (
         <p
           data-testid="full-url"
-          className="mt-2 overflow-x-auto bg-muted px-3 py-2 font-mono text-xs whitespace-nowrap min-[35rem]:hidden"
+          className="mt-1 overflow-x-auto bg-muted px-2 py-1 font-mono text-xs whitespace-nowrap min-[35rem]:hidden"
         >
           {request.url}
         </p>
       )}
-      <div className={cn('mt-2 flex-wrap gap-2 min-[35rem]:flex', moreInfo ? 'flex' : 'hidden')}>
+      <div className={cn('mt-1 flex-wrap gap-1 min-[35rem]:flex', moreInfo ? 'flex' : 'hidden')}>
         <span className={CHIP}>{request.resourceType}</span>
         <span className={CHIP}>matched "{request.matchedPattern}"</span>
       </div>
@@ -157,9 +157,10 @@ function CapturedSections({
       <Tabs.Root
         key={request.id}
         defaultValue={!vendor && request.method.toUpperCase() === 'GET' ? 'response' : 'payload'}
-        className="mt-4"
+        className="mt-3"
       >
-        <Tabs.List className="flex border-b">
+        {/* Full bleed across the main pane, as a DevTools tabbed pane. */}
+        <Tabs.List className={cn(TAB_STRIP, '-mx-3 min-[35rem]:-mx-4')}>
           {TABS.map(([value, label]) => (
             <Tabs.Trigger key={value} value={value} className={TAB}>
               {label}
@@ -194,9 +195,8 @@ const TABS = [
   ['response', 'Response'],
 ] as const
 
-/** DESIGN.md assist chip: 26px, outlined, mono text. */
-const CHIP =
-  'inline-flex h-[26px] shrink-0 items-center border border-border px-2 font-mono text-xs font-medium'
+/** DESIGN.md assist chip: 20px, outlined, mono text. */
+const CHIP = 'inline-flex h-5 shrink-0 items-center border border-border px-1.5 font-mono text-xs'
 
 function StepButton({
   label,

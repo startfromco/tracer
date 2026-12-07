@@ -140,7 +140,7 @@ function SampleDialog() {
         <Dialog.Overlay className="dialog-scrim fixed inset-0 z-50" />
         <Dialog.Content className={cn(DIALOG, 'top-8 max-h-[80vh] overflow-auto text-xs')}>
           <div className="flex items-center">
-            <Dialog.Title className="text-xl">Apps file format</Dialog.Title>
+            <Dialog.Title className="text-sm font-medium">Apps file format</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="icon" className="ml-auto" aria-label="Close">
                 <X />
@@ -255,17 +255,17 @@ function AppRow({ app }: { app: AppConfig }) {
       {open && (
         <div className="pl-5">
           {total > FILTER_THRESHOLD && (
-            <div className="my-1 flex items-center gap-2 bg-field focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
+            <div className="my-1 flex items-center gap-2 border bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
               <input
                 type="search"
                 aria-label={`Filter ${app.appName} patterns`}
                 placeholder={`Filter ${total} patterns…`}
-                className="h-8 min-w-0 flex-1 bg-transparent px-3 text-xs outline-none placeholder:text-muted-foreground"
+                className="h-6 min-w-0 flex-1 bg-transparent px-2 text-xs outline-none placeholder:text-muted-foreground"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
               {filtering && (
-                <span className="pr-3 text-xs text-muted-foreground tabular-nums">
+                <span className="pr-2 text-xs text-muted-foreground tabular-nums">
                   {visible} of {total}
                 </span>
               )}

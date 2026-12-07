@@ -59,13 +59,13 @@ export function ConsolePage({
       title="Console"
       onBack={onBack}
       aside={
-        <Button className="-mr-2" onClick={onClear} disabled={entries.length === 0}>
+        <Button className="-mr-1" onClick={onClear} disabled={entries.length === 0}>
           Clear
         </Button>
       }
     >
       <label className={cn(FIELD, 'mb-2')}>
-        <Search className="size-4 shrink-0" aria-hidden />
+        <Search className="size-3.5 shrink-0" aria-hidden />
         <input
           type="search"
           aria-label="Search console"
@@ -80,7 +80,7 @@ export function ConsolePage({
           </span>
         )}
       </label>
-      <div className="mb-3 flex flex-wrap gap-1.5">
+      <div className="mb-2 flex flex-wrap gap-0.5">
         {LEVELS.map(([level, label]) => (
           <button
             key={level}
@@ -97,7 +97,7 @@ export function ConsolePage({
         ))}
       </div>
       {blocked && (
-        <p className="mb-2 bg-muted px-3 py-2 text-xs">
+        <p className="mb-2 bg-muted px-2 py-1 text-xs">
           Tracer can't observe this tab, so no Console Entries will show here.
         </p>
       )}
@@ -125,7 +125,7 @@ export function ConsolePage({
           {visible.map((entry, i) => (
             <Fragment key={entry.id}>
               {i > 0 && visible[i - 1].pageUrl !== entry.pageUrl && (
-                <li className="my-1 flex gap-2 bg-muted px-3 py-1 text-xs text-muted-foreground">
+                <li className="flex gap-2 bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                   <span className="min-w-0 flex-1 truncate">
                     Navigated to {pathOf(entry.pageUrl)}
                   </span>

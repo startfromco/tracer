@@ -72,7 +72,10 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           <FocusModeExclusions excluded={settings.focusModeExcludedExtensionIds} />
         )}
         {settings?.focusMode && !permitted && (
-          <div role="alert" className="mt-2 flex items-center gap-2 border border-destructive p-3">
+          <div
+            role="alert"
+            className="mt-2 flex items-center gap-2 border border-destructive px-3 py-2"
+          >
             <p className="flex-1">
               Focus Mode is on but Chrome no longer allows it, so it won't engage.
             </p>
@@ -88,7 +91,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           </div>
         )}
         {denied && (
-          <p role="alert" className="mt-2 border border-destructive p-3 text-xs">
+          <p role="alert" className="mt-2 border border-destructive px-3 py-2 text-xs">
             Focus Mode needs permission to manage your extensions and site notifications. It stays
             off until you allow it.
           </p>

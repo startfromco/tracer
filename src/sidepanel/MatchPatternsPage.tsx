@@ -54,16 +54,16 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
     >
       <form
         onSubmit={addPattern}
-        className="flex items-center bg-field pr-1 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
+        className="flex items-center border bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
         <input
           aria-label="Custom Pattern"
           placeholder="e.g. api.example.com/track"
-          className="h-9 min-w-0 flex-1 bg-transparent px-3 font-mono text-xs outline-none placeholder:text-muted-foreground"
+          className="h-7 min-w-0 flex-1 bg-transparent px-2 font-mono text-xs outline-none placeholder:text-muted-foreground"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <Button type="submit" variant="icon" className="size-7" aria-label="Add Custom Pattern">
+        <Button type="submit" variant="icon" aria-label="Add Custom Pattern">
           <Plus />
         </Button>
       </form>

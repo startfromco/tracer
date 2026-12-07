@@ -50,7 +50,7 @@ import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { SnapshotView } from './SnapshotView'
 import { useTheme } from './theme'
 import { Button } from './ui/button'
-import { TAB } from './ui/cn'
+import { TAB, TAB_STRIP } from './ui/cn'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
 import { usePanelConnection } from './usePanelConnection'
 import { usePermission } from './usePermission'
@@ -280,7 +280,7 @@ export function App({ tabId }: { tabId: number }) {
       <div className="flex min-h-screen">
         <nav
           aria-label="Tracer"
-          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center gap-1 bg-muted py-1"
+          className="sticky top-0 flex h-screen w-8 shrink-0 flex-col items-center gap-0.5 border-r bg-muted py-1"
         >
           <Tooltip label={sidebarLabel}>
             <Button
@@ -308,7 +308,7 @@ export function App({ tabId }: { tabId: number }) {
             >
               <Terminal />
               {errorCount > 0 && view !== 'console' && (
-                <span className="absolute top-1 right-1 size-2 bg-destructive" />
+                <span className="absolute top-0.5 right-0.5 size-1.5 bg-destructive" />
               )}
             </Button>
           </Tooltip>
@@ -379,7 +379,7 @@ export function App({ tabId }: { tabId: number }) {
                 showList()
               }}
             >
-              <Tabs.List className="flex border-b px-1">
+              <Tabs.List className={TAB_STRIP}>
                 {(['Requests', 'Recordings'] as const).map((label) => (
                   <Tabs.Trigger
                     key={label}
@@ -504,7 +504,7 @@ export function App({ tabId }: { tabId: number }) {
           {fault && (
             <div
               role="alert"
-              className="mb-3 flex items-center gap-2 border border-destructive p-3"
+              className="mb-3 flex items-center gap-2 border border-destructive px-3 py-2"
             >
               <p className="flex-1">
                 {fault === 'history'
@@ -584,7 +584,7 @@ function Details({
     return capturing ? (
       <EmptyState icon={Activity} title="Waiting for a request">
         Requests that match your patterns on this tab show up here.
-        <Button variant="primary" className="mt-3" onClick={onPaste}>
+        <Button variant="primary" className="mt-4" onClick={onPaste}>
           <ClipboardPaste aria-hidden />
           Paste payload
         </Button>
@@ -592,7 +592,7 @@ function Details({
     ) : (
       <EmptyState icon={Filter} title="Tracer isn't capturing">
         Add a Match Pattern to start capturing requests on this tab.
-        <Button variant="primary" className="mt-3" onClick={onOpenMatchPatterns}>
+        <Button variant="primary" className="mt-4" onClick={onOpenMatchPatterns}>
           Open Match Patterns
         </Button>
         <Button variant="outline" className="mt-2" onClick={onPaste}>

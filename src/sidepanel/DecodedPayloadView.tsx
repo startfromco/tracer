@@ -70,7 +70,7 @@ export function DecodedPayloadView({ vendor, payload }: { vendor: Vendor; payloa
       )}
       <div className="flex items-center gap-1">
         <label className={cn(FIELD, 'min-w-0 flex-1')}>
-          <Search className="size-4 shrink-0" aria-hidden />
+          <Search className="size-3.5 shrink-0" aria-hidden />
           <input
             type="search"
             aria-label="Filter parameters"
@@ -191,23 +191,28 @@ function ParamsTable({
   const rows = [...sorted.filter(pinned), ...sorted.filter((p) => !pinned(p))]
   const SortIcon = SORT_ICON[sort]
   return (
-    <div className="@container/params">
+    <div className="@container/params border">
       <table className={cn('block w-full table-fixed', WIDE.table)}>
         <thead className={cn('block', WIDE.head)}>
-          <tr className={cn('block border-b text-left text-xs text-muted-foreground', WIDE.row)}>
+          <tr
+            className={cn(
+              'block border-b bg-muted text-left text-xs text-muted-foreground',
+              WIDE.row,
+            )}
+          >
             <th
               aria-sort={sort}
-              className={cn('block py-1.5 pr-3 font-medium @[20rem]/params:w-2/5', WIDE.cell)}
+              className={cn('block px-2 font-medium @[20rem]/params:w-2/5', WIDE.cell)}
             >
               <button
                 type="button"
                 onClick={() => setSort(NEXT_SORT[sort])}
-                className="inline-flex min-h-6 items-center gap-1 [&_svg]:size-3"
+                className="inline-flex min-h-5 items-center gap-1 [&_svg]:size-3"
               >
                 Key <SortIcon aria-hidden />
               </button>
             </th>
-            <th className={cn('hidden py-1.5 font-medium @[20rem]/params:w-3/5', WIDE.cell)}>
+            <th className={cn('hidden border-l px-2 font-medium @[20rem]/params:w-3/5', WIDE.cell)}>
               Value
             </th>
           </tr>
@@ -223,7 +228,7 @@ function ParamsTable({
                 plumbing.has(param.section) && 'text-muted-foreground',
               )}
             >
-              <td className={cn('block pt-1.5 pr-3 align-top @[20rem]/params:pb-1.5', WIDE.cell)}>
+              <td className={cn('block px-2 pt-1 align-top @[20rem]/params:py-0.5', WIDE.cell)}>
                 {/* The label sits beside the key, so a labelled row stays one line tall. */}
                 <code className="font-mono text-xs break-all">{param.displayKey}</code>
                 {param.label && (
@@ -232,7 +237,7 @@ function ParamsTable({
               </td>
               <td
                 className={cn(
-                  'relative block pb-1.5 align-top font-mono text-xs break-all @[20rem]/params:pt-1.5',
+                  'relative block px-2 pb-1 align-top font-mono text-xs break-all @[20rem]/params:border-l @[20rem]/params:py-0.5',
                   WIDE.cell,
                 )}
               >
@@ -317,7 +322,7 @@ function ParamsList({
               <dl className={cn(section.plumbing && 'text-muted-foreground')}>
                 {rows.map((param, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-                  <div key={i} className="group relative border-b py-2 last:border-b-0">
+                  <div key={i} className="group relative border-b py-1 last:border-b-0">
                     <dt>
                       <code className="font-mono text-xs break-all">{param.displayKey}</code>
                       {param.label && (
@@ -349,7 +354,7 @@ function ParamsList({
 function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
   const pinned = pins.keys.includes(pinKey(param))
   return (
-    <div className="absolute top-1 right-0 flex">
+    <div className="absolute top-0 right-0 flex">
       <span className={cn('bg-background', !pinned && REVEAL)}>
         <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
           <Button

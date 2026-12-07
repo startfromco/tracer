@@ -15,7 +15,7 @@ export function HeadersView({
   inFlight?: boolean
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <HeaderSection
         title="Request headers"
         headers={request.requestHeaders}

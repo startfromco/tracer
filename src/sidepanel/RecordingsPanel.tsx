@@ -59,7 +59,7 @@ export function RecordingsPanel({
   const countOf = (list: { recordingId?: string }[], id: string) =>
     list.filter((item) => item.recordingId === id).length
   return (
-    <div className="flex flex-col gap-2 py-3">
+    <div className="flex flex-col gap-2 py-2">
       <div className="px-3">
         {active ? (
           <ActiveControl
@@ -112,7 +112,7 @@ export function RecordingsPanel({
       {timeline ?? (
         <>
           <label className={cn(FIELD, 'mx-3')}>
-            <Search className="size-4 shrink-0" aria-hidden />
+            <Search className="size-3.5 shrink-0" aria-hidden />
             <input
               type="search"
               aria-label="Search Recordings"
@@ -133,7 +133,7 @@ export function RecordingsPanel({
             />
           </label>
           {shown.length === 0 ? (
-            <p className="px-5 py-3 text-muted-foreground">
+            <p className="px-3 py-2 text-muted-foreground">
               {recordings.length === 0
                 ? "No Recordings yet. Record journey saves this tab's matching requests until you stop."
                 : 'No Recordings match.'}
@@ -142,7 +142,12 @@ export function RecordingsPanel({
             <ul aria-label="Recordings">
               {groupRecordings(shown, Date.now()).map((day) => (
                 <li key={day.label} role="none">
-                  <h3 className={cn(SECTION, 'sticky top-0 z-10 mt-2 bg-field px-5 py-1.5')}>
+                  <h3
+                    className={cn(
+                      SECTION,
+                      'sticky top-0 z-10 border-y bg-muted px-3 py-0.5 text-muted-foreground',
+                    )}
+                  >
                     {day.label}
                   </h3>
                   <ul>
@@ -220,7 +225,7 @@ function RecordingRow({
         type="button"
         data-row
         onClick={onOpen}
-        className="mx-2 flex w-[calc(100%-1rem)] items-baseline gap-3 px-3 py-2 text-left hover:bg-muted active:bg-field"
+        className="flex w-full items-baseline gap-3 px-3 py-1.5 text-left hover:bg-muted active:bg-field"
       >
         <span className="font-mono text-xs text-muted-foreground tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">

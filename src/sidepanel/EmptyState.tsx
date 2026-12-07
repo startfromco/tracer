@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** DESIGN.md Empty states: a 24px stroke icon, a bold line, then muted lines saying what will show up. */
+/** DESIGN.md Empty states: a muted 32px stroke icon, a medium line, then muted lines saying what will show up. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -13,10 +13,8 @@ export function EmptyState({
 }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <span className="mb-4 grid size-12 place-items-center bg-secondary text-secondary-foreground">
-        <Icon aria-hidden className="size-6" />
-      </span>
-      <p className="text-base font-medium">{title}</p>
+      <Icon aria-hidden strokeWidth={1.5} className="mb-3 size-8 text-muted-foreground" />
+      <p className="text-sm font-medium">{title}</p>
       <p className="mt-1 flex max-w-72 flex-col items-center text-muted-foreground">{children}</p>
     </div>
   )

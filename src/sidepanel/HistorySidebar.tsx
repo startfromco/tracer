@@ -15,11 +15,10 @@ import { CHIP, cn, FIELD, REVEAL } from './ui/cn'
 import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
 
-/** A day or Pinned label above its rows, on a container-high band so days stand apart. */
-const DAY = 'mt-2 bg-field px-5 py-1.5 text-xs font-medium text-muted-foreground'
-/** One 36px row: time, name, then Vendor; the selected one takes the secondary container. */
-const ROW =
-  'group relative mx-2 flex h-9 cursor-default items-center gap-2 pr-1 pl-3 hover:bg-muted'
+/** A day or Pinned label above its rows: a grey band between hairlines, as DevTools groups a list. */
+const DAY = 'border-y bg-muted px-3 py-0.5 text-xs font-medium text-muted-foreground'
+/** One 24px DevTools row: time, name, then Vendor; the selected one takes the secondary container. */
+const ROW = 'group relative flex h-6 cursor-default items-center gap-2 pr-1 pl-3 hover:bg-muted'
 const SELECTED = 'bg-secondary text-secondary-foreground hover:bg-secondary'
 const TIME = '-order-1 w-[58px] shrink-0 font-mono text-xs tabular-nums text-muted-foreground'
 
@@ -107,7 +106,7 @@ export function HistorySidebar({
   const none = pinnedRows.length === 0 && days.every(({ sections }) => sections.length === 0)
   return (
     <>
-      {empty && none && <p className="px-5 py-3 text-muted-foreground">{empty}</p>}
+      {empty && none && <p className="px-3 py-2 text-muted-foreground">{empty}</p>}
       <div ref={list} aria-label={label} role="listbox">
         {pinnedRows.length > 0 && (
           // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
@@ -157,12 +156,12 @@ function Section({
   return (
     // A hairline between Page Visits separates one page's requests from the next.
     // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
-    <div role="group" aria-label={visit.path} className="not-first:mt-2 not-first:border-t">
+    <div role="group" aria-label={visit.path} className="not-first:border-t">
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 px-3 py-1.5 text-left hover:bg-muted"
+        className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-muted"
       >
         <span className="min-w-0 flex-1">
           {/* shortcut: a native title shows the full path on hover only; use Tooltip with a focusable element if keyboard users need it. */}
@@ -213,7 +212,7 @@ function SnapshotRow({
       }}
       className={cn(ROW, selected && SELECTED)}
     >
-      <p className={cn('min-w-0 flex-1 truncate', selected && 'font-medium')}>Snapshot</p>
+      <p className="min-w-0 flex-1 truncate">Snapshot</p>
       <p className={cn(TIME, selected && 'text-secondary-foreground')}>
         {recordingOffset(item.sentAt - offsetFrom)}
       </p>
@@ -272,7 +271,7 @@ function HistoryRow({
         }}
         className={cn(ROW, selected && SELECTED)}
       >
-        <p data-title className={cn('min-w-0 flex-1 truncate', selected && 'font-medium')}>
+        <p data-title className="min-w-0 flex-1 truncate">
           {title}
         </p>
         {/* Time shows first, in one fixed column, so the list reads in firing order; the name stays first for screen readers. */}
@@ -303,7 +302,7 @@ function HistoryRow({
               onTogglePin()
             }}
             className={cn(
-              !pinned && 'absolute right-1 bg-muted group-aria-selected:bg-secondary',
+              !pinned && 'absolute right-0 bg-muted group-aria-selected:bg-secondary',
               !pinned && REVEAL,
             )}
           >
@@ -334,9 +333,9 @@ export function HistoryFilters({
   onKind: (kind?: string) => void
 }) {
   return (
-    <div className="space-y-2 px-3 pt-3 pb-1">
+    <div className="space-y-1 border-b bg-muted px-2 py-1">
       <label className={FIELD}>
-        <Search className="size-4 shrink-0" aria-hidden />
+        <Search className="size-3.5 shrink-0" aria-hidden />
         <input
           type="search"
           aria-label="Search requests"
@@ -361,7 +360,7 @@ export function HistoryFilters({
         )}
       </label>
       {kinds.length > 1 && (
-        <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-1.5">
+        <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-0.5">
           {[undefined, ...kinds].map((option) => (
             // biome-ignore lint/a11y/useSemanticElements: a chip, not a native radio input.
             <button

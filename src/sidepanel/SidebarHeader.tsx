@@ -41,15 +41,15 @@ export function SidebarHeader({
       ? `Capturing · last ${describeRequest(last).title} at ${timeWithSeconds(last.sentAt)}`
       : 'Capturing · waiting for a matching request'
   return (
-    <header className="px-3 pt-2 pb-1">
-      <div className="flex h-10 items-center">
+    <header>
+      <div className="flex h-8 items-center px-3">
         <Tooltip label={status}>
           <span
             role="status"
             aria-label={status}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can read its tooltip (SOURCE.md §10.2).
             tabIndex={0}
-            className={cn('mr-1.5 size-2 shrink-0', capturing ? 'bg-primary' : 'bg-outline')}
+            className={cn('mr-2 size-2 shrink-0', capturing ? 'bg-primary' : 'bg-outline')}
           />
         </Tooltip>
         <p className="flex-1 truncate text-brand font-medium">
@@ -100,7 +100,7 @@ export function SidebarHeader({
         )}
       </div>
       {!capturing && (
-        <p className="mt-1 px-2 text-xs text-muted-foreground">
+        <p className="px-3 pb-1.5 text-xs text-muted-foreground">
           Not capturing ·{' '}
           <Button
             variant="ghost"
@@ -112,7 +112,7 @@ export function SidebarHeader({
         </p>
       )}
       {onClear && confirming && (
-        <div role="alert" className="mt-2 flex flex-col gap-2 bg-muted p-3">
+        <div role="alert" className="mx-2 mb-2 flex flex-col gap-2 border bg-muted p-2">
           <p>
             Remove {clearCount} {clearCount === 1 ? 'request' : 'requests'} from history? This can't
             be undone.

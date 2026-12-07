@@ -18,14 +18,14 @@ export function SecondaryView({
 }) {
   return (
     <section aria-label={title}>
-      <header className="mb-4 flex items-center gap-1">
+      <header className="-mx-3 -mt-3 mb-3 flex h-[26px] items-center gap-1 border-b bg-muted px-1 min-[35rem]:-mx-4">
         <Tooltip label="Back to request details">
-          <Button variant="icon" className="-ml-2" aria-label="Back" onClick={onBack}>
+          <Button variant="icon" aria-label="Back" onClick={onBack}>
             <ChevronLeft />
           </Button>
         </Tooltip>
-        <h1 className="text-lg font-medium">{title}</h1>
-        {aside && <span className="ml-auto text-xs text-muted-foreground">{aside}</span>}
+        <h1 className="font-medium">{title}</h1>
+        {aside && <span className="mr-2 ml-auto text-xs text-muted-foreground">{aside}</span>}
       </header>
       {children}
     </section>

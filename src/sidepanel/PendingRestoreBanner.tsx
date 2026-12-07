@@ -84,7 +84,7 @@ export function PendingRestoreBanner({
   return (
     <section
       aria-label="Pending Restore"
-      className="mb-4 flex flex-col gap-1 bg-secondary p-3 text-secondary-foreground"
+      className="mb-3 flex flex-col gap-1 bg-secondary px-3 py-2 text-secondary-foreground"
     >
       <p className="font-medium">Focus Mode left {plural(ids.length, 'extension')} off</p>
       <ul>
