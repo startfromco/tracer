@@ -134,6 +134,18 @@ test('delete swaps to Cancel and a destructive Delete', async () => {
   expect(await stored()).toEqual({ custom: [], apps: [app('Blog', true, { B: ['b'] })] })
 })
 
+test('Delete App asks a question naming the App, and keeps it until confirmed', async () => {
+  await renderPage([app('Shop', true, { A: ['a', 'b'] })])
+  fireEvent.click(within(appRow('Shop')).getByRole('button', { name: 'Delete App Shop' }))
+  const alert = screen.getByRole('alert')
+  expect(alert.textContent).toContain('Shop')
+  expect(alert.textContent).toContain("can't be undone")
+  expect(appRow('Shop')).toBeDefined()
+  expect(await stored()).toEqual({ custom: [], apps: [app('Shop', true, { A: ['a', 'b'] })] })
+  await act(async () => fireEvent.click(within(alert).getByRole('button', { name: 'Delete' })))
+  expect(await stored()).toEqual({ custom: [], apps: [] })
+})
+
 test('the App row collapses', async () => {
   await renderPage([app('Shop', true, { GA4: ['g/collect'] })])
   const toggle = within(appRow('Shop')).getByRole('button', { name: /^Shop/ })

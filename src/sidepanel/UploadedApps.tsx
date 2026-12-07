@@ -212,14 +212,7 @@ function AppRow({ app }: { app: AppConfig }) {
             {total} {total === 1 ? 'pattern' : 'patterns'}
           </span>
         </button>
-        {confirming ? (
-          <>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button className="text-destructive hover:text-destructive" onClick={remove}>
-              Delete
-            </Button>
-          </>
-        ) : (
+        {!confirming && (
           <Button
             variant="icon"
             aria-label={`Delete App ${app.appName}`}
@@ -242,6 +235,23 @@ function AppRow({ app }: { app: AppConfig }) {
           <Switch.Thumb className={SWITCH_THUMB} />
         </Switch.Root>
       </div>
+      {confirming && (
+        <div role="alert" className="mt-2 flex flex-col gap-2 bg-muted p-3">
+          <p>
+            Delete App {app.appName} and its {total} {total === 1 ? 'pattern' : 'patterns'}? This
+            can't be undone.
+          </p>
+          <div className="flex justify-end gap-1">
+            {/* Focus lands on the safe choice; the trash button that had it is gone. */}
+            <Button autoFocus onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={remove}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      )}
       {open && (
         <div className="pl-5">
           {total > FILTER_THRESHOLD && (
