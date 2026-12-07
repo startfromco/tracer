@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const WIDTH_KEY = 'tracer:sidebar-width'
 const MIN = 200
@@ -10,15 +10,20 @@ const clamp = (width: number) => Math.min(Math.max(width, MIN), maxWidth())
 
 /** The docked sidebar width, saved in `localStorage` (SOURCE.md §16.5). */
 export function useSidebarWidth() {
-  const [width, setWidth] = useState(() =>
-    clamp(Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT),
-  )
+  const [width, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT)
+  // The limit depends on the panel width, so a resize re-clamps what is shown.
+  const [, rerender] = useState(0)
+  useEffect(() => {
+    const onResize = () => rerender((n) => n + 1)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const resize = (next: number) => {
     const clamped = clamp(next)
     localStorage.setItem(WIDTH_KEY, String(clamped))
     setWidth(clamped)
   }
-  return [width, resize] as const
+  return [clamp(width), resize] as const
 }
 
 /** The drag handle on the docked sidebar's right edge, also driven by keys (SOURCE.md §10.4, §17). */

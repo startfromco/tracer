@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, expect, test } from 'vitest'
 import { installFakeChrome } from '../testing/fake-chrome'
@@ -124,6 +124,24 @@ test('the width leaves 272px of the viewport for the rail and details', () => {
     render(<App tabId={3} />)
     press('End')
     expect(width()).toBe('428px')
+  } finally {
+    window.innerWidth = innerWidth
+  }
+})
+
+test('narrowing the panel re-clamps the width; widening restores it', () => {
+  const innerWidth = window.innerWidth
+  localStorage.setItem('tracer:sidebar-width', '500')
+  window.innerWidth = 1200
+  try {
+    render(<App tabId={3} />)
+    expect(width()).toBe('500px')
+    window.innerWidth = 620
+    act(() => void window.dispatchEvent(new Event('resize')))
+    expect(width()).toBe('348px')
+    window.innerWidth = 1200
+    act(() => void window.dispatchEvent(new Event('resize')))
+    expect(width()).toBe('500px')
   } finally {
     window.innerWidth = innerWidth
   }
