@@ -818,6 +818,37 @@ describe('Recordings', () => {
     expect(await listRecordings()).toHaveLength(2)
   })
 
+  test('two Starts sent together make one Recording', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    panel.postMessage(START)
+    panel.postMessage(START)
+    await vi.waitFor(() => expect(changes(panel).length + failures(panel).length).toBe(2))
+    expect(failures(panel)).toEqual([{ type: 'RECORDING_FAILED', command: 'START_RECORDING' }])
+    expect(await listRecordings()).toHaveLength(1)
+  })
+
+  test('a Stop sent during a Start stops that Recording', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    panel.postMessage(START)
+    panel.postMessage(STOP)
+    await vi.waitFor(() => expect(changes(panel)).toHaveLength(2))
+    expect(failures(panel)).toEqual([])
+    const all = await listRecordings()
+    expect(all).toHaveLength(1)
+    expect(all[0].stoppedAt).toBeDefined()
+  })
+
+  test('a panel that closes during a Start leaves no active Recording', async () => {
+    const panel = fake.connect(monitorPortName(5))
+    panel.postMessage(START)
+    panel.disconnect()
+    await vi.waitFor(async () => {
+      const all = await listRecordings()
+      expect(all).toHaveLength(1)
+      expect(all[0].stoppedAt).toBeDefined()
+    })
+  })
+
   test('Stop with no active Recording fails', async () => {
     const panel = fake.connect(monitorPortName(5))
     expect(await command(panel, STOP)).toEqual({

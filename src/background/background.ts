@@ -268,6 +268,13 @@ export function startBackground(): void {
     const recording = recordings.find((recording) => isRecorded(recording, request))
     return recording ? { ...request, recordingId: recording.id } : request
   }
+  // Start, Stop and auto-stop run one at a time, so each sees the last one's result.
+  let recordingQueue: Promise<unknown> = restored
+  const queueRecording = <T>(change: () => Promise<T>): Promise<T> => {
+    const next = recordingQueue.then(change)
+    recordingQueue = next.catch(() => {})
+    return next
+  }
   async function startRecording(
     tabId: number,
     tellFocusMode: (message: BackgroundMessage) => void,
@@ -312,9 +319,10 @@ export function startBackground(): void {
   }
   /** Stops the tab's active Recording, if any, without an asking panel. */
   function autoStop(tabId: number, stoppedAt = Date.now()) {
-    if (!recordings.some(activeOnTab(tabId))) return
-    stopRecording(tabId, stoppedAt).then(
-      (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
+    queueRecording(async () =>
+      recordings.some(activeOnTab(tabId)) ? stopRecording(tabId, stoppedAt) : undefined,
+    ).then(
+      (id) => id && tellAll({ type: 'RECORDING_CHANGED', id }),
       (err) => console.error('auto-stopping a Recording failed', err),
     )
   }
@@ -337,15 +345,13 @@ export function startBackground(): void {
       command === 'START_RECORDING'
         ? (tabId: number) => startRecording(tabId, (message) => replyIfOpen(port, tabId, message))
         : stopRecording
-    restored
-      .then(() => run(tabId))
-      .then(
-        (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
-        (err) => {
-          console.error(`${command} failed`, err)
-          replyIfOpen(port, tabId, { type: 'RECORDING_FAILED', command })
-        },
-      )
+    queueRecording(() => run(tabId)).then(
+      (id) => tellAll({ type: 'RECORDING_CHANGED', id }),
+      (err) => {
+        console.error(`${command} failed`, err)
+        replyIfOpen(port, tabId, { type: 'RECORDING_FAILED', command })
+      },
+    )
   }
   async function saveManualPaste(port: chrome.runtime.Port, tabId: number, text: string) {
     const request = manualPaste(text, { id: crypto.randomUUID(), tabId, sentAt: Date.now() })
