@@ -355,7 +355,7 @@ export function startBackground(): void {
   }
   async function saveManualPaste(port: chrome.runtime.Port, tabId: number, text: string) {
     const request = manualPaste(text, { id: crypto.randomUUID(), tabId, sentAt: Date.now() })
-    const reply = (message: BackgroundMessage) => port.postMessage(message)
+    const reply = (message: BackgroundMessage) => replyIfOpen(port, tabId, message)
     try {
       await putCapturedRequest(request)
     } catch (err) {

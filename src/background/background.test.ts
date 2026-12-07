@@ -746,6 +746,16 @@ describe('SAVE_MANUAL_PASTE', () => {
     expect(port.peer.sent).toEqual([{ type: 'REQUEST_CAPTURED', id: reply.id }, reply])
   })
 
+  test('a panel that closes during the save gets no reply', async () => {
+    const port = fake.connect(monitorPortName(5))
+    const other = fake.connect(monitorPortName(6))
+    port.postMessage({ type: 'SAVE_MANUAL_PASTE', text: 'en=x' })
+    port.disconnect()
+    // The other panel hearing about the save proves the write and the reply step ran.
+    await announced(other, 1)
+    expect(replies(port)).toEqual([])
+  })
+
   test('a storage failure is reported back to the panel', async () => {
     globalThis.indexedDB = {
       open: () => {
