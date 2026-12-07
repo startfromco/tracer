@@ -42,6 +42,7 @@ export function HistorySidebar({
   onTogglePin,
   label = 'Captured requests',
   offsetFrom,
+  empty,
 }: {
   /** Days with an empty label get no day header; only a timeline has Snapshots. */
   days: HistoryDay<Row | SnapshotItem>[]
@@ -60,6 +61,8 @@ export function HistorySidebar({
   label?: string
   /** Rows show their offset from this time instead of their Sent Time. */
   offsetFrom?: number
+  /** Said when there are no rows; left out until the rows have loaded. */
+  empty?: string
 }) {
   const list = useRef<HTMLDivElement>(null)
   const step = (row: Row | SnapshotItem, by: 1 | -1) => {
@@ -101,35 +104,39 @@ export function HistorySidebar({
         onStep={(by) => step(request, by)}
       />
     )
+  const none = pinnedRows.length === 0 && days.every(({ sections }) => sections.length === 0)
   return (
-    <div ref={list} aria-label={label} role="listbox">
-      {pinnedRows.length > 0 && (
-        // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
-        <div role="group" aria-label="Pinned">
-          <p aria-hidden className={DAY}>
-            Pinned
-          </p>
-          {pinnedRows.map(row)}
-        </div>
-      )}
-      {days.map((day) => (
-        <div key={day.label} role="presentation">
-          {day.label && <p className={DAY}>{day.label}</p>}
-          <div>
-            {day.sections.map((section) => (
-              <Section
-                key={section.key}
-                section={section}
-                open={!collapsed.has(section.key)}
-                onToggle={() => onToggle(section.key)}
-              >
-                {section.requests.map(row)}
-              </Section>
-            ))}
+    <>
+      {empty && none && <p className="px-5 py-3 text-muted-foreground">{empty}</p>}
+      <div ref={list} aria-label={label} role="listbox">
+        {pinnedRows.length > 0 && (
+          // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
+          <div role="group" aria-label="Pinned">
+            <p aria-hidden className={DAY}>
+              Pinned
+            </p>
+            {pinnedRows.map(row)}
           </div>
-        </div>
-      ))}
-    </div>
+        )}
+        {days.map((day) => (
+          <div key={day.label} role="presentation">
+            {day.label && <p className={DAY}>{day.label}</p>}
+            <div>
+              {day.sections.map((section) => (
+                <Section
+                  key={section.key}
+                  section={section}
+                  open={!collapsed.has(section.key)}
+                  onToggle={() => onToggle(section.key)}
+                >
+                  {section.requests.map(row)}
+                </Section>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
   )
 }
 

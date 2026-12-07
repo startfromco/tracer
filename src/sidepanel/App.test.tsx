@@ -483,6 +483,12 @@ test('each row shows its title, a captured icon, the time with seconds and its k
 
 const sidebarToggle = () => screen.getByRole('button', { name: /captured requests$/ })
 
+test('an empty request list says so', async () => {
+  render(<App tabId={3} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  expect(await screen.findByText('No requests yet.')).toBeDefined()
+})
+
 test('the rail toggle at the top hides and shows the sidebar', async () => {
   setWide(true)
   render(<App tabId={3} />)

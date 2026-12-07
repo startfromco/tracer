@@ -34,7 +34,7 @@ export function RecordingTimeline({
   sections: HistorySection<Row | SnapshotItem>[]
 } & Pick<
   Parameters<typeof HistorySidebar>[0],
-  'collapsed' | 'onToggle' | 'selectedId' | 'onSelect' | 'onPick' | 'order'
+  'collapsed' | 'onToggle' | 'selectedId' | 'onSelect' | 'onPick' | 'order' | 'empty'
 >) {
   const { startedAt, stoppedAt } = recording
   const active = stoppedAt === undefined

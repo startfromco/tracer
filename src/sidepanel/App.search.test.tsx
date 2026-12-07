@@ -99,6 +99,12 @@ test('the kind chips filter the list and combine with the search', async () => {
   expect(rows()).toEqual(['/cart', 'add_to_cart'])
 })
 
+test('a search that matches nothing says so', async () => {
+  await open(api('one', 1000))
+  type('nothing')
+  expect(screen.getByText('No requests match.')).toBeDefined()
+})
+
 test('j and k step through the filtered list only', async () => {
   await open(api('one', 1000), api('skip', 2000), api('done', 3000))
   type('one')

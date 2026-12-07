@@ -110,6 +110,8 @@ export function App({ tabId }: { tabId: number }) {
   const [recorded, setRecorded] = useState<CapturedRequest[]>([])
   // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
   const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
+  // The lists say they are empty only once the history has loaded.
+  const [loaded, setLoaded] = useState(false)
   const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
   const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>(EMPTY_CONSOLE)
   const errorCount = consoleBuffer.entries.filter(({ level }) => level === 'error').length
@@ -304,7 +306,9 @@ export function App({ tabId }: { tabId: number }) {
         setRecorded((current) => current.reduce(withSaved, stored)),
       ),
       listSnapshotRefs().then(setSnapshots),
-    ]).catch((err) => console.error('reading the history failed', err))
+    ])
+      .then(() => setLoaded(true))
+      .catch((err) => console.error('reading the history failed', err))
     const onMessage = (message: BackgroundMessage) => {
       queue = queue
         .then(() => handle(message))
@@ -529,6 +533,13 @@ export function App({ tabId }: { tabId: number }) {
                 />
                 <HistorySidebar
                   days={days}
+                  empty={
+                    loaded
+                      ? search.trim() || kind
+                        ? 'No requests match.'
+                        : 'No requests yet.'
+                      : undefined
+                  }
                   collapsed={collapsed}
                   onToggle={toggleSection}
                   selectedId={current?.id}
@@ -592,6 +603,13 @@ export function App({ tabId }: { tabId: number }) {
                           await exporters[format]()
                         }}
                         sections={sections ?? []}
+                        // A Recording with Snapshots waits for them, so its empty message never flashes.
+                        empty={
+                          loaded &&
+                          !snapshots.some(({ recordingId }) => recordingId === timeline.id)
+                            ? 'No requests in this Recording yet.'
+                            : undefined
+                        }
                         collapsed={collapsed}
                         onToggle={toggleSection}
                         selectedId={viewedAt >= 0 ? viewed?.id : current?.id}
