@@ -40,7 +40,7 @@ export function HistorySidebar({
   pinnedRows,
   order,
   onTogglePin,
-  label = 'Captured requests',
+  label = 'Captured Requests',
   offsetFrom,
   empty,
 }: {

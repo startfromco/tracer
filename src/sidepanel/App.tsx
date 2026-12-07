@@ -267,7 +267,7 @@ export function App({ tabId }: { tabId: number }) {
     !['console', 'match-patterns', 'settings'].includes(view) && !(view === 'snapshot' && viewed)
   // Match patterns has Upload, and empty Request Details its own call to action.
   const viewHasPrimary = view === 'match-patterns' || (showsDetails && !current)
-  const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
+  const sidebarLabel = sidebarOpen ? 'Hide Captured Requests' : 'Show Captured Requests'
   // Narrow: a pick closes the overlay; focus goes back to its toggle rather than to <body>.
   const closeOverlay = () => {
     if (wide) return
@@ -315,10 +315,10 @@ export function App({ tabId }: { tabId: number }) {
           <span id="console-errors" hidden>
             {plural(errorCount, 'error')}
           </span>
-          <Tooltip label="Match patterns">
+          <Tooltip label="Match Patterns">
             <Button
               variant="icon"
-              aria-label="Match patterns"
+              aria-label="Match Patterns"
               aria-pressed={view === 'match-patterns'}
               onClick={toggleMatchPatterns}
             >
@@ -591,9 +591,9 @@ function Details({
       </EmptyState>
     ) : (
       <EmptyState icon={Filter} title="Tracer isn't capturing">
-        Add a Match pattern to start capturing requests on this tab.
+        Add a Match Pattern to start capturing requests on this tab.
         <Button variant="primary" className="mt-3" onClick={onOpenMatchPatterns}>
-          Open Match patterns
+          Open Match Patterns
         </Button>
         <Button variant="outline" className="mt-2" onClick={onPaste}>
           <ClipboardPaste aria-hidden />

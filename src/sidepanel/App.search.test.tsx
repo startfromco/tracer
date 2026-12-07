@@ -46,7 +46,7 @@ const api = (id: string, sentAt: number): CapturedRequest => ({
 async function open(...requests: CapturedRequest[]) {
   for (const request of requests) await putCapturedRequest(request)
   render(<App tabId={3} />)
-  if (!wide) fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  if (!wide) fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
   await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(requests.length))
 }
 

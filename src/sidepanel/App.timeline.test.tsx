@@ -75,7 +75,7 @@ test('clicking a Recording opens its timeline, whose header has a back button, h
   expect(header.textContent).toContain('2m 5s')
   expect(screen.queryByRole('list', { name: 'Recordings' })).toBeNull()
 
-  fireEvent.click(within(header).getByRole('button', { name: 'All recordings' }))
+  fireEvent.click(within(header).getByRole('button', { name: 'All Recordings' }))
   expect(screen.getByRole('list', { name: 'Recordings' })).toBeDefined()
 })
 
@@ -136,7 +136,7 @@ test('on a narrow panel, selecting a timeline request closes the sidebar overlay
   await putRecording(recording)
   await putCapturedRequest(request('/home-hit', 500, 'home'))
   render(<App tabId={3} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
   await openTimeline()
   fireEvent.click(await within(timelineList()).findByRole('option'))
   expect(screen.queryByRole('listbox')).toBeNull()
@@ -200,7 +200,7 @@ test('starting a Recording opens its timeline', async () => {
 })
 
 const header = () => screen.getByRole('region', { name: 'Recording' })
-const deleteButton = () => within(header()).getByRole('button', { name: 'Delete recording' })
+const deleteButton = () => within(header()).getByRole('button', { name: 'Delete Recording' })
 const deletes = () =>
   port().sent.filter((message) => (message as { type: string }).type === 'DELETE_RECORDING')
 
@@ -210,7 +210,9 @@ test('Delete recording is disabled while the Recording is active, saying why', a
   await openTimeline()
   expect(deleteButton().getAttribute('aria-disabled')).toBe('true')
   fireEvent.focus(deleteButton())
-  expect((await screen.findByRole('tooltip')).textContent).toBe('Stop recording before deleting it')
+  expect((await screen.findByRole('tooltip')).textContent).toBe(
+    'Stop the Recording before deleting it',
+  )
   fireEvent.click(deleteButton())
   expect(within(header()).queryByRole('button', { name: 'Delete' })).toBeNull()
 })
@@ -254,6 +256,6 @@ test('a failed delete shows a toast and leaves the Recording in place', async ()
   render(<App tabId={3} />)
   await openTimeline()
   await fromBackground({ type: 'DELETE_FAILED', recordingId: 'rec1' })
-  await waitFor(() => expect(error).toHaveBeenCalledWith("Couldn't delete the recording"))
+  await waitFor(() => expect(error).toHaveBeenCalledWith("Couldn't delete the Recording"))
   expect(header()).toBeDefined()
 })

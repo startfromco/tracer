@@ -71,7 +71,7 @@ test('the sidebar has Requests and Recordings tabs, Requests first and selected'
   const tabs = screen.getAllByRole('tab').filter((tab) => tab.closest('aside'))
   expect(tabs.map((tab) => tab.textContent)).toEqual(['Requests', 'Recordings'])
   expect(tabs[0].getAttribute('aria-selected')).toBe('true')
-  expect(screen.getByRole('listbox', { name: 'Captured requests' })).toBeDefined()
+  expect(screen.getByRole('listbox', { name: 'Captured Requests' })).toBeDefined()
 })
 
 test('idle, the Recordings tab offers Record journey with a red dot and says what it saves', async () => {
@@ -217,8 +217,8 @@ test('Recordings group by day under sticky headers, rows showing time, host, dur
   expect(headers.map((h) => h.textContent)).toEqual(['Today', 'Nov 18, 2026'])
   expect(headers[0].classList).toContain('sticky')
   expect(rows()).toEqual([
-    '14:05shop.example.com38s · 2 requests · 0 snapshots',
-    '09:30b.com2m 5s · 0 requests · 1 snapshot',
+    '14:05shop.example.com38s · 2 requests · 0 Snapshots',
+    '09:30b.com2m 5s · 0 requests · 1 Snapshot',
   ])
 })
 
@@ -237,12 +237,12 @@ test('a Recording row counts each Snapshot as SNAPSHOT_SAVED announces it', asyn
   })
   await putSnapshot(snapshot('s1'))
   await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's1', recordingId: 'rec1' })
-  await waitFor(() => expect(rows()[0]).toContain('0 requests · 1 snapshot'))
+  await waitFor(() => expect(rows()[0]).toContain('0 requests · 1 Snapshot'))
   // Announced twice, counted once.
   await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's1', recordingId: 'rec1' })
   await putSnapshot(snapshot('s2'))
   await fromBackground({ type: 'SNAPSHOT_SAVED', id: 's2', recordingId: 'rec1' })
-  await waitFor(() => expect(rows()[0]).toContain('0 requests · 2 snapshots'))
+  await waitFor(() => expect(rows()[0]).toContain('0 requests · 2 Snapshots'))
 })
 
 test('an active Recording shows a live icon and Recording…, and the list follows RECORDING_CHANGED', async () => {
@@ -278,7 +278,7 @@ test('search finds Recordings by captured content, and ArrowDown moves into the 
   render(<App tabId={3} />)
   openRecordings()
   await vi.waitFor(() => expect(rows()).toHaveLength(2))
-  const search = screen.getByRole('searchbox', { name: 'Search recordings' })
+  const search = screen.getByRole('searchbox', { name: 'Search Recordings' })
   fireEvent.change(search, { target: { value: 'PURCHASE' } })
   expect(rows()).toHaveLength(1)
   expect(rows()[0]).toContain('shop.example.com')
@@ -352,13 +352,13 @@ test('a failed start shows an inline error with Retry and Dismiss', async () => 
   openRecordings()
   await fromBackground({ type: 'RECORDING_FAILED', command: 'START_RECORDING' })
   const alert = await screen.findByRole('alert')
-  expect(alert.textContent).toContain("Couldn't start the recording")
+  expect(alert.textContent).toContain("Couldn't start the Recording")
   fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
   expect(commands()).toEqual([{ type: 'START_RECORDING' }])
   expect(screen.queryByRole('alert')).toBeNull()
 
   await fromBackground({ type: 'RECORDING_FAILED', command: 'STOP_RECORDING' })
-  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't stop the recording")
+  expect((await screen.findByRole('alert')).textContent).toContain("Couldn't stop the Recording")
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
   expect(screen.queryByRole('alert')).toBeNull()
   expect(commands()).toHaveLength(1)
@@ -375,7 +375,7 @@ test('requests in a Recording, saved or in flight, stay out of the Requests tab'
     requests: [request('pending', 'rec1'), request('open')],
   })
   const ids = () =>
-    within(screen.getByRole('listbox', { name: 'Captured requests' }))
+    within(screen.getByRole('listbox', { name: 'Captured Requests' }))
       .queryAllByRole('option')
       .map((row) => row.getAttribute('data-id'))
       .sort()
@@ -386,13 +386,13 @@ test('requests in a Recording, saved or in flight, stay out of the Requests tab'
 test('in the narrow overlay Escape clears a Recordings search first, then closes the overlay', async () => {
   wide = false
   render(<App tabId={3} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
   openRecordings()
-  const search = screen.getByRole('searchbox', { name: 'Search recordings' }) as HTMLInputElement
+  const search = screen.getByRole('searchbox', { name: 'Search Recordings' }) as HTMLInputElement
   fireEvent.change(search, { target: { value: 'shop' } })
   fireEvent.keyDown(search, { key: 'Escape' })
   expect(search.value).toBe('')
-  expect(screen.getByRole('searchbox', { name: 'Search recordings' })).toBe(search)
+  expect(screen.getByRole('searchbox', { name: 'Search Recordings' })).toBe(search)
   fireEvent.keyDown(search, { key: 'Escape' })
-  expect(screen.queryByRole('searchbox', { name: 'Search recordings' })).toBeNull()
+  expect(screen.queryByRole('searchbox', { name: 'Search Recordings' })).toBeNull()
 })

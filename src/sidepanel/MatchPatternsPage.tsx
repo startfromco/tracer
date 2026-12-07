@@ -48,7 +48,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <SecondaryView
-      title="Match patterns"
+      title="Match Patterns"
       onBack={onBack}
       aside={config && `${activePatterns(config).length} active`}
     >
@@ -57,13 +57,13 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
         className="flex items-center bg-field pr-1 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
       >
         <input
-          aria-label="Custom pattern"
+          aria-label="Custom Pattern"
           placeholder="e.g. api.example.com/track"
           className="h-9 min-w-0 flex-1 bg-transparent px-3 font-mono text-xs outline-none placeholder:text-muted-foreground"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <Button type="submit" variant="icon" className="size-7" aria-label="Add pattern">
+        <Button type="submit" variant="icon" className="size-7" aria-label="Add Custom Pattern">
           <Plus />
         </Button>
       </form>
@@ -73,7 +73,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
             <span className="min-w-0 flex-1 break-all font-mono text-xs">{pattern}</span>
             <Button
               variant="icon"
-              aria-label={`Delete pattern ${pattern}`}
+              aria-label={`Delete Custom Pattern ${pattern}`}
               className={cn(REVEAL, 'hover:text-destructive focus-visible:opacity-100')}
               onClick={() => deletePattern(pattern)}
             >

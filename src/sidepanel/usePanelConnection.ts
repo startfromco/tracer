@@ -60,7 +60,7 @@ export function usePanelConnection(tabId: number, onHistoryCleared: () => void) 
           break
         case 'DELETE_FAILED':
           toast.error(
-            message.recordingId ? "Couldn't delete the recording" : "Couldn't clear the history",
+            message.recordingId ? "Couldn't delete the Recording" : "Couldn't clear the history",
           )
           break
         case 'REQUESTS_DELETED': {

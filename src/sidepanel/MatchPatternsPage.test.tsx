@@ -39,7 +39,7 @@ test('Enter adds the trimmed pattern and clears the input', async () => {
 test('the + button adds a pattern', async () => {
   await renderPage()
   type('b/ss')
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add pattern' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add Custom Pattern' })))
   expect(await stored()).toEqual({ custom: ['b/ss'] })
 })
 
@@ -58,7 +58,7 @@ test('the delete button removes a pattern', async () => {
   await fake.chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect', 'b/ss'] } })
   await renderPage(2)
   await act(async () =>
-    fireEvent.click(screen.getByRole('button', { name: 'Delete pattern g/collect' })),
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Custom Pattern g/collect' })),
   )
   expect(await stored()).toEqual({ custom: ['b/ss'] })
   expect(screen.getByText('1 active')).toBeDefined()
@@ -68,7 +68,7 @@ test('the delete button removes a pattern', async () => {
 test('the delete button is revealed on hover or focus', async () => {
   await fake.chrome.storage.local.set({ matchPatternConfig: { custom: ['g/collect'] } })
   await renderPage(1)
-  const remove = await screen.findByRole('button', { name: 'Delete pattern g/collect' })
+  const remove = await screen.findByRole('button', { name: 'Delete Custom Pattern g/collect' })
   expect(remove.className).toContain('opacity-0')
   expect(remove.className).toContain('group-hover:opacity-100')
   expect(remove.className).toContain('focus-visible:opacity-100')

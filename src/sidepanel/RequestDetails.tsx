@@ -42,8 +42,8 @@ export function RequestDetails({
     ? events.reduce((sum, event) => sum + event.params.length, 0)
     : apiCallParameterCount(payload)
   const summary = [
-    vendor?.shortName ?? 'API call',
-    events.length > 1 && `${events.length} hits`,
+    vendor?.shortName ?? 'API Call',
+    events.length > 1 && `${events.length} Hits`,
     `${parameters} parameters`,
     pasted ? 'Pasted' : new Date(request.sentAt).toLocaleTimeString(),
     request.initiator && URL.parse(request.initiator)?.hostname,

@@ -107,7 +107,7 @@ export function SidebarHeader({
             className="h-auto p-0 text-primary underline underline-offset-2"
             onClick={onOpenMatchPatterns}
           >
-            Add a Match pattern
+            Add a Match Pattern
           </Button>
         </p>
       )}

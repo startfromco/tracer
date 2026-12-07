@@ -103,7 +103,7 @@ export function RecordingsPanel({
           className="mx-3 flex items-center gap-1 border border-destructive py-1 pr-1 pl-3"
         >
           <p className="flex-1 text-destructive">
-            Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the recording
+            Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the Recording
           </p>
           <Button onClick={() => onCommand(failed)}>Retry</Button>
           <Button onClick={onDismiss}>Dismiss</Button>
@@ -115,8 +115,8 @@ export function RecordingsPanel({
             <Search className="size-4 shrink-0" aria-hidden />
             <input
               type="search"
-              aria-label="Search recordings"
-              placeholder={`Search ${recordings.length} recordings…`}
+              aria-label="Search Recordings"
+              placeholder={`Search ${recordings.length} Recordings…`}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => {
@@ -238,7 +238,7 @@ function RecordingRow({
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">
             {recordingLength(recording)} · {plural(requests, 'request')} ·{' '}
-            {plural(snapshots, 'snapshot')}
+            {plural(snapshots, 'Snapshot')}
           </span>
         </span>
       </button>

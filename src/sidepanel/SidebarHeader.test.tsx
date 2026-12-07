@@ -45,13 +45,13 @@ test('with no active patterns the lamp is muted and a notice links to Match patt
   header({ onOpenMatchPatterns })
   expect(lamp().classList).not.toContain('bg-primary')
   expect(await lampTooltip()).toBe('Not capturing')
-  fireEvent.click(screen.getByRole('button', { name: 'Add a Match pattern' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add a Match Pattern' }))
   expect(onOpenMatchPatterns).toHaveBeenCalled()
 })
 
 test('the notice is gone while capturing', () => {
   header({ capturing: true })
-  expect(screen.queryByRole('button', { name: 'Add a Match pattern' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Add a Match Pattern' })).toBeNull()
 })
 
 test('the brand title links devvrat to devvrat.cc in a new tab', () => {

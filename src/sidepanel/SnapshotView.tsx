@@ -34,7 +34,7 @@ export function SnapshotView({
   if (!recording)
     return (
       <SecondaryView title="Snapshot" onBack={onBack}>
-        <p>This Snapshot is gone: its recording was deleted.</p>
+        <p>This Snapshot is gone: its Recording was deleted.</p>
       </SecondaryView>
     )
   return (

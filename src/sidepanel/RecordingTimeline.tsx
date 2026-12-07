@@ -10,7 +10,7 @@ import { Tooltip } from './ui/tooltip'
 
 const UNAVAILABLE: Record<SnapshotsUnavailable, string> = {
   canceled_by_user:
-    'Snapshots stopped because the debugging bar was cancelled. The bar applies to the whole browser, so Snapshots stopped for every active recording.',
+    'Snapshots stopped because the debugging bar was cancelled. The bar applies to the whole browser, so Snapshots stopped for every active Recording.',
   debugger_attached:
     'Snapshots stopped because DevTools or another debugger is attached to the tab.',
   restricted_page: "Snapshots stopped because Chrome doesn't allow them on this page.",
@@ -44,7 +44,7 @@ export function RecordingTimeline({
       <section aria-label="Recording" className="px-3">
         <Button className="-ml-2" onClick={onBack}>
           <ArrowLeft aria-hidden />
-          All recordings
+          All Recordings
         </Button>
         <h2
           className="mt-1 truncate font-mono text-base font-medium"
@@ -58,11 +58,11 @@ export function RecordingTimeline({
         {/* -ml-1 cancels the icon buttons' inset, so the first glyph lines up with the text above. */}
         <div className="-ml-1 flex items-center gap-1">
           <ExportDialog onExport={onExport} />
-          <Tooltip label={active ? 'Stop recording before deleting it' : 'Delete recording'}>
+          <Tooltip label={active ? 'Stop the Recording before deleting it' : 'Delete Recording'}>
             {/* aria-disabled keeps it focusable, so the reason stays reachable. */}
             <Button
               variant="icon"
-              aria-label="Delete recording"
+              aria-label="Delete Recording"
               aria-disabled={active}
               onClick={() => active || setConfirming(true)}
               className="aria-disabled:opacity-50"
@@ -78,7 +78,7 @@ export function RecordingTimeline({
         )}
         {confirming && !active && (
           <div role="alert" className="mt-2 flex flex-col gap-2 bg-muted p-3">
-            <p>Delete this recording and everything in it? This can't be undone.</p>
+            <p>Delete this Recording and everything in it? This can't be undone.</p>
             <div className="flex justify-end gap-1">
               <Button onClick={() => setConfirming(false)}>Cancel</Button>
               <Button

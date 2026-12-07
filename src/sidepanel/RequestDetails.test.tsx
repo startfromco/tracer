@@ -57,7 +57,7 @@ test('a batch is titled by its first event and a count, with every name in a too
     }),
   )
   expect(heading().textContent).toBe('page_view +2')
-  expect(screen.getByText(`GA4 · 3 hits · 7 parameters · ${time} · shop.example.com`)).toBeDefined()
+  expect(screen.getByText(`GA4 · 3 Hits · 7 parameters · ${time} · shop.example.com`)).toBeDefined()
   fireEvent.focus(screen.getByText('page_view +2'))
   expect((await screen.findByRole('tooltip')).textContent).toBe('page_view, scroll, click')
 })
@@ -66,10 +66,10 @@ test('an API Call is titled by its URL path and counts its parameters', () => {
   const api = { url: 'https://api.example.com/v1/cart?id=7&x=1', query: 'id=7&x=1' }
   const { unmount } = show(captured(api))
   expect(heading().textContent).toBe('/v1/cart')
-  expect(screen.getByText(`API call · 2 parameters · ${time} · shop.example.com`)).toBeDefined()
+  expect(screen.getByText(`API Call · 2 parameters · ${time} · shop.example.com`)).toBeDefined()
   unmount()
   show(captured({ ...api, method: 'POST', requestBody: '{"a":1,"b":[2],"c":{}}' }))
-  expect(screen.getByText(`API call · 3 parameters · ${time} · shop.example.com`)).toBeDefined()
+  expect(screen.getByText(`API Call · 3 parameters · ${time} · shop.example.com`)).toBeDefined()
 })
 
 test('Previous and Next sit in the card header and are disabled without a request to step to', () => {
@@ -305,7 +305,7 @@ test('a Manual Paste with no URL or event is titled Pasted payload in sans-serif
   show(pasted('{"a": 1}'))
   expect(heading().textContent).toBe('Pasted payload')
   expect(heading().classList).not.toContain('font-mono')
-  expect(screen.getByText('API call · 1 parameters · Pasted')).toBeDefined()
+  expect(screen.getByText('API Call · 1 parameters · Pasted')).toBeDefined()
 })
 
 test('a pasted URL no Vendor recognises is still decoded from its keys', () => {

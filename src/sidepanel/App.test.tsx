@@ -97,8 +97,8 @@ test('with no active patterns the main pane says Tracer is not capturing', async
   expect(
     within(screen.getByRole('main')).getByRole('button', { name: 'Paste payload' }).classList,
   ).toContain('border')
-  fireEvent.click(screen.getByRole('button', { name: 'Open Match patterns' }))
-  expect(screen.getByRole('heading', { name: 'Match patterns' })).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Open Match Patterns' }))
+  expect(screen.getByRole('heading', { name: 'Match Patterns' })).toBeDefined()
 })
 
 test('with active patterns and no request the main pane is waiting for a request', async () => {
@@ -127,9 +127,9 @@ test('the rail holds the sidebar toggle, Console, Match patterns, Settings and t
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label'))
   expect(names).toEqual([
-    'Show captured requests',
+    'Show Captured Requests',
     'Console',
-    'Match patterns',
+    'Match Patterns',
     'Settings',
     'Dark theme',
   ])
@@ -137,7 +137,7 @@ test('the rail holds the sidebar toggle, Console, Match patterns, Settings and t
 
 test('Match patterns opens a secondary view and the back button returns', async () => {
   render(<App tabId={3} />)
-  const railButton = screen.getByRole('button', { name: 'Match patterns' })
+  const railButton = screen.getByRole('button', { name: 'Match Patterns' })
   expect(railButton.getAttribute('aria-pressed')).toBe('false')
   fireEvent.click(railButton)
   expect(railButton.getAttribute('aria-pressed')).toBe('true')
@@ -146,12 +146,12 @@ test('Match patterns opens a secondary view and the back button returns', async 
   expect((await screen.findByRole('tooltip')).textContent).toBe('Back to request details')
   fireEvent.click(back)
   expect(railButton.getAttribute('aria-pressed')).toBe('false')
-  expect(screen.queryByRole('heading', { name: 'Match patterns' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Match Patterns' })).toBeNull()
 })
 
 test('every icon-only button has an aria-label', () => {
   render(<App tabId={3} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Match patterns' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Match Patterns' }))
   for (const button of screen.getAllByRole('button')) {
     if (!button.textContent?.trim()) expect(button.getAttribute('aria-label')).toBeTruthy()
   }
@@ -215,8 +215,8 @@ test('when the service worker restarts, the panel reconnects and pings on the ne
 
 test('a typed Custom pattern is saved on Enter', async () => {
   render(<App tabId={3} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Match patterns' }))
-  const input = screen.getByLabelText('Custom pattern')
+  fireEvent.click(screen.getByRole('button', { name: 'Match Patterns' }))
+  const input = screen.getByLabelText('Custom Pattern')
   fireEvent.change(input, { target: { value: '  g/collect ' } })
   fireEvent.submit(input)
   await vi.waitFor(() =>
@@ -475,7 +475,7 @@ test('the sidebar lists every saved request outside a Recording, from every tab,
   await putCapturedRequest({ ...hit('b', 'newer'), sentAt: 2000 })
   await putCapturedRequest({ ...hit('c', 'recorded'), sentAt: 3000, recordingId: 'rec' })
   render(<App tabId={3} />)
-  expect(await screen.findByRole('listbox', { name: 'Captured requests' })).toBeDefined()
+  expect(await screen.findByRole('listbox', { name: 'Captured Requests' })).toBeDefined()
   await vi.waitFor(() => expect(optionTitles()).toEqual(['newer', 'older']))
 })
 
@@ -504,11 +504,11 @@ test('each row shows its title, a captured icon, the time with seconds and its k
   expect(api.classList).not.toContain('bg-secondary')
 })
 
-const sidebarToggle = () => screen.getByRole('button', { name: /captured requests$/ })
+const sidebarToggle = () => screen.getByRole('button', { name: /Captured Requests$/ })
 
 test('an empty request list says so', async () => {
   render(<App tabId={3} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
   expect(await screen.findByText('No requests yet.')).toBeDefined()
 })
 
@@ -545,12 +545,12 @@ test('the rail toggle at the top hides and shows the sidebar', async () => {
   render(<App tabId={3} />)
   const rail = screen.getByRole('navigation')
   expect(within(rail).getAllByRole('button')[0]).toBe(sidebarToggle())
-  expect(sidebarToggle().getAttribute('aria-label')).toBe('Hide captured requests')
+  expect(sidebarToggle().getAttribute('aria-label')).toBe('Hide Captured Requests')
   fireEvent.focus(sidebarToggle())
-  expect((await screen.findByRole('tooltip')).textContent).toBe('Hide captured requests')
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Hide Captured Requests')
   fireEvent.click(sidebarToggle())
   expect(screen.queryByRole('listbox')).toBeNull()
-  expect(sidebarToggle().getAttribute('aria-label')).toBe('Show captured requests')
+  expect(sidebarToggle().getAttribute('aria-label')).toBe('Show Captured Requests')
   fireEvent.click(sidebarToggle())
   expect(screen.getByRole('listbox')).toBeDefined()
 })
@@ -584,7 +584,7 @@ test('below 560px the sidebar overlays the details right of the rail and closes 
 test('below 560px opening Match patterns closes the overlay', async () => {
   render(<App tabId={3} />)
   fireEvent.click(sidebarToggle())
-  fireEvent.click(screen.getByRole('button', { name: 'Match patterns' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Match Patterns' }))
   expect(screen.queryByRole('listbox')).toBeNull()
 })
 
@@ -754,7 +754,7 @@ describe('Manual Paste', () => {
 
   test('the sidebar toolbar has a Paste payload button that opens the dialog', () => {
     render(<App tabId={3} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
     fireEvent.click(
       within(screen.getByRole('complementary')).getByRole('button', { name: 'Paste payload' }),
     )
@@ -794,7 +794,7 @@ describe('Manual Paste', () => {
     expect(title()).toBe('page_view')
     expect(screen.getByText(/· Pasted$/)).toBeDefined()
     // Reopening starts empty.
-    fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
     fireEvent.click(
       within(screen.getByRole('complementary')).getByRole('button', { name: 'Paste payload' }),
     )
@@ -839,7 +839,7 @@ describe('Manual Paste', () => {
 
   test('below 560px a save from the sidebar closes the overlay', async () => {
     render(<App tabId={3} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
     fireEvent.click(
       within(screen.getByRole('complementary')).getByRole('button', { name: 'Paste payload' }),
     )

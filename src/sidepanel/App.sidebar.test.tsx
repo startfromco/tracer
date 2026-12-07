@@ -23,8 +23,8 @@ beforeEach(() => {
 })
 
 const pin = () => screen.getByRole('button', { name: 'Pin sidebar' })
-const sidebarToggle = () => screen.getByRole('button', { name: /captured requests$/ })
-const matchPatterns = () => screen.getByRole('button', { name: 'Match patterns' })
+const sidebarToggle = () => screen.getByRole('button', { name: /Captured Requests$/ })
+const matchPatterns = () => screen.getByRole('button', { name: 'Match Patterns' })
 
 test('on a wide panel Pin keeps the sidebar docked while Match patterns opens, and is remembered', () => {
   const { unmount } = render(<App tabId={3} />)

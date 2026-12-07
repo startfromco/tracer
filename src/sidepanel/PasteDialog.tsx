@@ -64,7 +64,7 @@ function PasteForm({ onSave }: { onSave: (text: string) => Promise<void> }) {
           event.preventDefault()
           void submit()
         }}
-        placeholder="Query string, hit URL, URL with body lines, or JSON"
+        placeholder="Query string, Hit URL, URL with body lines, or JSON"
         className="h-40 resize-y border border-outline bg-background p-2 font-mono text-xs"
       />
       <p role="status" className="text-xs text-muted-foreground">

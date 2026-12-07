@@ -186,7 +186,7 @@ test('a Snapshot whose Recording is deleted while open shows the missing state',
   await openSnapshot()
   globalThis.indexedDB = new IDBFactory()
   await fromBackground({ type: 'RECORDING_CHANGED', id: 'rec1' })
-  await waitFor(() => expect(viewer().textContent).toContain('recording was deleted'))
+  await waitFor(() => expect(viewer().textContent).toContain('Recording was deleted'))
   expect(within(viewer()).queryByAltText('Snapshot')).toBeNull()
 })
 
@@ -202,7 +202,7 @@ test('on a narrow panel, opening a Snapshot closes the sidebar overlay', async (
   await putRecording(recording)
   await putSnapshot(snapshot('s1', 5_000, 'home'))
   render(<App tabId={3} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Show captured requests' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
   await openTimeline()
   fireEvent.click(await within(timelineList()).findByRole('option'))
   expect(screen.queryByRole('listbox')).toBeNull()
