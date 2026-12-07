@@ -418,32 +418,53 @@ export function startBackground(): void {
     if (!monitored.has(tabId)) void startMonitoringTab(tabId)
     monitored.set(tabId, (monitored.get(tabId) ?? new Set()).add(port))
     port.onMessage.addListener((message: PanelMessage) => {
-      if (message.type === 'LIST_IN_FLIGHT') port.postMessage(inFlightChanged(tabId))
-      else if (message.type === 'LIST_CONSOLE') port.postMessage(consoleListed(tabId))
-      else if (message.type === 'CLEAR_CONSOLE') {
-        consoles.delete(tabId)
-        tell(tabId, consoleListed(tabId))
-      } else if (message.type === 'DELETE_CAPTURED_REQUESTS')
-        deleteHistory().then(
-          (ids) => tellAll({ type: 'REQUESTS_DELETED', ids }),
-          (err) => {
-            console.error('clearing the history failed', err)
-            replyIfOpen(port, tabId, { type: 'DELETE_FAILED' })
-          },
-        )
-      else if (message.type === 'DELETE_RECORDING')
-        removeRecording(message.id).then(
-          () => tellAll({ type: 'RECORDING_CHANGED', id: message.id }),
-          (err) => {
-            console.error('deleting a Recording failed', err)
-            replyIfOpen(port, tabId, { type: 'DELETE_FAILED', recordingId: message.id })
-          },
-        )
-      else if (message.type === 'FORGET_PENDING_RESTORE')
-        void focusMode(() => forgetPendingRestore(message.ids))
-      else if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
-      else if (message.type === 'START_RECORDING' || message.type === 'STOP_RECORDING')
-        runRecordingCommand(port, tabId, message.type)
+      switch (message.type) {
+        case 'PING':
+          // Its arrival alone keeps the worker awake.
+          break
+        case 'LIST_IN_FLIGHT':
+          port.postMessage(inFlightChanged(tabId))
+          break
+        case 'LIST_CONSOLE':
+          port.postMessage(consoleListed(tabId))
+          break
+        case 'CLEAR_CONSOLE': {
+          consoles.delete(tabId)
+          tell(tabId, consoleListed(tabId))
+          break
+        }
+        case 'DELETE_CAPTURED_REQUESTS':
+          deleteHistory().then(
+            (ids) => tellAll({ type: 'REQUESTS_DELETED', ids }),
+            (err) => {
+              console.error('clearing the history failed', err)
+              replyIfOpen(port, tabId, { type: 'DELETE_FAILED' })
+            },
+          )
+          break
+        case 'DELETE_RECORDING':
+          removeRecording(message.id).then(
+            () => tellAll({ type: 'RECORDING_CHANGED', id: message.id }),
+            (err) => {
+              console.error('deleting a Recording failed', err)
+              replyIfOpen(port, tabId, { type: 'DELETE_FAILED', recordingId: message.id })
+            },
+          )
+          break
+        case 'FORGET_PENDING_RESTORE':
+          void focusMode(() => forgetPendingRestore(message.ids))
+          break
+        case 'SAVE_MANUAL_PASTE':
+          if (isSaveManualPaste(message)) void saveManualPaste(port, tabId, message.text)
+          break
+        case 'START_RECORDING':
+        case 'STOP_RECORDING':
+          runRecordingCommand(port, tabId, message.type)
+          break
+        default:
+          // A new PanelMessage type fails to compile here until it is handled.
+          message satisfies never
+      }
     })
     port.onDisconnect.addListener(() => {
       const ports = monitored.get(tabId)
