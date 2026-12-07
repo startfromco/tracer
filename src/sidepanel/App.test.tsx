@@ -578,6 +578,18 @@ test('pinning a row moves it to a Pinned section on top and saves its id', async
   expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
 })
 
+test('Pin is out of the Tab order; P on a focused row pins it', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  await capture('one', 'two', 'three')
+  expect(pinButton(option('/one')).tabIndex).toBe(-1)
+  const row = option('/one')
+  row.focus()
+  fireEvent.keyDown(row, { key: 'p' })
+  expect(optionTitles()).toEqual(['/one', '/three', '/two'])
+  expect(JSON.parse(localStorage.getItem('tracer:pinned-entries') ?? '')).toEqual(['one'])
+})
+
 test('saved pins come back when the panel opens', async () => {
   setWide(true)
   localStorage.setItem('tracer:pinned-entries', '["one"]')

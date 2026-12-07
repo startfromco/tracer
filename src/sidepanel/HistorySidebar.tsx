@@ -249,12 +249,14 @@ function HistoryRow({
         data-id={row.id}
         aria-selected={selected}
         tabIndex={tabbable ? 0 : -1}
+        aria-keyshortcuts={onTogglePin ? 'P' : undefined}
         onClick={onPick}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return
           if (event.key === 'Enter' || event.key === ' ') onPick()
           else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
             onStep(event.key === 'ArrowDown' ? 1 : -1)
+          else if (event.key === 'p' && onTogglePin) onTogglePin()
           else return
           event.preventDefault()
         }}
@@ -285,6 +287,7 @@ function HistoryRow({
             variant="icon"
             aria-label={pinned ? 'Unpin' : 'Pin'}
             aria-pressed={pinned}
+            tabIndex={-1}
             onClick={(event) => {
               event.stopPropagation()
               onTogglePin()
