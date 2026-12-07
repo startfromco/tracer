@@ -607,7 +607,7 @@ export function App({ tabId }: { tabId: number }) {
           </aside>
         )}
         {docked && <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />}
-        <main className="main-pane min-w-0 flex-1">
+        <main className="main-pane min-w-0 flex-1" inert={!wide && sidebarOpen}>
           {/* A Pending Restore exists only while Focus Mode is not engaged. */}
           {!recordings.some(isActive) && (
             <PendingRestoreBanner
