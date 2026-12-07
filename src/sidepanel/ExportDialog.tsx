@@ -10,7 +10,7 @@ import { exportFilename, type TimelineExportInput, timelineHtml } from '../domai
 import { readPinnedKeys } from './DecodedPayloadView'
 import { SettingSwitch } from './SettingsPage'
 import { Button } from './ui/button'
-import { cn } from './ui/cn'
+import { cn, DIALOG } from './ui/cn'
 import { Tooltip } from './ui/tooltip'
 
 /** Which file to build, chosen in the dialog (SOURCE.md §12). */
@@ -57,11 +57,8 @@ export function ExportDialog({
       <Dialog.Portal>
         {/* DESIGN.md: flat, so the overlay only blocks clicks. */}
         <Dialog.Overlay className="dialog-scrim fixed inset-0 z-50" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border-2 border-foreground bg-background p-4"
-        >
-          <Dialog.Title className="text-base font-bold">Export Recording</Dialog.Title>
+        <Dialog.Content aria-describedby={undefined} className={DIALOG}>
+          <Dialog.Title className="text-xl">Export Recording</Dialog.Title>
           {/* Inside Content, so each opening starts with credentials off. */}
           <ExportForm
             onExport={async (options) => {
@@ -97,20 +94,19 @@ function ExportForm({ onExport }: { onExport: (options: ExportOptions) => Promis
         value={format}
         onValueChange={(value) => setFormat(value as ExportFormat)}
         aria-label="Export"
-        className="-mx-2 flex flex-col"
+        className="-mx-2 flex flex-col gap-1"
       >
         {FORMATS.map(({ value, name, description }, i) => (
           <RadioGroup.Item
             key={value}
             value={value}
             className={cn(
-              'flex items-start gap-2 p-2 text-left aria-checked:bg-accent',
-              i > 0 && 'border-t',
+              'flex items-start gap-2 rounded-xl p-2 text-left hover:bg-foreground/8 aria-checked:bg-secondary aria-checked:text-secondary-foreground',
             )}
           >
             <span>
-              <span className="block font-semibold">{name}</span>
-              <span className="block text-muted-foreground">{description}</span>
+              <span className="block font-medium">{name}</span>
+              <span className="block opacity-80">{description}</span>
             </span>
           </RadioGroup.Item>
         ))}

@@ -194,10 +194,10 @@ function ParamsTable({
     <div className="@container/params">
       <table className={cn('block w-full table-fixed', WIDE.table)}>
         <thead className={cn('block', WIDE.head)}>
-          <tr className={cn('block border-b-2 border-foreground text-left text-xs', WIDE.row)}>
+          <tr className={cn('block border-b text-left text-xs text-muted-foreground', WIDE.row)}>
             <th
               aria-sort={sort}
-              className={cn('block py-1 pr-3 font-bold @[20rem]/params:w-2/5', WIDE.cell)}
+              className={cn('block py-1.5 pr-3 font-medium @[20rem]/params:w-2/5', WIDE.cell)}
             >
               <button
                 type="button"
@@ -207,7 +207,9 @@ function ParamsTable({
                 Key <SortIcon aria-hidden />
               </button>
             </th>
-            <th className={cn('hidden py-1 font-bold @[20rem]/params:w-3/5', WIDE.cell)}>Value</th>
+            <th className={cn('hidden py-1.5 font-medium @[20rem]/params:w-3/5', WIDE.cell)}>
+              Value
+            </th>
           </tr>
         </thead>
         <tbody className={cn('block', WIDE.body)}>
@@ -216,12 +218,12 @@ function ParamsTable({
               // Keys may repeat within a Hit; the reading-order index keeps focus through re-sorts.
               key={params.indexOf(param)}
               className={cn(
-                'group block border-b',
+                'group block border-b last:border-b-0',
                 WIDE.row,
                 plumbing.has(param.section) && 'text-muted-foreground',
               )}
             >
-              <td className={cn('block pt-1.5 pr-3 align-top @[20rem]/params:pb-1.5', WIDE.cell)}>
+              <td className={cn('block pt-2 pr-3 align-top @[20rem]/params:pb-2', WIDE.cell)}>
                 <code className="block font-mono text-xs break-all">{param.displayKey}</code>
                 {param.label && (
                   <span className="block text-xs text-muted-foreground">{param.label}</span>
@@ -229,7 +231,7 @@ function ParamsTable({
               </td>
               <td
                 className={cn(
-                  'relative block pb-1.5 align-top font-mono text-xs break-all @[20rem]/params:pt-1.5',
+                  'relative block pb-2 align-top font-mono text-xs break-all @[20rem]/params:pt-2',
                   WIDE.cell,
                 )}
               >
@@ -314,7 +316,7 @@ function ParamsList({
               <dl className={cn(section.plumbing && 'text-muted-foreground')}>
                 {rows.map((param, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: keys may repeat within a Hit
-                  <div key={i} className="group relative border-b py-1.5">
+                  <div key={i} className="group relative border-b py-2 last:border-b-0">
                     <dt>
                       <code className="font-mono text-xs break-all">{param.displayKey}</code>
                       {param.label && (
@@ -325,7 +327,7 @@ function ParamsList({
                       {param.prettyValue === undefined ? (
                         param.decodedValue
                       ) : (
-                        <pre className="mt-0.5 max-h-40 overflow-auto bg-muted p-1.5">
+                        <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-muted p-2">
                           {param.prettyValue}
                         </pre>
                       )}
@@ -347,7 +349,7 @@ function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
   const pinned = pins.keys.includes(pinKey(param))
   return (
     <div className="absolute top-1 right-0 flex">
-      <span className={cn('bg-background', !pinned && REVEAL)}>
+      <span className={cn('rounded-full bg-background', !pinned && REVEAL)}>
         <Tooltip label={pinned ? 'Unpin' : 'Pin to top'}>
           <Button
             variant="icon"
@@ -359,7 +361,7 @@ function RowActions({ param, pins }: { param: DecodedParam; pins: Pins }) {
           </Button>
         </Tooltip>
       </span>
-      <span className={cn('bg-background', REVEAL)}>
+      <span className={cn('rounded-full bg-background', REVEAL)}>
         <CopyButton text={param.decodedValue} label="Copy value" />
       </span>
     </div>

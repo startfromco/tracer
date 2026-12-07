@@ -2,76 +2,53 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* One variable file per subset serves every weight. */
-@font-face {
-  font-family: "Albert Sans";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("./fonts/albert-sans-latin.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Albert Sans";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("./fonts/albert-sans-latin-ext.woff2") format("woff2");
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Spline Sans Mono";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("./fonts/spline-sans-mono-latin.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Spline Sans Mono";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("./fonts/spline-sans-mono-latin-ext.woff2") format("woff2");
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-/* Colour tokens from DESIGN.md; the .dark block swaps in the -dark values. */
+/* Colour tokens from DESIGN.md (Chrome's Material 3 side-panel palette); .dark swaps in the -dark values. */
 :root {
   color-scheme: light;
-  --primary: #2457d6;
-  --primary-tint: #e7eefc;
-  --destructive: #c5221f;
-  --record: #c5221f;
+  --primary: #0b57d0;
+  --on-primary: #ffffff;
+  --primary-container: #d3e3fd;
+  --secondary-container: #c2e7ff;
+  --on-secondary-container: #001d35;
+  --destructive: #b3261e;
+  --on-destructive: #ffffff;
+  --record: #b3261e;
   --surface: #ffffff;
-  --surface-sunken: #f1f2f4;
-  --border: #dde0e4;
-  --text: #1b1f24;
-  --text-muted: #5c636c;
-  --code-string: #18794e;
+  --surface-container: #f0f4f9;
+  --surface-container-high: #e9eef6;
+  --border: #c4c7c5;
+  --outline: #747775;
+  --text: #1f1f1f;
+  --text-muted: #444746;
+  --code-string: #146c2e;
   --code-number: #8e4ec6;
-  --radius: 0;
 }
 
 .dark {
   color-scheme: dark;
-  --primary: #8fb0ff;
-  --primary-tint: #1e2b4d;
-  --destructive: #ff8a80;
-  --record: #ff8a80;
-  --surface: #16181c;
-  --surface-sunken: #202329;
-  --border: #33373e;
-  --text: #e6e8eb;
-  --text-muted: #9aa1ab;
-  --code-string: #7fd1a3;
+  --primary: #a8c7fa;
+  --on-primary: #062e6f;
+  --primary-container: #0842a0;
+  --secondary-container: #004a77;
+  --on-secondary-container: #c2e7ff;
+  --destructive: #f2b8b5;
+  --on-destructive: #601410;
+  --record: #f2b8b5;
+  --surface: #131314;
+  --surface-container: #1e1f20;
+  --surface-container-high: #282a2c;
+  --border: #444746;
+  --outline: #8e918f;
+  --text: #e3e3e3;
+  --text-muted: #c4c7c5;
+  --code-string: #6dd58c;
   --code-number: #c9a4f5;
 }
 
 @media (prefers-contrast: more) {
   :root {
     --text-muted: var(--text);
-    --border: var(--text-muted);
+    --border: var(--outline);
   }
 }
 
@@ -80,27 +57,33 @@
   --color-background: var(--surface);
   --color-foreground: var(--text);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--surface);
-  --color-accent: var(--primary-tint);
-  --color-accent-foreground: var(--primary);
-  --color-muted: var(--surface-sunken);
+  --color-primary-foreground: var(--on-primary);
+  --color-accent: var(--primary-container);
+  --color-secondary: var(--secondary-container);
+  --color-secondary-foreground: var(--on-secondary-container);
+  --color-muted: var(--surface-container);
+  --color-field: var(--surface-container-high);
   --color-muted-foreground: var(--text-muted);
   --color-border: var(--border);
+  --color-outline: var(--outline);
   --color-input: var(--border);
   --color-ring: var(--primary);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--on-destructive);
   --color-record: var(--record);
   --color-code-string: var(--code-string);
   --color-code-number: var(--code-number);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
+  /* Material 3's shape scale: small controls, rows, cards, dialogs. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-3xl: 28px;
   /* The request title and the brand; everything else is 12 to 18px. */
   --text-title: 22px;
-  --text-brand: 17px;
-  --font-sans: "Albert Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-brand: 16px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -116,8 +99,8 @@
     scrollbar-width: thin;
   }
   ::selection {
-    background: var(--primary);
-    color: var(--surface);
+    background: var(--primary-container);
+    color: var(--text);
   }
   input,
   textarea {
@@ -139,12 +122,13 @@
 
 /* Find matches (SOURCE.md §15): tinted, and the active one solid. */
 mark[data-find-match] {
-  background: var(--primary-tint);
+  border-radius: 2px;
+  background: var(--primary-container);
   color: inherit;
 }
 mark[data-find-active] {
   background: var(--primary);
-  color: var(--surface);
+  color: var(--on-primary);
 }
 
 .main-pane {

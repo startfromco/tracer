@@ -69,7 +69,7 @@ test('an empty Console says what will show up and when, under an icon', () => {
   render(<App tabId={3} />)
   fireEvent.click(consoleButton())
   const title = within(consoleView()).getByText('No Console Entries yet')
-  expect(title.classList).toContain('font-semibold')
+  expect(title.classList).toContain('font-medium')
   const state = title.parentElement as HTMLElement
   expect(state.querySelector('svg')).not.toBeNull()
   expect(state.textContent).toContain(

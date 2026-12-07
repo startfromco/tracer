@@ -1,13 +1,14 @@
 import type { ComponentProps } from 'react'
 import { cn } from './cn'
 
-// shadcn's Button, cut to the variants DESIGN.md uses so far.
+// shadcn's Button, in Material 3's shapes: pill buttons, circular icon buttons.
 const variants = {
-  primary: 'h-7 bg-primary px-3 font-medium text-primary-foreground',
-  destructive: 'h-7 bg-destructive px-3 font-medium text-primary-foreground',
-  outline: 'h-7 border border-foreground px-3 font-medium hover:bg-muted',
-  ghost: 'h-7 px-2 font-medium text-muted-foreground hover:text-foreground',
-  icon: 'size-6 text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-foreground aria-pressed:text-background',
+  primary: 'h-9 rounded-full bg-primary px-4 text-primary-foreground hover:brightness-110',
+  destructive:
+    'h-9 rounded-full bg-destructive px-4 text-destructive-foreground hover:brightness-110',
+  outline: 'h-9 rounded-full border border-outline px-4 text-primary hover:bg-primary/8',
+  ghost: 'h-9 rounded-full px-3 text-primary hover:bg-primary/8 active:bg-primary/12',
+  icon: 'size-8 rounded-full text-muted-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground [&_svg]:size-[18px]',
 }
 
 export function Button({
@@ -19,7 +20,7 @@ export function Button({
     <button
       type="button"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-1 text-xs transition-colors [&_svg]:size-4',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 text-xs font-medium transition-colors disabled:hover:bg-transparent [&_svg]:size-4',
         variants[variant],
         className,
       )}

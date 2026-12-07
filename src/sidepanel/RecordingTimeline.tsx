@@ -46,7 +46,9 @@ export function RecordingTimeline({
           <ArrowLeft aria-hidden />
           All recordings
         </Button>
-        <h2 className="mt-1 truncate font-mono text-base font-bold">{recordingHost(recording)}</h2>
+        <h2 className="mt-1 truncate font-mono text-base font-medium">
+          {recordingHost(recording)}
+        </h2>
         <p className="text-xs text-muted-foreground tabular-nums">
           {new Date(startedAt).toLocaleString()} · {recordingLength(recording)}
         </p>
@@ -72,7 +74,7 @@ export function RecordingTimeline({
           </p>
         )}
         {confirming && !active && (
-          <div role="alert" className="mt-2 flex flex-col gap-2">
+          <div role="alert" className="mt-2 flex flex-col gap-2 rounded-xl bg-muted p-3">
             <p>Delete this recording and everything in it? This can't be undone.</p>
             <div className="flex justify-end gap-1">
               <Button onClick={() => setConfirming(false)}>Cancel</Button>

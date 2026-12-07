@@ -2,28 +2,37 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
-// DESIGN.md's Opaque Rule: square, opaque, flat. Catches the Tailwind classes that break it.
-// The dialog backdrop (`.dialog-scrim` in index.css) is its one recorded exception.
+// DESIGN.md's Tonal Rule: colour comes from the tokens and depth from tonal surfaces.
+// Bans gradients, blur, raw colours and off-scale radii; the dialog sheet's shadow-xl is the one shadow.
 const BANNED =
-  /(?<![\w-])(shadow(?!-none)(-[\w-]+)?|rounded(?!-none)(-[\w-]+)?|blur(-\w+)?|backdrop-[\w-]+|bg-gradient-[\w-]+|bg-[\w-]+\/\d+)(?![\w-])/g
+  /(?<![\w-])(shadow-(?!xl(?![\w-])|none)[\w-]+|shadow(?![\w-])|rounded-\[[^\]]+\]|blur(-\w+)?|backdrop-[\w-]+|bg-gradient-[\w-]+|(?:bg|text|border)-\[#[\da-f]+\])(?![\w-])/gi
 
 function bannedClasses(source: string): string[] {
   const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
   return [...code.matchAll(BANNED)].map((m) => m[0])
 }
 
-test('flags shadows, rounding, blur, gradients and translucent fills', () => {
+test('flags stray shadows, blur, gradients, raw colours and off-scale radii', () => {
   expect(
     bannedClasses(
-      "cn('shadow-lg rounded p-2', 'backdrop-blur-sm bg-black/50 bg-gradient-to-r blur')",
+      "cn('shadow-lg rounded-[3px] p-2', 'backdrop-blur-sm bg-gradient-to-r blur bg-[#fff]')",
     ),
-  ).toEqual(['shadow-lg', 'rounded', 'backdrop-blur-sm', 'bg-black/50', 'bg-gradient-to-r', 'blur'])
+  ).toEqual([
+    'shadow-lg',
+    'rounded-[3px]',
+    'backdrop-blur-sm',
+    'bg-gradient-to-r',
+    'blur',
+    'bg-[#fff]',
+  ])
   expect(
-    bannedClasses("// no shadow here\n'shadow-none rounded-none bg-muted opacity-50'"),
+    bannedClasses(
+      "// no shadow here\n'shadow-xl rounded-full rounded-xl bg-muted hover:bg-foreground/8'",
+    ),
   ).toEqual([])
 })
 
-test('src follows the Opaque Rule', () => {
+test('src follows the Tonal Rule', () => {
   const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(
     (f) => /\.(tsx?|css)$/.test(f) && !f.includes('.test.'),
   )

@@ -1,217 +1,217 @@
 ---
 name: Tracer
-description: A Chrome side panel for analytics QA that reads like a printed timetable, with time leading every row.
+description: A Chrome side panel for analytics QA that looks like a native part of Chrome, in Chrome's own Material 3 side-panel language.
 colors:
-  primary: "#2457d6"
-  primary-dark: "#8fb0ff"
-  primary-tint: "#e7eefc"
-  primary-tint-dark: "#1e2b4d"
-  destructive: "#c5221f"
-  destructive-dark: "#ff8a80"
-  record: "#c5221f"
-  record-dark: "#ff8a80"
+  primary: "#0b57d0"
+  primary-dark: "#a8c7fa"
+  on-primary: "#ffffff"
+  on-primary-dark: "#062e6f"
+  primary-container: "#d3e3fd"
+  primary-container-dark: "#0842a0"
+  secondary-container: "#c2e7ff"
+  secondary-container-dark: "#004a77"
+  on-secondary-container: "#001d35"
+  on-secondary-container-dark: "#c2e7ff"
+  destructive: "#b3261e"
+  destructive-dark: "#f2b8b5"
+  on-destructive: "#ffffff"
+  on-destructive-dark: "#601410"
+  record: "#b3261e"
+  record-dark: "#f2b8b5"
   surface: "#ffffff"
-  surface-dark: "#16181c"
-  surface-sunken: "#f1f2f4"
-  surface-sunken-dark: "#202329"
-  border: "#dde0e4"
-  border-dark: "#33373e"
-  text: "#1b1f24"
-  text-dark: "#e6e8eb"
-  text-muted: "#5c636c"
-  text-muted-dark: "#9aa1ab"
-  code-string: "#18794e"
-  code-string-dark: "#7fd1a3"
+  surface-dark: "#131314"
+  surface-container: "#f0f4f9"
+  surface-container-dark: "#1e1f20"
+  surface-container-high: "#e9eef6"
+  surface-container-high-dark: "#282a2c"
+  border: "#c4c7c5"
+  border-dark: "#444746"
+  outline: "#747775"
+  outline-dark: "#8e918f"
+  text: "#1f1f1f"
+  text-dark: "#e3e3e3"
+  text-muted: "#444746"
+  text-muted-dark: "#c4c7c5"
+  code-string: "#146c2e"
+  code-string-dark: "#6dd58c"
   code-number: "#8e4ec6"
   code-number-dark: "#c9a4f5"
 typography:
   title:
-    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "22px"
-    fontWeight: 700
+    fontWeight: 500
     lineHeight: 1.25
   brand:
-    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "17px"
-    fontWeight: 700
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "16px"
+    fontWeight: 500
+  dialog-title:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "20px"
+    fontWeight: 400
   view-title:
-    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "18px"
-    fontWeight: 600
+    fontWeight: 500
   section:
-    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "13px"
-    fontWeight: 700
+    fontWeight: 500
     lineHeight: 1.4
   body:
-    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.4
   label:
-    fontFamily: "'Albert Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "12px"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: 1.33
     fontFeature: "'tnum'"
   mono:
-    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.33
-  mono-time:
-    fontFamily: "'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "12px"
-    fontWeight: 600
-    lineHeight: 1.33
     fontFeature: "'tnum'"
 rounded:
-  none: "0px"
+  sm: "4px"
+  md: "8px"
+  lg: "12px"
+  xl: "16px"
+  dialog: "28px"
+  full: "9999px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
   lg: "16px"
 components:
-  button-primary:
+  button-filled:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.surface}"
+    textColor: "{colors.on-primary}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    height: "28px"
-    padding: "0 12px"
+    rounded: "{rounded.full}"
+    height: "36px"
+    padding: "0 16px"
   button-destructive:
     backgroundColor: "{colors.destructive}"
-    textColor: "{colors.surface}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    height: "28px"
-    padding: "0 12px"
-  button-outline:
+    textColor: "{colors.on-destructive}"
+    rounded: "{rounded.full}"
+    height: "36px"
+  button-outlined:
     backgroundColor: "transparent"
-    textColor: "{colors.text}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    height: "28px"
-    padding: "0 12px"
-  button-ghost:
+    textColor: "{colors.primary}"
+    borderColor: "{colors.outline}"
+    rounded: "{rounded.full}"
+    height: "36px"
+  button-text:
     backgroundColor: "transparent"
-    textColor: "{colors.text-muted}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    height: "28px"
-    padding: "0 8px"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.full}"
+    height: "36px"
+    padding: "0 12px"
   button-icon:
     backgroundColor: "transparent"
     textColor: "{colors.text-muted}"
-    rounded: "{rounded.none}"
-    size: "24px"
-  button-icon-pressed:
-    backgroundColor: "{colors.text}"
-    textColor: "{colors.surface}"
-  input-search:
-    backgroundColor: "{colors.surface-sunken}"
+    rounded: "{rounded.full}"
+    size: "32px"
+  button-icon-selected:
+    backgroundColor: "{colors.secondary-container}"
+    textColor: "{colors.on-secondary-container}"
+  search-field:
+    backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.text}"
-    typography: "{typography.body}"
-    rounded: "{rounded.none}"
-    height: "28px"
-    padding: "0 8px"
+    rounded: "{rounded.full}"
+    height: "36px"
+    padding: "0 12px"
   tab:
     textColor: "{colors.text-muted}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    height: "32px"
+    height: "40px"
   tab-active:
-    textColor: "{colors.text}"
-  chip:
+    textColor: "{colors.primary}"
+    indicator: "3px {colors.primary}, rounded top"
+  filter-chip:
     backgroundColor: "transparent"
-    textColor: "{colors.text}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    height: "24px"
-    padding: "0 8px"
-  chip-pressed:
-    backgroundColor: "{colors.text}"
-    textColor: "{colors.surface}"
-  chip-mono:
-    backgroundColor: "{colors.surface-sunken}"
-    textColor: "{colors.text}"
-    typography: "{typography.mono-time}"
-    rounded: "{rounded.none}"
-    padding: "2px 6px"
-  badge:
-    backgroundColor: "transparent"
-    textColor: "{colors.text}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "0 6px"
-  badge-secondary:
-    backgroundColor: "{colors.surface-sunken}"
-    textColor: "{colors.text}"
-  badge-destructive:
-    backgroundColor: "{colors.destructive}"
-    textColor: "{colors.surface}"
+    borderColor: "{colors.border}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  filter-chip-selected:
+    backgroundColor: "{colors.secondary-container}"
+    textColor: "{colors.on-secondary-container}"
+  assist-pill:
+    borderColor: "{colors.border}"
+    typography: "{typography.mono}"
+    rounded: "{rounded.md}"
+    height: "26px"
   list-row:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
-    typography: "{typography.body}"
-    height: "32px"
+    rounded: "{rounded.full}"
+    height: "36px"
+  list-row-hover:
+    backgroundColor: "{colors.surface-container}"
   list-row-selected:
-    backgroundColor: "{colors.primary-tint}"
+    backgroundColor: "{colors.secondary-container}"
+    textColor: "{colors.on-secondary-container}"
   rail:
-    backgroundColor: "{colors.surface-sunken}"
-    width: "40px"
-  sidebar-header:
-    backgroundColor: "{colors.surface-sunken}"
-    textColor: "{colors.text}"
-    typography: "{typography.brand}"
-    padding: "8px 12px"
+    backgroundColor: "{colors.surface-container}"
+    width: "48px"
+  switch:
+    backgroundColor: "{colors.surface-container-high}"
+    borderColor: "{colors.outline}"
+    rounded: "{rounded.full}"
+    size: "36px x 20px"
   tooltip:
     backgroundColor: "{colors.text}"
     textColor: "{colors.surface}"
-    typography: "{typography.label}"
-    rounded: "{rounded.none}"
+    rounded: "{rounded.sm}"
     padding: "4px 8px"
   dialog:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.text}"
-    rounded: "{rounded.none}"
-    padding: "16px"
+    rounded: "{rounded.dialog}"
+    padding: "24px"
+    shadow: "shadow-xl"
+  toast:
+    rounded: "{rounded.lg}"
 ---
 
 # Design System: Tracer
 
 <!-- impeccable:design-map -->
 Name: Tracer
-Colors: primary: primary #2457d6; primary: primary-tint #e7eefc; error: destructive #c5221f; neutral: surface #ffffff; neutral: surface-sunken #f1f2f4; neutral: text #1b1f24 (+3 more in the sidecar)
-Fonts: Spline Sans Mono (title, mono, mono-time); Albert Sans (brand, view-title, section, body, label)
+Colors: primary: primary #0b57d0; primary: primary-container #d3e3fd; secondary: secondary-container #c2e7ff; error: destructive #b3261e; neutral: surface #ffffff; neutral: surface-container #f0f4f9; neutral: surface-container-high #e9eef6; neutral: text #1f1f1f (+ dark values in the frontmatter)
+Fonts: system UI stack (brand, titles, body, labels); system mono stack (request title, every wire value)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px
-Radius: none 0px
-North Star: "Quiet Timetable"
+Radius: sm 4px, md 8px, lg 12px, xl 16px, dialog 28px, full (pills and circles)
+North Star: "Native Chrome" (Material 3 side panel)
 Rules:
-- The Blue Means State Rule. Blue appears only for selection, a live or on state, the focus ring, links and the single primary action in view.
-- The One Filled Button Rule. A view has at most one filled blue button.
-- The Ink Press Rule. A pressed icon button or chosen chip is filled with ink, never with blue.
-- The Time Leads Rule. Every list row starts with its time in one fixed mono column; the name stays first in the DOM.
-- The Wire Is Mono Rule. If the value came from the network or the page, set it in Spline Sans Mono; if the tool wrote it, set it in Albert Sans.
+- The Native Rule. Tracer should look like a panel Chrome shipped: Material 3 tokens, shapes and states, the platform's system fonts, nothing bundled.
+- The Tonal Rule. Depth comes from tonal surfaces (surface, container, container-high), not from shadows or rules. The dialog sheet's shadow-xl and its 45% black backdrop (`.dialog-scrim`) are the only exceptions. `scripts/design-rules.test.ts` fails the build on stray shadows, blur, gradients, raw hex colours and off-scale radii.
+- The Selection Is Secondary Rule. Selection, chosen chips and pressed icon buttons take the secondary container (light blue fill, dark-blue text), never a side bar or an ink fill.
+- The One Filled Button Rule. A view has at most one filled primary button.
+- The State Layer Rule. Hover is an 8% tint of the content colour and press is 12%; rows hover to surface-container.
+- The Wire Is Mono Rule. Values that came from the network or the page are set in the system mono stack; text the tool wrote is set in the system UI stack.
+- The Time Column Rule. History rows keep the time in one fixed 58px mono column before the name; the name stays first in the DOM.
 - The 12px Floor Rule. No text goes below 12px.
 - The Dot Separator Rule. Join metadata into one line with " · ".
-- The Two Rules Rule. A 2px ink rule sits under Page Visit headers and section headings; a 1px hairline sits between rows.
-- The Opaque Rule. No shadows, radius, blur, gradients or translucent fills; `scripts/design-rules.test.ts` fails the build on those classes. One exception: the dialog backdrop (`.dialog-scrim`) is 45% black, so the panel stays in view behind a dialog.
 Don't:
-- Don't use any border radius, shadow, gradient, blur or translucent fill, except the 45% black dialog backdrop.
-- Don't use blue for decoration, headings or a pressed state.
+- Don't add a shadow outside the dialog sheet, or blur, gradients or raw hex colours.
+- Don't mark selection or state with a one-sided bar.
 - Don't put more than one filled button in a view.
-- Don't set text below 12px.
-- Don't add a second accent colour, illustrations or decorative colour.
+- Don't set text below 12px, or bundle a web font.
+- Don't add decorative colour; colour carries state (selection, live, error) and JSON syntax.
 - Don't open new pages, tabs or windows for content that belongs in the main pane (ADR-0005).
 Do:
-- Do keep every corner at 0px; the record dot is the one round shape.
-- Do lead list rows and Console entries with the time in mono, semibold, tabular numbers.
-- Do set every wire value (keys, values, URLs, paths, patterns, hosts, methods, headers) in Spline Sans Mono, and interface text in Albert Sans.
-- Do put a 2px ink rule under section headings and a hairline under each row.
+- Do use pills for buttons, fields and list rows, 8px for chips, 12–16px for cards and notices, 28px for dialogs.
+- Do set section headings in 13px medium primary, with no rule beneath.
+- Do separate key and value rows with outline-variant hairlines and drop the last one.
 - Do put the scope and count in placeholders and headings ("Search 9 recordings…", "Response headers 6").
-- Do join metadata with " · " and use `tabular-nums` for times and counts.
-- Do mark selection with the blue tint, a 3px blue leading edge, blue time and a bold name.
-- Do explain empty or limited data in one plain sentence.
+- Do use `tabular-nums` for times and counts.
+- Do explain empty or limited data in one plain sentence, under a tonal icon disc.
 Full: .impeccable/design-full.md (read a section when you need its detail)

@@ -110,7 +110,7 @@ test('the rail holds the sidebar toggle, Console, Match patterns, Settings and t
   render(<App tabId={3} />)
   const rail = screen.getByRole('navigation')
   // jsdom has no layout, so check the Tailwind classes: w-8 is 32px.
-  expect(rail.classList).toContain('w-10')
+  expect(rail.classList).toContain('w-12')
   expect(rail.classList).toContain('sticky')
   const names = within(rail)
     .getAllByRole('button')
@@ -146,13 +146,13 @@ test('every icon-only button has an aria-label', () => {
   }
 })
 
-test('toasts appear bottom-right with square corners', async () => {
+test('toasts appear bottom-right with 12px corners', async () => {
   render(<App tabId={3} />)
   act(() => void toast('Saved'))
   const item = (await screen.findByText('Saved')).closest('[data-sonner-toast]') as HTMLElement
   expect(item.dataset.yPosition).toBe('bottom')
   expect(item.dataset.xPosition).toBe('right')
-  expect(item.style.borderRadius).toBe('0px')
+  expect(item.style.borderRadius).toBe('12px')
 })
 
 test('connects to the background for its tab and pings every 20 s', () => {
@@ -463,11 +463,11 @@ test('each row shows its title, a captured icon, the time with seconds and its k
   expect(within(ga4).getByRole('img', { name: 'Captured' })).toBeDefined()
   expect(ga4.textContent).toMatch(/\d{1,2}:\d{2}:\d{2}/)
   expect(api.getAttribute('aria-selected')).toBe('true')
-  expect(api.classList).toContain('bg-accent')
+  expect(api.classList).toContain('bg-secondary')
   fireEvent.click(ga4)
   expect(title()).toBe('page_view')
   expect(ga4.getAttribute('aria-selected')).toBe('true')
-  expect(api.classList).not.toContain('bg-accent')
+  expect(api.classList).not.toContain('bg-secondary')
 })
 
 const sidebarToggle = () => screen.getByRole('button', { name: /captured requests$/ })
@@ -506,7 +506,7 @@ test('below 560px the sidebar overlays the details right of the rail and closes 
   expect(screen.queryByRole('listbox')).toBeNull()
   fireEvent.click(sidebarToggle())
   expect(sidebar().classList).toContain('fixed')
-  expect(sidebar().classList).toContain('left-10')
+  expect(sidebar().classList).toContain('left-12')
   expect(stepButton('Next request')).toBeDefined()
   fireEvent.click(screen.getAllByRole('option')[1])
   expect(screen.queryByRole('listbox')).toBeNull()

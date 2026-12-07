@@ -91,8 +91,7 @@ export function RecordingsPanel({
               onClick={() => blockedReason === undefined && onCommand('START_RECORDING')}
               className="w-full aria-disabled:opacity-50"
             >
-              {/* DESIGN.md: the record dot is the one round shape, so the Opaque Rule's class ban is sidestepped. */}
-              <span aria-hidden className="size-2 bg-destructive" style={{ borderRadius: '50%' }} />
+              <span aria-hidden className="size-2.5 rounded-full bg-destructive" />
               Record journey
             </Button>
           </Tooltip>
@@ -101,7 +100,7 @@ export function RecordingsPanel({
       {failed && (
         <div
           role="alert"
-          className="mx-3 flex items-center gap-1 border border-destructive px-2 py-1"
+          className="mx-3 flex items-center gap-1 rounded-xl border border-destructive py-1 pr-1 pl-3"
         >
           <p className="flex-1 text-destructive">
             Couldn't {failed === 'START_RECORDING' ? 'start' : 'stop'} the recording
@@ -136,7 +135,9 @@ export function RecordingsPanel({
           <ul aria-label="Recordings">
             {groupRecordings(shown, Date.now()).map((day) => (
               <li key={day.label} role="none">
-                <h3 className={cn(SECTION, 'sticky top-0 bg-background px-3 pt-3')}>{day.label}</h3>
+                <h3 className={cn(SECTION, 'sticky top-0 z-10 bg-background px-5 pt-3')}>
+                  {day.label}
+                </h3>
                 <ul>
                   {day.recordings.map((recording) => (
                     <RecordingRow
@@ -211,9 +212,9 @@ function RecordingRow({
         type="button"
         data-row
         onClick={onOpen}
-        className="flex w-full items-baseline gap-2 border-b px-3 py-1.5 text-left hover:bg-muted focus:bg-accent focus:outline-none"
+        className="mx-2 flex w-[calc(100%-1rem)] items-baseline gap-3 rounded-xl px-3 py-2 text-left hover:bg-muted active:bg-field"
       >
-        <span className="font-mono text-xs font-semibold tabular-nums">{time}</span>
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">{time}</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
             {recording.stoppedAt === undefined && (
@@ -223,7 +224,7 @@ function RecordingRow({
                 className="size-3 shrink-0 text-destructive"
               />
             )}
-            <span className="truncate font-mono">{recordingHost(recording)}</span>
+            <span className="truncate font-mono font-medium">{recordingHost(recording)}</span>
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">
             {recordingLength(recording)} · {plural(requests, 'request')} ·{' '}

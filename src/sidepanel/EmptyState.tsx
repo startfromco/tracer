@@ -13,8 +13,10 @@ export function EmptyState({
 }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <Icon aria-hidden className="mb-3 size-6 text-muted-foreground" />
-      <p className="text-base font-semibold">{title}</p>
+      <span className="mb-4 grid size-12 place-items-center rounded-full bg-secondary text-secondary-foreground">
+        <Icon aria-hidden className="size-6" />
+      </span>
+      <p className="text-base font-medium">{title}</p>
       <p className="mt-1 flex max-w-72 flex-col items-center text-muted-foreground">{children}</p>
     </div>
   )

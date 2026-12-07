@@ -51,11 +51,14 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       aside={config && `${activePatterns(config).length} active`}
     >
-      <form onSubmit={addPattern} className="flex items-center bg-muted">
+      <form
+        onSubmit={addPattern}
+        className="flex items-center rounded-full bg-field pr-1 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring"
+      >
         <input
           aria-label="Custom pattern"
           placeholder="e.g. api.example.com/track"
-          className="h-7 min-w-0 flex-1 bg-transparent px-2 font-mono text-xs placeholder:text-muted-foreground"
+          className="h-9 min-w-0 flex-1 bg-transparent px-3 font-mono text-xs outline-none placeholder:text-muted-foreground"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
@@ -65,7 +68,7 @@ export function MatchPatternsPage({ onBack }: { onBack: () => void }) {
       </form>
       <ul className="mt-2">
         {config?.custom.map((pattern) => (
-          <li key={pattern} className="group flex items-center gap-2 border-b py-1">
+          <li key={pattern} className="group flex items-center gap-2 border-b py-1 last:border-b-0">
             <span className="min-w-0 flex-1 break-all font-mono text-xs">{pattern}</span>
             <Button
               variant="icon"

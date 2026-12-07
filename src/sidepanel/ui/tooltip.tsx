@@ -1,7 +1,7 @@
 import { Tooltip as Radix } from 'radix-ui'
 import type { ReactElement, ReactNode } from 'react'
 
-/** An opaque, square, ink-filled tooltip with no shadow (DESIGN.md). */
+/** Material's plain tooltip: inverse surface, 4px corners. */
 export function Tooltip({
   label,
   children,
@@ -13,7 +13,7 @@ export function Tooltip({
       <Radix.Portal>
         <Radix.Content
           sideOffset={4}
-          className="z-50 bg-foreground px-2 py-1 text-xs text-background"
+          className="z-50 rounded-sm bg-foreground px-2 py-1 text-xs text-background"
         >
           {label}
         </Radix.Content>

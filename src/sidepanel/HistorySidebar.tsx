@@ -16,12 +16,12 @@ import { Spinner } from './ui/spinner'
 import { Tooltip } from './ui/tooltip'
 
 /** A day or Pinned label above its rows. */
-const DAY = 'px-3 pt-3 text-xs font-bold text-muted-foreground'
-/** One 32px timetable row: time, name, then Vendor, with a hairline beneath. */
+const DAY = 'px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground'
+/** One 36px rounded row: time, name, then Vendor; the selected one takes the secondary container. */
 const ROW =
-  'group relative flex h-8 cursor-default items-center gap-2 border-b border-l-[3px] border-l-transparent pr-1 pl-[9px]'
-const SELECTED = 'border-l-primary bg-accent'
-const TIME = '-order-1 shrink-0 font-mono text-xs font-semibold tabular-nums'
+  'group relative mx-2 flex h-9 cursor-default items-center gap-2 rounded-full pr-1 pl-3 hover:bg-muted'
+const SELECTED = 'bg-secondary text-secondary-foreground hover:bg-secondary'
+const TIME = '-order-1 w-[58px] shrink-0 font-mono text-xs tabular-nums text-muted-foreground'
 
 /** A Captured Request in the list; `inFlight` until its saved record replaces it. */
 export type Row = CapturedRequest & { inFlight?: true }
@@ -148,16 +148,16 @@ function Section({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-end gap-2 border-b-2 border-foreground px-3 pt-3 pb-1 text-left"
+        className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-muted"
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-mono font-bold">{visit.path}</span>
+          <span className="block truncate font-mono font-medium">{visit.path}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {timeWithSeconds(visit.startedAt)} · {visit.hostname} · {visit.analytics} analytics ·{' '}
             {visit.api} API
           </span>
         </span>
-        <Chevron aria-hidden className="mb-0.5 size-4 shrink-0 text-muted-foreground" />
+        <Chevron aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </button>
       {open && <div>{children}</div>}
     </div>
@@ -194,11 +194,11 @@ function SnapshotRow({
       }}
       className={cn(ROW, selected && SELECTED)}
     >
-      <p className={cn('min-w-0 flex-1 truncate', selected && 'font-bold')}>Snapshot</p>
-      <p className={cn(TIME, selected && 'text-primary')}>
+      <p className={cn('min-w-0 flex-1 truncate', selected && 'font-medium')}>Snapshot</p>
+      <p className={cn(TIME, selected && 'text-secondary-foreground')}>
         {recordingOffset(item.sentAt - offsetFrom)}
       </p>
-      <Camera aria-hidden className="mr-2 size-4 shrink-0 text-muted-foreground" />
+      <Camera aria-hidden className="mr-2 size-4 shrink-0 opacity-80" />
     </div>
   )
 }
@@ -249,11 +249,11 @@ function HistoryRow({
         }}
         className={cn(ROW, selected && SELECTED)}
       >
-        <p data-title className={cn('min-w-0 flex-1 truncate', selected && 'font-bold')}>
+        <p data-title className={cn('min-w-0 flex-1 truncate', selected && 'font-medium')}>
           {title}
         </p>
         {/* Time shows first, in one fixed column, so the list reads in firing order; the name stays first for screen readers. */}
-        <p className={cn(TIME, selected && 'text-primary')}>
+        <p className={cn(TIME, selected && 'text-secondary-foreground')}>
           {row.source === 'manual' ? (
             <span className="font-sans font-normal text-muted-foreground">Pasted</span>
           ) : (
@@ -266,7 +266,7 @@ function HistoryRow({
           )}
         </p>
         {row.inFlight && <Spinner />}
-        <span className={cn('text-xs text-muted-foreground', !pinned && 'mr-2')}>
+        <span className={cn('text-xs font-medium opacity-80', !pinned && 'mr-2')}>
           {vendor?.shortName ?? 'API'}
         </span>
         {onTogglePin && (
@@ -279,7 +279,7 @@ function HistoryRow({
               onTogglePin()
             }}
             className={cn(
-              !pinned && 'absolute right-1 bg-background group-aria-selected:bg-accent',
+              !pinned && 'absolute right-1 bg-muted group-aria-selected:bg-secondary',
               !pinned && REVEAL,
             )}
           >
@@ -310,7 +310,7 @@ export function HistoryFilters({
   onKind: (kind?: string) => void
 }) {
   return (
-    <div className="space-y-2 px-3 pt-3">
+    <div className="space-y-2 px-3 pt-3 pb-1">
       <label className={FIELD}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
@@ -337,7 +337,7 @@ export function HistoryFilters({
         )}
       </label>
       {kinds.length > 1 && (
-        <div role="radiogroup" aria-label="Kind" className="flex gap-1">
+        <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-1.5">
           {[undefined, ...kinds].map((option) => (
             // biome-ignore lint/a11y/useSemanticElements: a chip, not a native radio input.
             <button

@@ -96,7 +96,7 @@ export function FindBar({
 
   if (!open) return null
   return (
-    <div className="sticky top-0 z-10 mb-3 flex items-center gap-1 border-b bg-background py-1">
+    <div className="sticky top-0 z-10 mb-3 flex items-center gap-1 bg-background py-1">
       <label className={cn(FIELD, 'min-w-0 flex-1')}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input

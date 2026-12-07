@@ -41,18 +41,21 @@ export function SidebarHeader({
       ? `Capturing · last ${describeRequest(last).title} at ${timeWithSeconds(last.sentAt)}`
       : 'Capturing · waiting for a matching request'
   return (
-    <header className="border-b bg-muted px-3 py-2">
-      <div className="flex h-7 items-center gap-2">
+    <header className="px-3 pt-2 pb-1">
+      <div className="flex h-10 items-center gap-1">
         <Tooltip label={status}>
           <span
             role="status"
             aria-label={status}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can read its tooltip (SOURCE.md §10.2).
             tabIndex={0}
-            className={cn('size-2 shrink-0', capturing ? 'bg-primary' : 'bg-muted-foreground')}
+            className={cn(
+              'mr-1 ml-2 size-2 shrink-0 rounded-full',
+              capturing ? 'bg-primary' : 'bg-outline',
+            )}
           />
         </Tooltip>
-        <p className="flex-1 truncate text-brand font-bold">
+        <p className="flex-1 truncate text-brand font-medium">
           Tracer{' '}
           <span className="text-xs font-normal text-muted-foreground">
             by{' '}
@@ -100,7 +103,7 @@ export function SidebarHeader({
         )}
       </div>
       {!capturing && (
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 px-2 text-xs text-muted-foreground">
           Not capturing ·{' '}
           <Button
             variant="ghost"
@@ -112,7 +115,7 @@ export function SidebarHeader({
         </p>
       )}
       {onClear && confirming && (
-        <div role="alert" className="mt-2 flex flex-col gap-2">
+        <div role="alert" className="mt-2 flex flex-col gap-2 rounded-xl bg-muted p-3">
           <p>
             Remove {clearCount} {clearCount === 1 ? 'request' : 'requests'} from history? This can't
             be undone.

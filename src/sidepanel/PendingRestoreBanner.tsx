@@ -84,9 +84,9 @@ export function PendingRestoreBanner({
   return (
     <section
       aria-label="Pending Restore"
-      className="mb-4 flex flex-col gap-1 border-b-2 border-foreground pb-2"
+      className="mb-4 flex flex-col gap-1 rounded-2xl bg-secondary p-3 text-secondary-foreground"
     >
-      <p className="font-bold">Focus Mode left {plural(ids.length, 'extension')} off</p>
+      <p className="font-medium">Focus Mode left {plural(ids.length, 'extension')} off</p>
       <ul>
         {ids.map((id) => (
           <li key={id} className="flex h-7 items-center gap-1">
@@ -94,7 +94,7 @@ export function PendingRestoreBanner({
             {(failures[id] ?? 0) >= 2 && (
               <a
                 href={EXTENSIONS_PAGE}
-                className="text-primary underline"
+                className="underline underline-offset-2"
                 // A page cannot navigate to chrome:// itself.
                 onClick={(event) => {
                   event.preventDefault()

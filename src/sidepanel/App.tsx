@@ -378,7 +378,7 @@ export function App({ tabId }: { tabId: number }) {
       <div className="flex min-h-screen">
         <nav
           aria-label="Tracer"
-          className="sticky top-0 flex h-screen w-10 shrink-0 flex-col items-center gap-1 border-r bg-muted py-2 [&_button]:size-7"
+          className="sticky top-0 flex h-screen w-12 shrink-0 flex-col items-center gap-2 bg-muted py-2 [&_button]:size-9"
         >
           <Tooltip label={sidebarLabel}>
             <Button
@@ -405,7 +405,7 @@ export function App({ tabId }: { tabId: number }) {
             >
               <Terminal />
               {errorCount > 0 && view !== 'console' && (
-                <span className="absolute top-0.5 right-0.5 size-2 bg-destructive" />
+                <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive" />
               )}
             </Button>
           </Tooltip>
@@ -444,8 +444,8 @@ export function App({ tabId }: { tabId: number }) {
           <aside
             className={
               wide
-                ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r'
-                : 'fixed inset-y-0 right-0 left-10 z-40 overflow-y-auto bg-background'
+                ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r bg-background'
+                : 'fixed inset-y-0 right-0 left-12 z-40 overflow-y-auto bg-background'
             }
             style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
@@ -475,7 +475,7 @@ export function App({ tabId }: { tabId: number }) {
                 showList()
               }}
             >
-              <Tabs.List className="flex border-b">
+              <Tabs.List className="flex border-b px-1">
                 {(['Requests', 'Recordings'] as const).map((label) => (
                   <Tabs.Trigger
                     key={label}
@@ -631,10 +631,7 @@ export function App({ tabId }: { tabId: number }) {
         </main>
       </div>
       <PasteDialog open={pasting} onOpenChange={setPasting} onSave={savePaste} />
-      <Toaster
-        position="bottom-right"
-        toastOptions={{ style: { borderRadius: 0, boxShadow: 'none' } }}
-      />
+      <Toaster position="bottom-right" toastOptions={{ style: { borderRadius: 12 } }} />
     </TooltipProvider>
   )
 }

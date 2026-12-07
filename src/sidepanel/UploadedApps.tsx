@@ -4,7 +4,7 @@ import { type ChangeEvent, useRef, useState } from 'react'
 import { parsePatternUpload, type UploadedApp } from '../domain/pattern-upload'
 import { type AppConfig, updateMatchPatternConfig } from '../storage/match-patterns'
 import { Button } from './ui/button'
-import { cn, SECTION } from './ui/cn'
+import { cn, DIALOG, SECTION, SWITCH, SWITCH_THUMB } from './ui/cn'
 
 const FILTER_THRESHOLD = 8
 const COLLAPSE_GROUPS_THRESHOLD = 12
@@ -103,7 +103,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
         />
       </header>
       {errors.length > 0 && (
-        <div role="alert" className="mb-2 border border-destructive p-2 text-xs">
+        <div role="alert" className="mb-2 rounded-xl border border-destructive p-3 text-xs">
           <p className="font-semibold text-destructive">The file was not saved:</p>
           <ul className="mt-1">
             {errors.map((error) => (
@@ -115,7 +115,7 @@ export function UploadedApps({ apps }: { apps: AppConfig[] }) {
         </div>
       )}
       {pending && (
-        <div className="mb-2 flex items-center gap-2 bg-muted p-2 text-xs">
+        <div className="mb-2 flex items-center gap-2 rounded-xl bg-muted py-1 pr-1 pl-3 text-xs">
           <span className="flex-1">Replace {replacing}? Each App's on/off state is kept.</span>
           <Button onClick={() => setPending(undefined)}>Cancel</Button>
           <Button className="text-foreground" onClick={() => void replace()}>
@@ -138,9 +138,9 @@ function SampleDialog() {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-scrim fixed inset-0 z-50" />
-        <Dialog.Content className="fixed inset-x-4 top-8 z-50 max-h-[80vh] overflow-auto border-2 border-foreground bg-background p-4 text-xs text-foreground">
+        <Dialog.Content className={cn(DIALOG, 'top-8 max-h-[80vh] overflow-auto text-xs')}>
           <div className="flex items-center">
-            <Dialog.Title className="text-base font-bold">Apps file format</Dialog.Title>
+            <Dialog.Title className="text-xl">Apps file format</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="icon" className="ml-auto" aria-label="Close">
                 <X />
@@ -155,7 +155,7 @@ function SampleDialog() {
               <li key={rule}>{rule}</li>
             ))}
           </ul>
-          <pre className="mt-2 overflow-auto bg-muted p-2 font-mono">
+          <pre className="mt-2 overflow-auto rounded-lg bg-background p-3 font-mono">
             {JSON.stringify(SAMPLE, null, 2)}
           </pre>
           <a
@@ -221,7 +221,7 @@ function AppRow({ app }: { app: AppConfig }) {
             variant="icon"
             aria-label={`Delete App ${app.appName}`}
             // Over the pattern count, so a hidden button leaves no gap before the switch.
-            className="absolute top-1 right-8 bg-background opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+            className="absolute top-1 right-10 rounded-full bg-background opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
             onClick={() => setConfirming(true)}
           >
             <Trash2 />
@@ -231,25 +231,25 @@ function AppRow({ app }: { app: AppConfig }) {
           checked={app.enabled}
           onCheckedChange={setEnabled}
           aria-label={`Enable ${app.appName}`}
-          className="h-4 w-7 shrink-0 bg-muted-foreground p-0.5 data-[state=checked]:bg-primary"
+          className={SWITCH}
         >
-          <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
+          <Switch.Thumb className={SWITCH_THUMB} />
         </Switch.Root>
       </div>
       {open && (
         <div className="pl-5">
           {total > FILTER_THRESHOLD && (
-            <div className="my-1 flex items-center gap-2 bg-muted">
+            <div className="my-1 flex items-center gap-2 rounded-full bg-field">
               <input
                 type="search"
                 aria-label={`Filter ${app.appName} patterns`}
                 placeholder={`Filter ${total} patterns…`}
-                className="h-7 min-w-0 flex-1 bg-transparent px-2 text-xs placeholder:text-muted-foreground"
+                className="h-8 min-w-0 flex-1 bg-transparent px-3 text-xs outline-none placeholder:text-muted-foreground"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
               {filtering && (
-                <span className="pr-2 text-xs text-muted-foreground tabular-nums">
+                <span className="pr-3 text-xs text-muted-foreground tabular-nums">
                   {visible} of {total}
                 </span>
               )}

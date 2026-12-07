@@ -64,7 +64,7 @@ export function RequestDetails({
           <div className="min-w-0 flex-1">
             <h1
               className={cn(
-                'text-title leading-tight font-bold break-all',
+                'text-title leading-tight font-medium break-all',
                 !untitled && 'font-mono',
               )}
             >
@@ -144,7 +144,7 @@ function CapturedSections({
       {moreInfo && (
         <p
           data-testid="full-url"
-          className="mt-2 overflow-x-auto bg-muted p-1.5 font-mono text-xs whitespace-nowrap min-[35rem]:hidden"
+          className="mt-2 overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs whitespace-nowrap min-[35rem]:hidden"
         >
           {request.url}
         </p>
@@ -195,8 +195,9 @@ const TABS = [
   ['response', 'Response'],
 ] as const
 
-/** DESIGN.md mono chip: sunken grey fill, semibold mono text. */
-const CHIP = 'bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold'
+/** DESIGN.md assist pill: 26px, outlined, mono text. */
+const CHIP =
+  'inline-flex h-[26px] shrink-0 items-center rounded-md border border-border px-2 font-mono text-xs font-medium'
 
 function StepButton({
   label,

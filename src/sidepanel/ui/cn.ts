@@ -8,21 +8,34 @@ export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs))
 export const REVEAL =
   'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'
 
-/** A search or filter field: sunken, 28px tall, ringed on focus. */
+/** Material's 8% hover and 12% press state layer, tinted from the text colour. */
+export const STATE = 'hover:bg-foreground/8 active:bg-foreground/12'
+
+/** A search or filter field: a 36px pill on the high container, ringed on focus. */
 export const FIELD =
-  'flex h-7 items-center gap-1.5 bg-muted px-2 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring'
+  'flex h-9 items-center gap-2 rounded-full bg-field px-3 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring'
 
-/** A tab trigger: the active tab is bold over a 3px ink rule. */
+/** A primary tab: the active one is primary text over a 3px indicator with rounded top corners. */
 export const TAB =
-  '-mb-px h-8 flex-1 border-b-[3px] border-transparent text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-foreground data-[state=active]:font-bold data-[state=active]:text-foreground'
+  'relative h-10 flex-1 text-xs font-medium text-muted-foreground hover:bg-foreground/8 hover:text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-primary after:opacity-0 data-[state=active]:text-primary data-[state=active]:after:opacity-100'
 
-/** A section heading: bold, over the 2px ink rule every section sits under. */
-export const SECTION = 'border-b-2 border-foreground pb-1 font-bold'
+/** A section heading: title-small in the primary colour. */
+export const SECTION = 'pb-1 font-medium text-primary'
 
-/** A filter chip; the chosen one is ink-filled. */
+/** A filter chip: 32px, outlined; the chosen one takes the secondary container. */
 export const CHIP =
-  'h-6 px-2 text-xs font-medium hover:bg-muted aria-checked:bg-foreground aria-checked:text-background aria-pressed:bg-foreground aria-pressed:text-background'
+  'inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/8 aria-checked:border-transparent aria-checked:bg-secondary aria-checked:text-secondary-foreground aria-pressed:border-transparent aria-pressed:bg-secondary aria-pressed:text-secondary-foreground'
 
 /** A key and value row: the key holds a fixed 2/5 column, a hairline beneath. */
-export const KV_ROW = 'group flex items-start border-b py-1.5'
-export const KV_KEY = 'w-2/5 shrink-0 pr-3 font-mono text-xs break-all'
+export const KV_ROW = 'group flex items-start border-b py-2'
+export const KV_KEY = 'w-2/5 shrink-0 pr-3 font-mono text-xs break-all text-muted-foreground'
+
+/** A Material switch track and thumb (Radix Switch). */
+export const SWITCH =
+  'h-5 w-9 shrink-0 rounded-full border-2 border-outline bg-field data-[state=checked]:border-primary data-[state=checked]:bg-primary'
+export const SWITCH_THUMB =
+  'block size-3 translate-x-0.5 rounded-full bg-outline transition-transform duration-150 data-[state=checked]:size-3.5 data-[state=checked]:translate-x-4 data-[state=checked]:bg-primary-foreground motion-reduce:transition-none'
+
+/** A dialog sheet: the high container with Material's 28px corners and level-3 shadow. */
+export const DIALOG =
+  'fixed inset-x-4 top-12 z-50 mx-auto max-w-lg rounded-3xl bg-field p-6 text-foreground shadow-xl'

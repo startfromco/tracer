@@ -8,7 +8,7 @@ import {
   saveRecordingSettings,
 } from '../storage/recording-settings'
 import { SecondaryView } from './SecondaryView'
-import { SECTION } from './ui/cn'
+import { SECTION, SWITCH, SWITCH_THUMB } from './ui/cn'
 
 /** The stored Recording settings, following changes from any panel; undefined until read. */
 export function useRecordingSettings(): RecordingSettings | undefined {
@@ -69,7 +69,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           <FocusModeExclusions excluded={settings.focusModeExcludedExtensionIds} />
         )}
         {denied && (
-          <p role="alert" className="mt-2 border border-destructive p-2 text-xs">
+          <p role="alert" className="mt-2 rounded-xl border border-destructive p-3 text-xs">
             Focus Mode needs permission to manage your extensions and site notifications. It stays
             off until you allow it.
           </p>
@@ -90,7 +90,7 @@ export function SettingSwitch(props: {
   return (
     <div className="mt-3 flex items-center gap-3 border-t pt-3">
       <div className="flex-1">
-        <p id={props.id} className="font-semibold">
+        <p id={props.id} className="font-medium">
           {props.name}
         </p>
         <p className="text-muted-foreground">{props.description}</p>
@@ -100,9 +100,9 @@ export function SettingSwitch(props: {
         disabled={props.disabled}
         onCheckedChange={props.onCheckedChange}
         aria-labelledby={props.id}
-        className="h-4 w-7 shrink-0 bg-muted-foreground p-0.5 data-[state=checked]:bg-primary"
+        className={SWITCH}
       >
-        <Switch.Thumb className="block size-3 bg-background transition-transform data-[state=checked]:translate-x-3 motion-reduce:transition-none" />
+        <Switch.Thumb className={SWITCH_THUMB} />
       </Switch.Root>
     </div>
   )
@@ -122,7 +122,7 @@ function FocusModeExclusions({ excluded }: { excluded: string[] }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend can't sit in the row grid.
     <div role="group" aria-labelledby="focus-mode-keep" className="mt-3 border-t pt-3">
-      <p id="focus-mode-keep" className="mb-1 font-semibold">
+      <p id="focus-mode-keep" className="mb-1 font-medium">
         Keep enabled during Focus Mode
       </p>
       {extensions.map((ext) => (

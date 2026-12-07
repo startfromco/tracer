@@ -2,6 +2,7 @@ import { Dialog } from 'radix-ui'
 import { useDeferredValue, useState } from 'react'
 import { pastePreview } from '../domain/manual-paste'
 import { Button } from './ui/button'
+import { DIALOG } from './ui/cn'
 
 /** The Manual Paste dialog (SOURCE.md §9). `onSave` rejects when the paste could not be stored. */
 export function PasteDialog({
@@ -18,11 +19,8 @@ export function PasteDialog({
       <Dialog.Portal>
         {/* DESIGN.md: flat, so the overlay only blocks clicks. */}
         <Dialog.Overlay className="dialog-scrim fixed inset-0 z-50" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed inset-x-4 top-12 z-50 mx-auto max-w-lg border-2 border-foreground bg-background p-4"
-        >
-          <Dialog.Title className="text-base font-bold">Paste payload</Dialog.Title>
+        <Dialog.Content aria-describedby={undefined} className={DIALOG}>
+          <Dialog.Title className="text-xl">Paste payload</Dialog.Title>
           {/* Inside Content, so closing the dialog resets it. */}
           <PasteForm onSave={onSave} />
         </Dialog.Content>
@@ -67,7 +65,7 @@ function PasteForm({ onSave }: { onSave: (text: string) => Promise<void> }) {
           void submit()
         }}
         placeholder="Query string, hit URL, URL with body lines, or JSON"
-        className="h-40 resize-y bg-muted p-1.5 font-mono text-xs"
+        className="h-40 resize-y rounded-lg border border-outline bg-background p-2 font-mono text-xs"
       />
       <p role="status" className="text-xs text-muted-foreground">
         {preview}
