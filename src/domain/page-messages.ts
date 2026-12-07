@@ -81,9 +81,12 @@ export const REQUEST_BODY_LIMIT = 256 * KB
 
 /** The §4.2 size limits the bridge applies before relaying. */
 export function withinBridgeLimits(message: PageRequestObserved): boolean {
-  const { hookId, requestBody, sourceUrl, response } = message
+  const { hookId, method, url, requestHeaders, requestBody, sourceUrl, response } = message
   return (
     maxLength(hookId, 64) &&
+    maxLength(url, 8 * KB) &&
+    maxLength(method, 32) &&
+    headersWithinLimits(requestHeaders) &&
     (requestBody === undefined || maxLength(requestBody, REQUEST_BODY_LIMIT)) &&
     maxLength(sourceUrl, 8 * KB) &&
     (response === undefined ||
@@ -91,6 +94,7 @@ export function withinBridgeLimits(message: PageRequestObserved): boolean {
         response.status >= 100 &&
         response.status <= 599 &&
         maxLength(response.statusText, KB) &&
+        headersWithinLimits(response.headers) &&
         (response.body === undefined || maxLength(response.body, RESPONSE_BODY_LIMIT))))
   )
 }
@@ -109,6 +113,18 @@ export function withinConsoleLimits(message: ConsoleObserved): boolean {
 }
 
 const CONSOLE_TEXT_LIMIT = 32 * KB
+
+const MAX_HEADERS = 200
+
+/** At most 200 headers, each name and value together within 8 KB. */
+const headersWithinLimits = (headers: Record<string, string>) => {
+  if (typeof headers !== 'object' || headers === null) return false
+  const entries = Object.entries(headers)
+  return (
+    entries.length <= MAX_HEADERS &&
+    entries.every(([name, value]) => name.length + String(value).length <= 8 * KB)
+  )
+}
 
 const maxLength = (value: unknown, max: number) => typeof value === 'string' && value.length <= max
 
@@ -137,6 +153,7 @@ export function isPageRequestObserved(value: unknown): value is PageRequestObser
     CHANNELS.has(via as string) &&
     typeof method === 'string' &&
     typeof url === 'string' &&
+    URL.canParse(url) &&
     isStringRecord(requestHeaders) &&
     (requestBody === undefined || typeof requestBody === 'string') &&
     typeof sentAt === 'number' &&

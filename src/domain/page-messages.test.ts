@@ -121,3 +121,32 @@ test.each([
   expect(isConsoleObserved({ ...consoleObserved, ...overrides })).toBe(false)
   expect(isConsoleObserved(null)).toBe(false)
 })
+
+const manyHeaders = (count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`h${i}`, 'v']))
+const hugeHeader = { big: 'x'.repeat(8 * 1024) }
+
+test('the bridge drops a URL over 8 KB and a method over 32 characters', () => {
+  expect(withinBridgeLimits(observed({ url: `https://a.com/${'x'.repeat(8 * 1024)}` }))).toBe(false)
+  expect(withinBridgeLimits(observed({ method: 'X'.repeat(33) }))).toBe(false)
+})
+
+test('the bridge drops more than 200 headers or one header over 8 KB', () => {
+  expect(withinBridgeLimits(observed({ requestHeaders: manyHeaders(201) }))).toBe(false)
+  expect(withinBridgeLimits(observed({ requestHeaders: hugeHeader }))).toBe(false)
+  expect(
+    withinBridgeLimits(observed({ response: { ...response, headers: manyHeaders(201) } })),
+  ).toBe(false)
+  expect(withinBridgeLimits(observed({ response: { ...response, headers: hugeHeader } }))).toBe(
+    false,
+  )
+})
+
+test('the bridge still relays an ordinary observation', () => {
+  expect(withinBridgeLimits(observed())).toBe(true)
+})
+
+test('the guard rejects a URL that does not parse', () => {
+  expect(isPageRequestObserved(observed({ url: 'not a url' }))).toBe(false)
+  expect(isPageRequestObserved(observed())).toBe(true)
+})
