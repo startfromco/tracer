@@ -21,8 +21,6 @@ const DAY = 'px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground'
 const ROW =
   'group relative mx-2 flex h-9 cursor-default items-center gap-2 pr-1 pl-3 hover:bg-muted'
 const SELECTED = 'bg-secondary text-secondary-foreground hover:bg-secondary'
-/** Indents a group's rows behind a hairline, so the nesting reads at a glance. */
-const GUIDE = 'ml-4 border-l border-border'
 const TIME = '-order-1 w-[58px] shrink-0 font-mono text-xs tabular-nums text-muted-foreground'
 
 /** A Captured Request in the list; `inFlight` until its saved record replaces it. */
@@ -107,13 +105,13 @@ export function HistorySidebar({
           <p aria-hidden className={DAY}>
             Pinned
           </p>
-          <div className={GUIDE}>{pinnedRows.map(row)}</div>
+          {pinnedRows.map(row)}
         </div>
       )}
       {days.map((day) => (
         <div key={day.label} role="presentation">
           {day.label && <p className={DAY}>{day.label}</p>}
-          <div className={cn(day.label && GUIDE)}>
+          <div>
             {day.sections.map((section) => (
               <Section
                 key={section.key}
@@ -164,7 +162,7 @@ function Section({
         </span>
         <Chevron aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </button>
-      {open && <div className={GUIDE}>{children}</div>}
+      {open && <div>{children}</div>}
     </div>
   )
 }

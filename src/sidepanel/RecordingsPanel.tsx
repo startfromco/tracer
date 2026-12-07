@@ -138,7 +138,7 @@ export function RecordingsPanel({
                 <h3 className={cn(SECTION, 'sticky top-0 z-10 bg-background px-5 pt-3')}>
                   {day.label}
                 </h3>
-                <ul className="ml-4 border-l border-border">
+                <ul>
                   {day.recordings.map((recording) => (
                     <RecordingRow
                       key={recording.id}
