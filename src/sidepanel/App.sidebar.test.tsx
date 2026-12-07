@@ -72,6 +72,26 @@ test('on a narrow panel opening the Console closes the sidebar overlay', () => {
   expect(screen.getByRole('region', { name: 'Console' })).toBeDefined()
 })
 
+test('on a narrow panel the overlay takes focus when it opens', () => {
+  wide = false
+  render(<App tabId={3} />)
+  fireEvent.click(sidebarToggle())
+  expect(screen.getByRole('complementary').contains(document.activeElement)).toBe(true)
+})
+
+test('on a narrow panel Escape on the Recordings tab closes the overlay, even with a Requests search typed', () => {
+  wide = false
+  render(<App tabId={3} />)
+  fireEvent.click(sidebarToggle())
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search requests' }), {
+    target: { value: 'one' },
+  })
+  const recordings = screen.getByRole('tab', { name: 'Recordings' })
+  fireEvent.mouseDown(recordings)
+  fireEvent.keyDown(recordings, { key: 'Escape' })
+  expect(screen.queryByRole('complementary')).toBeNull()
+})
+
 const handle = () => screen.getByRole('separator')
 const width = () => (screen.getByRole('listbox').closest('aside') as HTMLElement).style.width
 const press = (key: string, shiftKey = false) => fireEvent.keyDown(handle(), { key, shiftKey })

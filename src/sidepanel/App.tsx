@@ -98,6 +98,7 @@ export function App({ tabId }: { tabId: number }) {
   }
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
   const port = useRef<chrome.runtime.Port>(undefined)
   const theme = useTheme()
   const [pasting, setPasting] = useState(false)
@@ -339,6 +340,15 @@ export function App({ tabId }: { tabId: number }) {
     return onActivePatternsChanged(setPatterns)
   }, [])
 
+  // Narrow: the overlay takes focus when it opens, so Escape and the arrow keys work at once.
+  useEffect(() => {
+    if (wide || !sidebarOpen) return
+    const target =
+      sidebar.current?.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ??
+      sidebar.current?.querySelector<HTMLElement>('input[type="search"]')
+    target?.focus()
+  }, [wide, sidebarOpen])
+
   const toggleView = (next: View) => {
     if (!wide || !sidebarPinned) setSidebarOpen(false)
     setView(view === next ? 'details' : next)
@@ -372,6 +382,12 @@ export function App({ tabId }: { tabId: number }) {
   // Match patterns has Upload, and empty Request Details its own call to action.
   const viewHasPrimary = view === 'match-patterns' || (showsDetails && !current)
   const sidebarLabel = sidebarOpen ? 'Hide captured requests' : 'Show captured requests'
+  // Narrow: a pick closes the overlay; focus goes back to its toggle rather than to <body>.
+  const closeOverlay = () => {
+    if (wide) return
+    setSidebarOpen(false)
+    sidebarToggle.current?.focus()
+  }
 
   return (
     <TooltipProvider>
@@ -446,6 +462,7 @@ export function App({ tabId }: { tabId: number }) {
         </nav>
         {sidebarOpen && (
           <aside
+            ref={sidebar}
             className={
               wide
                 ? 'sticky top-0 h-screen shrink-0 overflow-y-auto border-r bg-background'
@@ -454,7 +471,7 @@ export function App({ tabId }: { tabId: number }) {
             style={wide ? { width: sidebarWidth } : undefined}
             onKeyDown={(event) => {
               if (wide || event.key !== 'Escape') return
-              if (search) return setSearch('')
+              if (search && sidebarTab === 'requests') return setSearch('')
               setSidebarOpen(false)
               sidebarToggle.current?.focus()
             }}
@@ -516,7 +533,7 @@ export function App({ tabId }: { tabId: number }) {
                   onToggle={toggleSection}
                   selectedId={current?.id}
                   onSelect={select}
-                  onPick={() => wide || setSidebarOpen(false)}
+                  onPick={closeOverlay}
                   pinnedRows={pinnedRows}
                   order={requests}
                   onTogglePin={(id) =>
@@ -579,7 +596,7 @@ export function App({ tabId }: { tabId: number }) {
                         onToggle={toggleSection}
                         selectedId={viewedAt >= 0 ? viewed?.id : current?.id}
                         onSelect={select}
-                        onPick={() => wide || setSidebarOpen(false)}
+                        onPick={closeOverlay}
                         order={requests}
                       />
                     )

@@ -531,6 +531,15 @@ test('below 560px opening Match patterns closes the overlay', async () => {
   expect(screen.queryByRole('listbox')).toBeNull()
 })
 
+test('picking a row closes the narrow overlay and returns focus to the rail toggle', async () => {
+  render(<App tabId={3} />)
+  await capture('one')
+  fireEvent.click(sidebarToggle())
+  fireEvent.click(screen.getByRole('option'))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(document.activeElement).toBe(sidebarToggle())
+})
+
 test('Escape closes the narrow overlay and returns focus to the rail toggle', async () => {
   render(<App tabId={3} />)
   await capture('one')
