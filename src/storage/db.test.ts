@@ -1,8 +1,9 @@
 // @vitest-environment node
 // A service worker has no DOM; node also gives IndexedDB a Blob it can clone.
 import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
 import { openDB } from 'idb'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { CapturedRequest } from '../domain/captured-request'
 import type { Recording } from '../domain/recording'
 import type { Snapshot } from '../domain/snapshot'
@@ -183,4 +184,15 @@ test('deleting a Recording removes it with all its Snapshots and Captured Reques
   expect(await getCapturedRequest('loose')).toBeDefined()
   expect(await listSnapshotRefs()).not.toContainEqual({ recordingId: 'rec1' })
   expect(await listSnapshotRefs()).toContainEqual({ recordingId: 'rec2' })
+})
+
+test('a failed write still closes its connection', async () => {
+  globalThis.indexedDB = new IDBFactory()
+  // A record without the `id` key path makes the put throw.
+  await expect(putCapturedRequest({} as CapturedRequest)).rejects.toThrow()
+  // A leaked connection would block this version change for ever.
+  const blocked = vi.fn()
+  const db = await openDB('tracer', 2, { blocked })
+  expect(blocked).not.toHaveBeenCalled()
+  db.close()
 })

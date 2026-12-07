@@ -22,7 +22,7 @@ Baseline when written: `pnpm verify` green (768 tests), one lint warning
 | [004](004-empty-and-failure-states.md) | Empty lists say so; storage and connection failures show on screen | P1 | M | — | DONE |
 | [005](005-bridge-size-checks.md) | The bridge caps every field the page reports | P2 | S | — | DONE |
 | [006](006-timeline-export-reads-snapshots.md) | The Timeline Export reads its Snapshots from storage | P2 | S | — | DONE |
-| [007](007-db-connections-always-close.md) | Every IndexedDB connection is closed, even on failure | P2 | S | — | TODO |
+| [007](007-db-connections-always-close.md) | Every IndexedDB connection is closed, even on failure | P2 | S | — | DONE |
 | [008](008-panel-connection-hook.md) | Panel port, loading and message handling in one hook, exhaustive switch | P2 | M | after 002–004, 006 (same file) | TODO |
 | [009](009-decode-each-request-once.md) | Each stored request is detected and decoded once | P2 | S | — | TODO |
 | [010](010-exhaustive-panel-commands.md) | Background handles panel commands exhaustively; no reply on a closed port | P2 | S | — | TODO |
