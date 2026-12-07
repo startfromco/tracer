@@ -49,6 +49,15 @@ export function usePanelConnection(tabId: number, onHistoryCleared: () => void) 
         case 'IN_FLIGHT_CHANGED':
           setInFlight(message.requests)
           break
+        case 'IN_FLIGHT_UPSERTED':
+          setInFlight((current) => [
+            ...current.filter(({ id }) => id !== message.request.id),
+            message.request,
+          ])
+          break
+        case 'IN_FLIGHT_REMOVED':
+          setInFlight((current) => current.filter(({ id }) => id !== message.id))
+          break
         case 'DELETE_FAILED':
           toast.error(
             message.recordingId ? "Couldn't delete the recording" : "Couldn't clear the history",

@@ -43,13 +43,16 @@ export function isSaveManualPaste(message: unknown): message is SaveManualPaste 
 }
 
 /**
- * Background → panel. `REQUEST_CAPTURED`, `REQUESTS_DELETED`, `RECORDING_CHANGED` (a Recording started, stopped or was deleted) and `SNAPSHOT_SAVED` go to every panel; `IN_FLIGHT_CHANGED` carries every In-flight Request of the panel's tab;
+ * Background → panel. `REQUEST_CAPTURED`, `REQUESTS_DELETED`, `RECORDING_CHANGED` (a Recording started, stopped or was deleted) and `SNAPSHOT_SAVED` go to every panel; `IN_FLIGHT_CHANGED` answers `LIST_IN_FLIGHT` with every In-flight Request of the panel's tab;
+ * `IN_FLIGHT_UPSERTED` adds or replaces one, and `IN_FLIGHT_REMOVED` drops one, when it was saved, expired or its pattern was removed; both go to every panel of the request's tab;
  * `DELETE_FAILED`, `MANUAL_PASTE_*`, `RECORDING_FAILED` and `FOCUS_MODE_ENGAGED` (after a Start that engaged Focus Mode) go to the panel that asked.
  * `CONSOLE_ENTRY_ADDED` (a new entry, or a counted duplicate with the same id) goes to every panel of the entry's tab.
  */
 export type BackgroundMessage =
   | { type: 'REQUEST_CAPTURED'; id: string }
   | { type: 'IN_FLIGHT_CHANGED'; requests: CapturedRequest[] }
+  | { type: 'IN_FLIGHT_UPSERTED'; request: CapturedRequest }
+  | { type: 'IN_FLIGHT_REMOVED'; id: string }
   | { type: 'REQUESTS_DELETED'; ids: string[] }
   /** With `recordingId` when deleting that Recording failed, otherwise clearing the history. */
   | { type: 'DELETE_FAILED'; recordingId?: string }

@@ -357,6 +357,29 @@ test('a dropped in-flight request leaves the list, and a dropped selection follo
   expect(await screen.findByText("Tracer isn't capturing")).toBeDefined()
 })
 
+test('an upserted in-flight request shows a row, and upserting the same id replaces it', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  const port = panelPort().peer
+  act(() => port.postMessage({ type: 'IN_FLIGHT_UPSERTED', request: hit('r1', 'first', 1000) }))
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['first']))
+  act(() => port.postMessage({ type: 'IN_FLIGHT_UPSERTED', request: hit('r1', 'renamed', 1000) }))
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['renamed']))
+})
+
+test('a removed in-flight request leaves the list', async () => {
+  setWide(true)
+  render(<App tabId={3} />)
+  const port = panelPort().peer
+  act(() => {
+    port.postMessage({ type: 'IN_FLIGHT_UPSERTED', request: hit('r1', 'gone', 1000) })
+    port.postMessage({ type: 'IN_FLIGHT_UPSERTED', request: hit('r2', 'kept', 2000) })
+  })
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['kept', 'gone']))
+  act(() => port.postMessage({ type: 'IN_FLIGHT_REMOVED', id: 'r1' }))
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['kept']))
+})
+
 let clock = 1_000_000
 
 /** Saves an API Call to `/<name>`, sent after every earlier one, and announces it. */
