@@ -180,6 +180,15 @@ const openWith = async (entries: ConsoleEntry[]) => {
   )
 }
 
+test('with no errors, the errors-only Console says how many entries its filters hide', async () => {
+  await openWith([entry('a', 'careful', { level: 'warn' })])
+  await vi.waitFor(() =>
+    expect(within(consoleView()).getByRole('status').textContent).toBe(
+      'Nothing matches the chosen levels or search. 1 hidden.',
+    ),
+  )
+})
+
 test('the Console opens on errors only; each level chip counts its level and toggles it', async () => {
   await openWith([
     entry('a', 'broken'),

@@ -111,6 +111,10 @@ export function ConsolePage({
           Console messages, uncaught exceptions and unhandled rejections from this tab show up here
           while the panel is open.
         </EmptyState>
+      ) : visible.length === 0 ? (
+        <p role="status" className="py-3 text-muted-foreground">
+          Nothing matches the chosen levels or search. {entries.length} hidden.
+        </p>
       ) : (
         // shortcut: the height leaves room for the header, search and chips; measure it if notices grow.
         <ol
