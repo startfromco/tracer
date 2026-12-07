@@ -19,7 +19,7 @@ OWN-WORLD: Chrome's M3 palette: white (or #131314) ground, a surface-container r
 
 STORY: The user sees what fired and when, picks a request, and reads its parameters in aligned key and value columns, without hunting for where things start.
 
-FIRST VIEWPORT: 48px tonal rail; sidebar with Tracer and a live dot, tabs with a 3px square primary indicator, a square search field, filter chips, then square rows set as time (mono, tabular) · name · Vendor; the selected row is filled with the secondary container. Main pane: request name in large mono, muted summary line, method chip and URL, tabs, then a filter field and a parameters table with a fixed key column and hairlines between rows.
+FIRST VIEWPORT: 32px tonal rail; sidebar with Tracer and a live dot, tabs with a 3px square primary indicator, a square search field, filter chips, then square rows set as time (mono, tabular) · name · Vendor; the selected row is filled with the secondary container. Main pane: request name in large mono, muted summary line, method chip and URL, tabs, then a filter field and a parameters table with a fixed key column and hairlines between rows.
 
 FORM: Material / Native Chrome. seed: none (pinned) "redesign the UI for native chrome app extension looks"
 

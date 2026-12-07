@@ -155,7 +155,7 @@ components:
     textColor: "{colors.on-secondary-container}"
   rail:
     backgroundColor: "{colors.surface-container}"
-    width: "48px"
+    width: "32px"
   switch:
     backgroundColor: "{colors.surface-container-high}"
     borderColor: "{colors.outline}"
