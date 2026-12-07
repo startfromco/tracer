@@ -11,11 +11,9 @@ import {
   Terminal,
 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { useEffect, useRef, useState } from 'react'
-import { Toaster, toast } from 'sonner'
-import type { CapturedRequest } from '../domain/captured-request'
-import { type ConsoleBuffer, EMPTY_CONSOLE, mergeConsoleEntry } from '../domain/console'
-import { FOCUS_MODE_PERMISSIONS, focusModeMessage } from '../domain/focus-mode'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Toaster } from 'sonner'
+import { FOCUS_MODE_PERMISSIONS } from '../domain/focus-mode'
 import { plural } from '../domain/format'
 import { stringItems } from '../domain/guards'
 import {
@@ -26,24 +24,10 @@ import {
   visibleRows,
 } from '../domain/history'
 import { filterHistory, historyKinds } from '../domain/history-search'
-import {
-  type BackgroundMessage,
-  monitorPortName,
-  type PanelMessage,
-  PING_INTERVAL_MS,
-  type RecordingCommand,
-} from '../domain/messages'
-import { activeOnTab, isActive, type Recording, recordBlockedReason } from '../domain/recording'
-import type { Snapshot, SnapshotRef } from '../domain/snapshot'
-import {
-  getCapturedRequest,
-  getRecording,
-  listCapturedRequests,
-  listRecordedRequests,
-  listRecordings,
-  listSnapshotRefs,
-  listSnapshots,
-} from '../storage/db'
+import type { RecordingCommand } from '../domain/messages'
+import { activeOnTab, isActive, recordBlockedReason } from '../domain/recording'
+import type { Snapshot } from '../domain/snapshot'
+import { listSnapshots } from '../storage/db'
 import { onActivePatternsChanged, readActivePatterns } from '../storage/match-patterns'
 import { ConsolePage } from './ConsolePage'
 import { EmptyState } from './EmptyState'
@@ -68,19 +52,30 @@ import { useTheme } from './theme'
 import { Button } from './ui/button'
 import { TAB } from './ui/cn'
 import { Tooltip, TooltipProvider } from './ui/tooltip'
+import { usePanelConnection } from './usePanelConnection'
 import { usePermission } from './usePermission'
 
 type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
-/** `saved` with `request` put in Sent Time order, replacing any earlier copy. */
-const withSaved = (saved: CapturedRequest[], request: CapturedRequest) =>
-  [...saved.filter((row) => row.id !== request.id), request].sort((a, b) => b.sentAt - a.sentAt)
-
 export function App({ tabId }: { tabId: number }) {
-  const [saved, setSaved] = useState<CapturedRequest[]>([])
-  const [inFlight, setInFlight] = useState<CapturedRequest[]>([])
+  const [pinnedIds, setPinnedIds] = useState(readPinnedIds)
+  const clearPins = useCallback(() => setPinnedIds([]), [])
+  const {
+    saved,
+    inFlight,
+    recordings,
+    recorded,
+    snapshots,
+    loaded,
+    fault,
+    consoleBuffer,
+    failedCommand,
+    dismissFailure,
+    send,
+    savePaste: sendPaste,
+  } = usePanelConnection(tabId, clearPins)
   const [patterns, setPatterns] = useState<string[]>([])
   const [view, setView] = useState<View>('details')
   const [selectedId, setSelectedId] = useState<string>()
@@ -99,22 +94,9 @@ export function App({ tabId }: { tabId: number }) {
   const docked = wide && sidebarOpen
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const sidebar = useRef<HTMLElement>(null)
-  const port = useRef<chrome.runtime.Port>(undefined)
   const theme = useTheme()
   const [pasting, setPasting] = useState(false)
-  // Settles the save in progress when the background replies.
-  const pasteReply = useRef<(message: BackgroundMessage) => void>(undefined)
-  const [recordings, setRecordings] = useState<Recording[]>([])
   const active = recordings.find(activeOnTab(tabId))
-  // Every request saved into a Recording.
-  const [recorded, setRecorded] = useState<CapturedRequest[]>([])
-  // Re-read on SNAPSHOT_SAVED; IndexedDB hands back Blob handles without reading the PNGs.
-  const [snapshots, setSnapshots] = useState<SnapshotRef[]>([])
-  // The lists say they are empty only once the history has loaded.
-  const [loaded, setLoaded] = useState(false)
-  const [fault, setFault] = useState<'history' | 'connection'>()
-  const [failedCommand, setFailedCommand] = useState<RecordingCommand>()
-  const [consoleBuffer, setConsoleBuffer] = useState<ConsoleBuffer>(EMPTY_CONSOLE)
   const errorCount = consoleBuffer.entries.filter(({ level }) => level === 'error').length
   const tabUrl = useTabUrl(tabId)
   const [sidebarTab, setSidebarTab] = useState('requests')
@@ -158,13 +140,11 @@ export function App({ tabId }: { tabId: number }) {
     showList()
   }
   const sendCommand = (command: RecordingCommand) => {
-    setFailedCommand(undefined)
+    dismissFailure()
     if (command === 'START_RECORDING') setStarting(true)
-    const message: PanelMessage = { type: command }
-    port.current?.postMessage(message)
+    send({ type: command })
   }
   const savedIds = new Set(saved.map((request) => request.id))
-  const [pinnedIds, setPinnedIds] = useState(readPinnedIds)
   useEffect(() => localStorage.setItem(PINNED_IDS_KEY, JSON.stringify(pinnedIds)), [pinnedIds])
   const all: Row[] = [
     ...saved,
@@ -252,104 +232,6 @@ export function App({ tabId }: { tabId: number }) {
   })
 
   useEffect(() => {
-    const handle = async (message: BackgroundMessage) => {
-      if (message.type === 'IN_FLIGHT_CHANGED') setInFlight(message.requests)
-      else if (message.type === 'DELETE_FAILED')
-        toast.error(
-          message.recordingId ? "Couldn't delete the recording" : "Couldn't clear the history",
-        )
-      else if (message.type === 'REQUESTS_DELETED') {
-        const gone = new Set(message.ids)
-        setSaved((current) => current.filter((request) => !gone.has(request.id)))
-        // Clear history clears every request pin (#38), not just the deleted ones.
-        setPinnedIds([])
-      } else if (message.type === 'MANUAL_PASTE_SAVED' || message.type === 'MANUAL_PASTE_FAILED')
-        pasteReply.current?.(message)
-      else if (message.type === 'REQUEST_CAPTURED') {
-        const request = await getCapturedRequest(message.id)
-        if (!request) return
-        if (request.recordingId === undefined) setSaved((current) => withSaved(current, request))
-        else setRecorded((current) => withSaved(current, request))
-      } else if (message.type === 'RECORDING_CHANGED') {
-        const recording = await getRecording(message.id)
-        // A Recording that is gone was deleted, with everything in it.
-        const kept = <T extends { recordingId?: string }>(items: T[]) =>
-          items.filter(({ recordingId }) => recordingId !== message.id)
-        if (!recording) {
-          setRecorded(kept)
-          setSnapshots(kept)
-        }
-        setRecordings((current) =>
-          [
-            ...current.filter(({ id }) => id !== message.id),
-            ...(recording ? [recording] : []),
-          ].sort((a, b) => b.startedAt - a.startedAt),
-        )
-      } else if (message.type === 'RECORDING_FAILED') setFailedCommand(message.command)
-      else if (message.type === 'SNAPSHOT_SAVED') setSnapshots(await listSnapshotRefs())
-      else if (message.type === 'FOCUS_MODE_ENGAGED') {
-        const text = focusModeMessage(message)
-        if (message.failed.length > 0) toast.warning(text)
-        else toast(text)
-      } else if (message.type === 'CONSOLE_LISTED') setConsoleBuffer(message)
-      else if (message.type === 'CONSOLE_ENTRY_ADDED') {
-        const { entry, truncated } = message
-        setConsoleBuffer((buffer) => mergeConsoleEntry(buffer, entry, truncated))
-      }
-    }
-    // In arrival order, after the history loads, so a saved record replaces its in-flight copy before that copy is dropped.
-    let queue = Promise.all([
-      listCapturedRequests().then((history) =>
-        setSaved((current) => current.reduce(withSaved, history)),
-      ),
-      listRecordings().then(setRecordings),
-      listRecordedRequests().then((stored) =>
-        setRecorded((current) => current.reduce(withSaved, stored)),
-      ),
-      listSnapshotRefs().then(setSnapshots),
-    ])
-      .then(() => setLoaded(true))
-      .catch((err) => {
-        console.error('reading the history failed', err)
-        setFault('history')
-      })
-    const onMessage = (message: BackgroundMessage) => {
-      queue = queue
-        .then(() => handle(message))
-        .catch((err) => console.error('panel message failed', err))
-    }
-    // The background only drops the port when its service worker stops; connecting wakes it.
-    const connect = () => {
-      try {
-        // The old port took any unanswered paste with it.
-        pasteReply.current?.({ type: 'MANUAL_PASTE_FAILED' })
-        const next = chrome.runtime.connect({ name: monitorPortName(tabId) })
-        port.current = next
-        next.onMessage.addListener(onMessage)
-        next.onDisconnect.addListener(connect)
-        const list: PanelMessage = { type: 'LIST_IN_FLIGHT' }
-        next.postMessage(list)
-        // The rail's error dot needs the Console before it is opened.
-        const listConsole: PanelMessage = { type: 'LIST_CONSOLE' }
-        next.postMessage(listConsole)
-      } catch (err) {
-        // For example "Extension context invalidated" after an update; only a reload recovers.
-        console.error('connecting to the background failed', err)
-        setFault('connection')
-      }
-    }
-    connect()
-    // An open port alone no longer keeps the service worker alive; messages do.
-    const ping: PanelMessage = { type: 'PING' }
-    const timer = setInterval(() => port.current?.postMessage(ping), PING_INTERVAL_MS)
-    return () => {
-      clearInterval(timer)
-      port.current?.onDisconnect.removeListener(connect)
-      port.current?.disconnect()
-    }
-  }, [tabId])
-
-  useEffect(() => {
     void readActivePatterns().then(setPatterns)
     return onActivePatternsChanged(setPatterns)
   }, [])
@@ -369,28 +251,18 @@ export function App({ tabId }: { tabId: number }) {
   }
   const toggleMatchPatterns = () => toggleView('match-patterns')
   const toggleConsole = () => {
-    if (view !== 'console') {
-      const list: PanelMessage = { type: 'LIST_CONSOLE' }
-      port.current?.postMessage(list)
-    }
+    if (view !== 'console') send({ type: 'LIST_CONSOLE' })
     toggleView('console')
   }
   const recordingSettings = useRecordingSettings()
   const focusModePermitted = usePermission(FOCUS_MODE_PERMISSIONS)
-  const savePaste = (text: string) =>
-    new Promise<void>((resolve, reject) => {
-      pasteReply.current = (message) => {
-        pasteReply.current = undefined
-        if (message.type !== 'MANUAL_PASTE_SAVED') return reject()
-        setSelectedId(message.id)
-        setFollow(true)
-        setPasting(false)
-        if (!wide) setSidebarOpen(false)
-        resolve()
-      }
-      const save: PanelMessage = { type: 'SAVE_MANUAL_PASTE', text }
-      port.current?.postMessage(save)
-    })
+  const savePaste = async (text: string) => {
+    const id = await sendPaste(text)
+    setSelectedId(id)
+    setFollow(true)
+    setPasting(false)
+    if (!wide) setSidebarOpen(false)
+  }
   const showsDetails =
     !['console', 'match-patterns', 'settings'].includes(view) && !(view === 'snapshot' && viewed)
   // Match patterns has Upload, and empty Request Details its own call to action.
@@ -497,10 +369,7 @@ export function App({ tabId }: { tabId: number }) {
               sidebarPinned={sidebarPinned}
               onPinSidebar={wide ? () => pinSidebar(!sidebarPinned) : undefined}
               clearCount={saved.length}
-              onClear={() => {
-                const clear: PanelMessage = { type: 'DELETE_CAPTURED_REQUESTS' }
-                port.current?.postMessage(clear)
-              }}
+              onClear={() => send({ type: 'DELETE_CAPTURED_REQUESTS' })}
               onPaste={() => setPasting(true)}
             />
             <Tabs.Root
@@ -579,7 +448,7 @@ export function App({ tabId }: { tabId: number }) {
                   focusModePermitted={focusModePermitted}
                   failed={failedCommand}
                   onCommand={sendCommand}
-                  onDismiss={() => setFailedCommand(undefined)}
+                  onDismiss={dismissFailure}
                   onOpen={(recording) => {
                     setTimelineId(recording.id)
                     showList()
@@ -592,10 +461,7 @@ export function App({ tabId }: { tabId: number }) {
                           setTimelineId(undefined)
                           showList()
                         }}
-                        onDelete={() => {
-                          const remove: PanelMessage = { type: 'DELETE_RECORDING', id: timeline.id }
-                          port.current?.postMessage(remove)
-                        }}
+                        onDelete={() => send({ type: 'DELETE_RECORDING', id: timeline.id })}
                         onExport={async ({ format, includeCredentials }) => {
                           const input = { recording: timeline, requests: timelineRows ?? [] }
                           const exporters: Record<ExportFormat, () => unknown> = {
@@ -654,10 +520,7 @@ export function App({ tabId }: { tabId: number }) {
           {!recordings.some(isActive) && (
             <PendingRestoreBanner
               primary={!viewHasPrimary}
-              onForget={(ids) => {
-                const forget: PanelMessage = { type: 'FORGET_PENDING_RESTORE', ids }
-                port.current?.postMessage(forget)
-              }}
+              onForget={(ids) => send({ type: 'FORGET_PENDING_RESTORE', ids })}
             />
           )}
           {view === 'console' ? (
@@ -665,10 +528,7 @@ export function App({ tabId }: { tabId: number }) {
               buffer={consoleBuffer}
               blocked={!tabId || Boolean(tabUrl?.startsWith('chrome://'))}
               onBack={() => setView('details')}
-              onClear={() => {
-                const clear: PanelMessage = { type: 'CLEAR_CONSOLE' }
-                port.current?.postMessage(clear)
-              }}
+              onClear={() => send({ type: 'CLEAR_CONSOLE' })}
             />
           ) : view === 'match-patterns' ? (
             <MatchPatternsPage onBack={() => setView('details')} />
