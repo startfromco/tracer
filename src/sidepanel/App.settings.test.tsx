@@ -108,6 +108,29 @@ test('denying the permissions explains why and leaves Focus Mode off', async () 
   expect(await storedSettings()).toBeUndefined()
 })
 
+const grantButton = () => screen.queryByRole('button', { name: 'Grant permission' })
+
+test('Focus Mode on without its permission offers to grant it again', async () => {
+  fake.permissions.contains.mockResolvedValue(false)
+  await chrome.storage.local.set({ recordingSettings: { focusMode: true } })
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  await vi.waitFor(() => expect(grantButton()).not.toBeNull())
+  fireEvent.click(grantButton() as HTMLElement)
+  expect(fake.permissions.request).toHaveBeenCalledWith({
+    permissions: ['management', 'contentSettings'],
+  })
+})
+
+test('Focus Mode on with its permission offers no grant', async () => {
+  await chrome.storage.local.set({ recordingSettings: { focusMode: true } })
+  render(<App tabId={3} />)
+  fireEvent.click(settingsButton())
+  await vi.waitFor(() => expect(focusMode().getAttribute('aria-checked')).toBe('true'))
+  await vi.waitFor(() => expect(fake.permissions.contains).toHaveBeenCalled())
+  expect(grantButton()).toBeNull()
+})
+
 const extension = (info: Partial<chrome.management.ExtensionInfo>) =>
   ({
     type: 'extension',

@@ -8,7 +8,9 @@ import {
   saveRecordingSettings,
 } from '../storage/recording-settings'
 import { SecondaryView } from './SecondaryView'
+import { Button } from './ui/button'
 import { SECTION, SWITCH, SWITCH_THUMB } from './ui/cn'
+import { usePermission } from './usePermission'
 
 /** The stored Recording settings, following changes from any panel; undefined until read. */
 export function useRecordingSettings(): RecordingSettings | undefined {
@@ -31,6 +33,7 @@ export function useRecordingSettings(): RecordingSettings | undefined {
 export function SettingsPage({ onBack }: { onBack: () => void }) {
   const settings = useRecordingSettings()
   const [denied, setDenied] = useState(false)
+  const permitted = usePermission(FOCUS_MODE_PERMISSIONS, true)
   const setFocusMode = (focusMode: boolean) => {
     setDenied(false)
     if (!focusMode) return void saveRecordingSettings({ focusMode })
@@ -67,6 +70,22 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         />
         {settings?.focusMode && (
           <FocusModeExclusions excluded={settings.focusModeExcludedExtensionIds} />
+        )}
+        {settings?.focusMode && !permitted && (
+          <div role="alert" className="mt-2 flex items-center gap-2 border border-destructive p-3">
+            <p className="flex-1">
+              Focus Mode is on but Chrome no longer allows it, so it won't engage.
+            </p>
+            <Button
+              variant="outline"
+              // Requested inside the click: Chrome only prompts in a user gesture.
+              onClick={() =>
+                void chrome.permissions.request(FOCUS_MODE_PERMISSIONS).catch(() => false)
+              }
+            >
+              Grant permission
+            </Button>
+          </div>
         )}
         {denied && (
           <p role="alert" className="mt-2 border border-destructive p-3 text-xs">
