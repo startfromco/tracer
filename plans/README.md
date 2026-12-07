@@ -17,7 +17,7 @@ Baseline when written: `pnpm verify` green (768 tests), one lint warning
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
 | [001](001-serialise-recording-commands.md) | Recording Start, Stop and auto-stop run one at a time | P1 | S | — | DONE |
-| [002](002-ui-quick-wins.md) | Toasts follow the theme; Console dot announced; Focus Mode re-grant; sidebar re-clamps | P1 | S | — | TODO |
+| [002](002-ui-quick-wins.md) | Toasts follow the theme; Console dot announced; Focus Mode re-grant; sidebar re-clamps | P1 | S | — | DONE |
 | [003](003-keyboard-reach.md) | Every list reachable by keyboard; the narrow overlay keeps focus | P1 | M | — | TODO |
 | [004](004-empty-and-failure-states.md) | Empty lists say so; storage and connection failures show on screen | P1 | M | — | TODO |
 | [005](005-bridge-size-checks.md) | The bridge caps every field the page reports | P2 | S | — | TODO |
