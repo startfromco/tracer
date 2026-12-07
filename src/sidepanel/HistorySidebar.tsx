@@ -146,8 +146,9 @@ function Section({
   if (!visit) return <div>{children}</div>
   const Chevron = open ? ChevronDown : ChevronRight
   return (
+    // A hairline between Page Visits separates one page's requests from the next.
     // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
-    <div role="group" aria-label={visit.path}>
+    <div role="group" aria-label={visit.path} className="not-first:mt-2 not-first:border-t">
       <button
         type="button"
         aria-expanded={open}

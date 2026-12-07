@@ -223,15 +223,16 @@ function ParamsTable({
                 plumbing.has(param.section) && 'text-muted-foreground',
               )}
             >
-              <td className={cn('block pt-2 pr-3 align-top @[20rem]/params:pb-2', WIDE.cell)}>
-                <code className="block font-mono text-xs break-all">{param.displayKey}</code>
+              <td className={cn('block pt-1.5 pr-3 align-top @[20rem]/params:pb-1.5', WIDE.cell)}>
+                {/* The label sits beside the key, so a labelled row stays one line tall. */}
+                <code className="font-mono text-xs break-all">{param.displayKey}</code>
                 {param.label && (
-                  <span className="block text-xs text-muted-foreground">{param.label}</span>
+                  <span className="ml-2 text-xs text-muted-foreground">{param.label}</span>
                 )}
               </td>
               <td
                 className={cn(
-                  'relative block pb-2 align-top font-mono text-xs break-all @[20rem]/params:pt-2',
+                  'relative block pb-1.5 align-top font-mono text-xs break-all @[20rem]/params:pt-1.5',
                   WIDE.cell,
                 )}
               >
