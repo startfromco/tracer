@@ -26,6 +26,8 @@ export interface HistorySection<T> {
   /** Unique across the history, e.g. to remember which sections are collapsed. */
   key: string
   visit?: {
+    /** The Route the visit was entered with: its earliest item's page URL. */
+    url: string
     path: string
     hostname: string
     /** The Sent Time of the visit's earliest request. */
@@ -47,8 +49,10 @@ export function groupHistory<T extends CapturedRequest | SnapshotItem>(
   shown: (request: T) => boolean = () => true,
 ): HistoryDay<T>[] {
   const newest = [...requests].sort((a, b) => b.sentAt - a.sentAt)
-  const started = new Map<string, number>()
-  for (const { page, sentAt } of newest) if (page) started.set(page.visitId, sentAt)
+  // Newest first, so each visit ends up with its earliest item's time and URL.
+  const entered = new Map<string, { startedAt: number; url: string }>()
+  for (const { page, sentAt } of newest)
+    if (page) entered.set(page.visitId, { startedAt: sentAt, url: page.url })
 
   const days = new Map<string, HistoryDay<T>>()
   for (const request of newest) {
@@ -60,9 +64,18 @@ export function groupHistory<T extends CapturedRequest | SnapshotItem>(
     if (!section) {
       section = { key, requests: [] }
       if (request.page) {
-        const { url, visitId } = request.page
-        const visit = { analytics: 0, api: 0, startedAt: started.get(visitId) ?? request.sentAt }
-        section.visit = { path: pagePath(url), hostname: urlHost(url), ...visit }
+        const { url, startedAt } = entered.get(request.page.visitId) ?? {
+          url: request.page.url,
+          startedAt: request.sentAt,
+        }
+        section.visit = {
+          url,
+          path: pagePath(url),
+          hostname: urlHost(url),
+          startedAt,
+          analytics: 0,
+          api: 0,
+        }
       }
       day.sections.push(section)
     }

@@ -55,6 +55,7 @@ test('within a day requests sit under their Page Visit with its path, start, hos
   expect(days).toHaveLength(1)
   const [newest, oldest] = days[0].sections
   expect(newest.visit).toEqual({
+    url: 'https://shop.com/product/7?ref=x',
     path: '/product/7',
     hostname: 'shop.com',
     startedAt: at('2026-11-21T10:01:00'),
@@ -113,6 +114,17 @@ test('a Page Visit keeps its start and counts when only some of its requests are
   expect(days).toHaveLength(1)
   expect(days[0].sections[0].requests).toEqual([second])
   expect(days[0].sections[0].visit).toMatchObject({ startedAt: first.sentAt, analytics: 1, api: 1 })
+})
+
+test('a Page Visit reports the URL it was entered with, not a later query-only change', () => {
+  const [day] = groupHistory(
+    [
+      request('2026-11-21T10:00:09', ['v', 'https://shop.com/?tab=2']),
+      request('2026-11-21T10:00:00', ['v', 'https://shop.com/?utm_source=mail']),
+    ],
+    NOW,
+  )
+  expect(day.sections[0].visit?.url).toBe('https://shop.com/?utm_source=mail')
 })
 
 test('a timeline interleaves Snapshots with requests by time, inside their Page Visit sections, without counting them', () => {
