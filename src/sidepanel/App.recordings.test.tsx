@@ -8,6 +8,7 @@ import type { BackgroundMessage } from '../domain/messages'
 import type { Recording } from '../domain/recording'
 import { putCapturedRequest, putRecording, putSnapshot } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { ROW } from '../testing/rows'
 import { App } from './App'
 
 let fake: ReturnType<typeof installFakeChrome>
@@ -376,7 +377,7 @@ test('requests in a Recording, saved or in flight, stay out of the Requests tab'
   })
   const ids = () =>
     within(screen.getByRole('listbox', { name: 'Captured Requests' }))
-      .queryAllByRole('option')
+      .queryAllByRole('option', ROW)
       .map((row) => row.getAttribute('data-id'))
       .sort()
   // The in-flight listing comes last, so once it shows, every message has been handled.

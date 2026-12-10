@@ -6,6 +6,8 @@ import {
   type HistoryDay,
   type HistorySection,
   isSnapshotItem,
+  type PageItem,
+  pageItem,
   type SnapshotItem,
 } from '../domain/history'
 import { recordingOffset } from '../domain/recording-list'
@@ -48,13 +50,13 @@ export function HistorySidebar({
   collapsed: ReadonlySet<string>
   onToggle: (sectionKey: string) => void
   selectedId?: string
-  /** A Snapshot selected opens in the viewer. */
-  onSelect: (item: Row | SnapshotItem) => void
+  /** A Snapshot selected opens in the viewer, a Page Visit in the page view. */
+  onSelect: (item: Row | SnapshotItem | PageItem) => void
   onPick: () => void
   /** Pinned requests, kept out of `days`. */
   pinnedRows: Row[]
   /** The rows in the order the arrow keys walk. */
-  order: (Row | SnapshotItem)[]
+  order: (Row | SnapshotItem | PageItem)[]
   /** Rows get a Pin button only with this. */
   onTogglePin?: (id: string) => void
   label?: string
@@ -64,8 +66,8 @@ export function HistorySidebar({
   empty?: string
 }) {
   const list = useRef<HTMLDivElement>(null)
-  const step = (row: Row | SnapshotItem, by: 1 | -1) => {
-    const next = order[order.indexOf(row) + by]
+  const step = (row: Row | SnapshotItem | PageItem, by: 1 | -1) => {
+    const next = order[order.findIndex(({ id }) => id === row.id) + by]
     if (!next) return
     onSelect(next)
     // Focus moves with the selection.
@@ -127,6 +129,13 @@ export function HistorySidebar({
                   section={section}
                   open={!collapsed.has(section.key)}
                   onToggle={() => onToggle(section.key)}
+                  selected={section.key === selectedId}
+                  tabbable={section.key === tabbableId}
+                  onPick={(page) => {
+                    onSelect(page)
+                    onPick()
+                  }}
+                  onStep={(page, by) => step(page, by)}
                 >
                   {section.requests.map(row)}
                 </Section>
@@ -141,40 +150,82 @@ export function HistorySidebar({
 
 /** A Page Visit section, open by default; requests without a Page Visit get no header. */
 function Section({
-  section: { visit },
+  section,
   open,
   onToggle,
+  selected,
+  tabbable,
+  onPick,
+  onStep,
   children,
 }: {
   section: HistorySection<unknown>
   open: boolean
   onToggle: () => void
+  selected: boolean
+  tabbable: boolean
+  onPick: (page: PageItem) => void
+  onStep: (page: PageItem, by: 1 | -1) => void
   children: React.ReactNode
 }) {
-  if (!visit) return <div>{children}</div>
+  const page = pageItem(section)
+  if (!page) return <div>{children}</div>
+  const { visit } = page
   const Chevron = open ? ChevronDown : ChevronRight
   return (
     // A hairline between Page Visits separates one page's requests from the next.
     // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role="group", not a fieldset.
     <div role="group" aria-label={visit.path} className="not-first:border-t">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-muted"
+      <div
+        role="option"
+        data-id={page.id}
+        aria-label={`Page ${visit.path}`}
+        aria-selected={selected}
+        tabIndex={tabbable ? 0 : -1}
+        onClick={() => onPick(page)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.key === 'Enter' || event.key === ' ') onPick(page)
+          else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+            onStep(page, event.key === 'ArrowDown' ? 1 : -1)
+          else return
+          event.preventDefault()
+        }}
+        className={cn(
+          'flex cursor-default items-center gap-2 py-1 pr-1 pl-3 hover:bg-muted',
+          selected && SELECTED,
+        )}
       >
+        {/* The square marks a page, so it reads apart from the requests made within it. */}
+        <span aria-hidden className="size-1.5 shrink-0 bg-primary" />
         <span className="min-w-0 flex-1">
           {/* shortcut: a native title shows the full path on hover only; use Tooltip with a focusable element if keyboard users need it. */}
           <span className="block truncate font-mono font-medium" title={visit.path}>
             {visit.path}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">
+          <span
+            className={cn(
+              'block truncate text-xs text-muted-foreground',
+              selected && 'text-secondary-foreground',
+            )}
+          >
             {timeWithSeconds(visit.startedAt)} · {visit.hostname} · {visit.analytics} analytics ·{' '}
             {visit.api} API
           </span>
         </span>
-        <Chevron aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </button>
+        <Button
+          variant="icon"
+          aria-label={visit.path}
+          aria-expanded={open}
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggle()
+          }}
+        >
+          <Chevron aria-hidden className="text-muted-foreground" />
+        </Button>
+      </div>
       {open && <div>{children}</div>}
     </div>
   )

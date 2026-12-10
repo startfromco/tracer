@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { manualPaste } from '../domain/manual-paste'
 import { getCapturedRequest, putCapturedRequest } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { ROW } from '../testing/rows'
 import { App } from './App'
 
 let fake: ReturnType<typeof installFakeChrome>
@@ -324,7 +325,7 @@ test('in the sidebar an in-flight row shows a spinner and its saved record takes
   const port = panelPort().peer
   await vi.waitFor(() => expect(optionTitles()).toEqual(['first']))
   act(() => port.postMessage({ type: 'IN_FLIGHT_CHANGED', requests: [hit('r1', 'second', 2000)] }))
-  const row = () => screen.getAllByRole('option')[0]
+  const row = () => screen.getAllByRole('option', ROW)[0]
   await vi.waitFor(() =>
     expect(within(row()).getByRole('img', { name: 'In flight' })).toBeDefined(),
   )
@@ -442,7 +443,7 @@ test("selecting this tab's newest request keeps following, though another tab ha
   await announce('theirs', 9)
   fireEvent.keyDown(document.body, { key: 'j' })
   expect(title()).toBe('/old')
-  fireEvent.click(screen.getAllByRole('option')[1])
+  fireEvent.click(screen.getAllByRole('option', ROW)[1])
   expect(title()).toBe('/mine')
   await capture('next')
 })
@@ -467,7 +468,9 @@ test('j selects the next request in list order and k the previous, but not in te
 })
 
 const optionTitles = () =>
-  screen.getAllByRole('option').map((option) => option.querySelector('[data-title]')?.textContent)
+  screen
+    .getAllByRole('option', ROW)
+    .map((option) => option.querySelector('[data-title]')?.textContent)
 
 test('the sidebar lists every saved request outside a Recording, from every tab, newest first', async () => {
   setWide(true)
@@ -489,7 +492,7 @@ test('each row shows its title, a captured icon, the time with seconds and its k
   })
   render(<App tabId={3} />)
   await capture('api')
-  const [api, adobe, ga4] = screen.getAllByRole('option')
+  const [api, adobe, ga4] = screen.getAllByRole('option', ROW)
   expect(within(ga4).getByText('page_view')).toBeDefined()
   expect(within(ga4).getByText('GA4')).toBeDefined()
   expect(within(adobe).getByText('Adobe')).toBeDefined()
@@ -576,7 +579,7 @@ test('below 560px the sidebar overlays the details right of the rail and closes 
   expect(sidebar().classList).toContain('fixed')
   expect(sidebar().classList).toContain('left-8')
   expect(stepButton('Next request')).toBeDefined()
-  fireEvent.click(screen.getAllByRole('option')[1])
+  fireEvent.click(screen.getAllByRole('option', ROW)[1])
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(title()).toBe('/one')
 })
@@ -592,7 +595,7 @@ test('picking a row closes the narrow overlay and returns focus to the rail togg
   render(<App tabId={3} />)
   await capture('one')
   fireEvent.click(sidebarToggle())
-  fireEvent.click(screen.getByRole('option'))
+  fireEvent.click(screen.getByRole('option', ROW))
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(document.activeElement).toBe(sidebarToggle())
 })
@@ -601,7 +604,7 @@ test('Escape closes the narrow overlay and returns focus to the rail toggle', as
   render(<App tabId={3} />)
   await capture('one')
   fireEvent.click(sidebarToggle())
-  fireEvent.keyDown(screen.getByRole('option'), { key: 'Escape' })
+  fireEvent.keyDown(screen.getByRole('option', ROW), { key: 'Escape' })
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(document.activeElement).toBe(sidebarToggle())
 })
@@ -610,7 +613,7 @@ test('ArrowDown and ArrowUp on a focused row select the next or previous request
   setWide(true)
   render(<App tabId={3} />)
   await capture('one', 'two', 'three')
-  const [three, two] = screen.getAllByRole('option')
+  const [three, two] = screen.getAllByRole('option', ROW)
   three.focus()
   fireEvent.keyDown(three, { key: 'ArrowDown' })
   expect(title()).toBe('/two')
@@ -630,9 +633,9 @@ test('pinning a row moves it to a Pinned section on top and saves its id', async
   await capture('one', 'two', 'three')
   fireEvent.click(pinButton(option('/one')))
   expect(optionTitles()).toEqual(['/one', '/three', '/two'])
-  expect(within(screen.getByRole('group', { name: 'Pinned' })).getAllByRole('option')).toHaveLength(
-    1,
-  )
+  expect(
+    within(screen.getByRole('group', { name: 'Pinned' })).getAllByRole('option', ROW),
+  ).toHaveLength(1)
   expect(JSON.parse(localStorage.getItem('tracer:pinned-entries') ?? '')).toEqual(['one'])
   // Pinning does not change the selection, and j walks the list in its shown order.
   expect(title()).toBe('/three')
@@ -697,7 +700,7 @@ test('confirming asks the background to delete, and REQUESTS_DELETED removes tho
   expect(panelPort().sent).toContainEqual({ type: 'DELETE_CAPTURED_REQUESTS' })
   expect(screen.queryByText(/This can't be undone/)).toBeNull()
   act(() => panelPort().peer.postMessage({ type: 'REQUESTS_DELETED', ids: ['one'] }))
-  await vi.waitFor(() => expect(screen.queryAllByRole('option')).toHaveLength(0))
+  await vi.waitFor(() => expect(screen.queryAllByRole('option', ROW)).toHaveLength(0))
   expect(screen.getByText("Tracer isn't capturing")).toBeDefined()
   expect(localStorage.getItem('tracer:pinned-entries')).toBe('[]')
 })
@@ -872,28 +875,78 @@ test('the history groups requests by day, then by Page Visit with its path, star
   await putCapturedRequest({ ...hit('d', 'old', now - DAY) })
   await putCapturedRequest({ ...hit('e', 'older', new Date(2026, 10, 19, 10).getTime()) })
   render(<App tabId={3} />)
-  await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(5))
+  await vi.waitFor(() => expect(screen.getAllByRole('option', ROW)).toHaveLength(5))
   const list = screen.getByRole('listbox')
   const text = list.textContent ?? ''
   expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'))
   expect(text.indexOf('Yesterday')).toBeLessThan(text.indexOf('Nov 19, 2026'))
-  const visit = screen.getByRole('button', { name: /^\// })
+  const visit = screen.getByRole('button', { name: '/' })
   expect(visit.getAttribute('aria-expanded')).toBe('true')
-  expect(within(visit).getByText('/').classList).toContain('font-mono')
+  const page = screen.getByRole('option', { name: 'Page /' })
+  expect(within(page).getByText('/').classList).toContain('font-mono')
   const started = new Date(now - 60_000).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
   })
-  expect(visit.textContent).toContain(`${started} · shop.com · 2 analytics · 1 API`)
+  expect(page.textContent).toContain(`${started} · shop.com · 2 analytics · 1 API`)
   const section = screen.getByRole('group', { name: '/' })
-  expect(within(section).getAllByRole('option')).toHaveLength(3)
+  expect(within(section).getAllByRole('option', ROW)).toHaveLength(3)
   fireEvent.click(visit)
   expect(visit.getAttribute('aria-expanded')).toBe('false')
-  expect(screen.getAllByRole('option')).toHaveLength(2)
+  expect(screen.getAllByRole('option', ROW)).toHaveLength(2)
   // Requests without a Page Visit still sit under their day.
   expect(optionTitles()).toEqual(['old', 'older'])
+})
+
+test('selecting a Page Visit shows its Route and decoded query parameters, and keeps its requests open', async () => {
+  setWide(true)
+  const home = onPage('v1', 'https://shop.com/?utm_source=mail%20list&gclid=abc')
+  await putCapturedRequest({ ...hit('a', 'page_view', 1000), ...home })
+  render(<App tabId={3} />)
+  const page = await screen.findByRole('option', { name: 'Page /' })
+  fireEvent.click(page)
+  expect(page.getAttribute('aria-selected')).toBe('true')
+  expect(title()).toBe('/')
+  const main = screen.getByRole('main')
+  expect(main.textContent).toContain('https://shop.com/?utm_source=mail%20list&gclid=abc')
+  expect(main.textContent).toContain('shop.com · 2 parameters')
+  expect(within(main).getByText('utm_source').nextElementSibling?.textContent).toBe('mail list')
+  expect(within(main).getByText('gclid').nextElementSibling?.textContent).toBe('abc')
+  expect(within(main).getByRole('button', { name: 'Copy URL' })).toBeDefined()
+  expect(within(screen.getByRole('group', { name: '/' })).getAllByRole('option', ROW)).toHaveLength(
+    1,
+  )
+  // Picking a request replaces the page view.
+  fireEvent.click(screen.getByRole('option', { name: /page_view/ }))
+  expect(title()).toBe('page_view')
+})
+
+test('a Page Visit whose Route has no query says so', async () => {
+  setWide(true)
+  await putCapturedRequest({
+    ...hit('a', 'page_view', 1000),
+    ...onPage('v1', 'https://shop.com/cart'),
+  })
+  render(<App tabId={3} />)
+  fireEvent.click(await screen.findByRole('option', { name: 'Page /cart' }))
+  expect(screen.getByRole('main').textContent).toContain('This page URL has no query parameters.')
+})
+
+test('the chevron collapses a Page Visit without selecting it, and a collapsed Page Visit stays selectable', async () => {
+  setWide(true)
+  await putCapturedRequest({
+    ...hit('a', 'page_view', 1000),
+    ...onPage('v1', 'https://shop.com/?q=1'),
+  })
+  render(<App tabId={3} />)
+  const page = await screen.findByRole('option', { name: 'Page /' })
+  fireEvent.click(screen.getByRole('button', { name: '/', expanded: true }))
+  expect(page.getAttribute('aria-selected')).toBe('false')
+  expect(screen.queryByRole('option', { name: /page_view/ })).toBeNull()
+  fireEvent.click(screen.getByRole('option', { name: 'Page /' }))
+  expect(title()).toBe('/')
 })
 
 test('keyboard stepping follows the grouped order and skips collapsed sections', async () => {
@@ -910,13 +963,22 @@ test('keyboard stepping follows the grouped order and skips collapsed sections',
   render(<App tabId={3} />)
   await vi.waitFor(() => expect(optionTitles()).toEqual(['a3', 'a1', 'b2', 'c0']))
   expect(title()).toBe('a3')
-  const [a3, a1] = screen.getAllByRole('option')
+  const [a3, a1] = screen.getAllByRole('option', ROW)
   fireEvent.keyDown(a3, { key: 'ArrowDown' })
   expect(title()).toBe('a1')
   expect(document.activeElement).toBe(a1)
-  fireEvent.click(screen.getByRole('button', { name: /^\/b/ }))
+  fireEvent.click(screen.getByRole('button', { name: '/b' }))
+  // A collapsed Page Visit's own row is still stepped onto; its requests are skipped.
   fireEvent.keyDown(a1, { key: 'ArrowDown' })
+  expect(title()).toBe('/b')
+  expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Page /b' }))
+  fireEvent.keyDown(document.body, { key: 'j' })
+  expect(title()).toBe('/c')
+  fireEvent.keyDown(document.body, { key: 'j' })
   expect(title()).toBe('c0')
+  fireEvent.keyDown(document.body, { key: 'k' })
+  fireEvent.keyDown(document.body, { key: 'k' })
+  expect(title()).toBe('/b')
   fireEvent.keyDown(document.body, { key: 'k' })
   expect(title()).toBe('a1')
 })
@@ -925,7 +987,7 @@ test('a row opens a tooltip with the full title, method and URL after a 400 ms h
   setWide(true)
   await putCapturedRequest(hit('g', 'page_view', 1000))
   render(<App tabId={3} />)
-  const row = await screen.findByRole('option')
+  const row = await screen.findByRole('option', ROW)
   vi.useFakeTimers()
   fireEvent.pointerMove(row, { pointerType: 'mouse' })
   act(() => vi.advanceTimersByTime(399))
@@ -943,7 +1005,7 @@ test('focusing a row opens its tooltip at once; Escape or scrolling dismisses it
   setWide(true)
   await putCapturedRequest(hit('g', 'page_view', 1000))
   render(<App tabId={3} />)
-  const row = await screen.findByRole('option')
+  const row = await screen.findByRole('option', ROW)
   fireEvent.focus(row)
   expect(screen.getByRole('tooltip').textContent).toContain('page_view')
   fireEvent.keyDown(row, { key: 'Escape' })

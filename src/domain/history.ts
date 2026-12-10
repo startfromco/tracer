@@ -16,6 +16,15 @@ export interface SnapshotItem {
 export const isSnapshotItem = (item: CapturedRequest | SnapshotItem): item is SnapshotItem =>
   'snapshot' in item
 
+/** A Page Visit as a selectable row in a list, keyed by its section. */
+export interface PageItem {
+  id: string
+  sentAt: number
+  visit: NonNullable<HistorySection<unknown>['visit']>
+}
+
+export const isPageItem = (item: object): item is PageItem => 'visit' in item
+
 export interface HistoryDay<T> {
   label: string
   sections: HistorySection<T>[]
@@ -101,10 +110,18 @@ export function dayLabel(time: number, now: number): string {
   return new Date(time).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-/** The requests in list order, leaving out collapsed sections. */
+/** A section's Page Visit row, if it has one. */
+export const pageItem = ({ key, visit }: HistorySection<unknown>): PageItem | undefined =>
+  visit && { id: key, sentAt: visit.startedAt, visit }
+
+/** The rows in list order: each Page Visit, then its requests unless it is collapsed. */
 export const visibleRows = <T>(days: HistoryDay<T>[], collapsed: ReadonlySet<string>) =>
   days.flatMap((day) =>
-    day.sections.flatMap((section) => (collapsed.has(section.key) ? [] : section.requests)),
+    day.sections.flatMap((section): (T | PageItem)[] => {
+      const page = pageItem(section)
+      const requests = collapsed.has(section.key) ? [] : section.requests
+      return page ? [page, ...requests] : requests
+    }),
   )
 
 /** A Recording's timeline: its Page Visit sections, and the requests and Snapshots in each, oldest first. */

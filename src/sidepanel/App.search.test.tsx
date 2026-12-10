@@ -6,6 +6,7 @@ import type { CapturedRequest } from '../domain/captured-request'
 import { manualPaste } from '../domain/manual-paste'
 import { putCapturedRequest } from '../storage/db'
 import { installFakeChrome } from '../testing/fake-chrome'
+import { ROW } from '../testing/rows'
 import { App } from './App'
 
 let wide = true
@@ -47,11 +48,13 @@ async function open(...requests: CapturedRequest[]) {
   for (const request of requests) await putCapturedRequest(request)
   render(<App tabId={3} />)
   if (!wide) fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
-  await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(requests.length))
+  await vi.waitFor(() => expect(screen.getAllByRole('option', ROW)).toHaveLength(requests.length))
 }
 
 const rows = () =>
-  screen.getAllByRole('option').map((option) => option.querySelector('[data-title]')?.textContent)
+  screen
+    .getAllByRole('option', ROW)
+    .map((option) => option.querySelector('[data-title]')?.textContent)
 const searchBox = () => screen.getByRole('searchbox', { name: 'Search requests' })
 const type = (text: string) => fireEvent.change(searchBox(), { target: { value: text } })
 const title = () => screen.getByRole('heading', { level: 1 }).textContent
@@ -68,14 +71,14 @@ test('typing an event name keeps only matching rows and shows visible of total',
 test('ArrowDown in the search field focuses the selected row, or the first row', async () => {
   await open(api('one', 1000), api('two', 2000))
   fireEvent.keyDown(searchBox(), { key: 'ArrowDown' })
-  expect(document.activeElement).toBe(screen.getAllByRole('option')[0])
-  fireEvent.click(screen.getAllByRole('option')[1])
+  expect(document.activeElement).toBe(screen.getAllByRole('option', ROW)[0])
+  fireEvent.click(screen.getAllByRole('option', ROW)[1])
   searchBox().focus()
   fireEvent.keyDown(searchBox(), { key: 'ArrowDown' })
-  expect(document.activeElement).toBe(screen.getAllByRole('option')[1])
+  expect(document.activeElement).toBe(screen.getAllByRole('option', ROW)[1])
   type('one')
   fireEvent.keyDown(searchBox(), { key: 'ArrowDown' })
-  expect(document.activeElement).toBe(screen.getByRole('option'))
+  expect(document.activeElement).toBe(screen.getByRole('option', ROW))
 })
 
 test('filter chips appear only when the history holds more than one kind', async () => {
@@ -131,12 +134,14 @@ test('a search keeps the Page Visit counts of the whole visit', async () => {
   await open({ ...ga4('a', 'page_view', 1000), page }, { ...api('cart', 2000), page })
   type('cart')
   expect(rows()).toEqual(['/cart'])
-  expect(screen.getByRole('button', { name: /1 analytics · 1 API/ })).toBeDefined()
+  expect(screen.getByRole('option', { name: 'Page /shop' }).textContent).toContain(
+    '1 analytics · 1 API',
+  )
 })
 
 test('j and k step on from a selected request the search hides', async () => {
   await open(api('one', 1000), api('skip', 2000), api('done', 3000))
-  fireEvent.click(screen.getAllByRole('option')[1])
+  fireEvent.click(screen.getAllByRole('option', ROW)[1])
   type('o')
   expect(title()).toBe('/skip')
   fireEvent.keyDown(document.body, { key: 'j' })
@@ -157,7 +162,7 @@ test("the capture lamp names this tab's newest captured request, whatever the se
 
 test('a pasted row reads Pasted, and a paste with no URL has no URL line in its tooltip', async () => {
   await open(manualPaste('{"a":1}', { id: 'p', tabId: 3, sentAt: 3000 }))
-  const row = screen.getByRole('option')
+  const row = screen.getByRole('option', ROW)
   expect(within(row).queryByRole('img', { name: 'Captured' })).toBeNull()
   expect(within(row).getByText('Pasted')).toBeDefined()
   fireEvent.focus(row)

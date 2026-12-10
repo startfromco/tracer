@@ -18,7 +18,9 @@ import { plural } from '../domain/format'
 import { stringItems } from '../domain/guards'
 import {
   groupHistory,
+  isPageItem,
   isSnapshotItem,
+  type PageItem,
   type SnapshotItem,
   timelineSections,
   visibleRows,
@@ -39,6 +41,7 @@ import {
 } from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
+import { PageView } from './PageView'
 import { PasteDialog } from './PasteDialog'
 import { PendingRestoreBanner } from './PendingRestoreBanner'
 import { RecordingsPanel } from './RecordingsPanel'
@@ -55,7 +58,7 @@ import { Tooltip, TooltipProvider } from './ui/tooltip'
 import { usePanelConnection } from './usePanelConnection'
 import { usePermission } from './usePermission'
 
-type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot'
+type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot' | 'page'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -108,6 +111,8 @@ export function App({ tabId }: { tabId: number }) {
   // The Snapshot the viewer shows; kept when its Recording is deleted, so the viewer can say so.
   const [viewed, setViewed] = useState<Snapshot>()
   const [timelineSnapshots, setTimelineSnapshots] = useState<Snapshot[]>([])
+  // The selected Page Visit's section key; it is read back from the shown rows, so it vanishes with them.
+  const [pageId, setPageId] = useState<string>()
   // `snapshots` changes on SNAPSHOT_SAVED and on delete, so the open timeline re-reads its own then.
   useEffect(() => {
     let current = true
@@ -176,7 +181,7 @@ export function App({ tabId }: { tabId: number }) {
   )
   const list: Row[] = timelineRows ?? all
   // Stepping walks the shown, filtered order, a timeline's Snapshots included, and skips collapsed sections.
-  const requests: (Row | SnapshotItem)[] = sections
+  const requests: (Row | SnapshotItem | PageItem)[] = sections
     ? visibleRows([{ label: '', sections }], collapsed)
     : [...pinnedRows, ...visibleRows(days, collapsed)]
   const last = requests.length - 1
@@ -191,21 +196,30 @@ export function App({ tabId }: { tabId: number }) {
   const current =
     list.find((request) => request.id === selectedId) ??
     list.find((request) => request.id === newestOwn)
-  // An open Snapshot in the shown order is where stepping starts.
-  const viewedAt =
-    view === 'snapshot' && viewed ? requests.findIndex(({ id }) => id === viewed.id) : -1
+  const page =
+    view === 'page'
+      ? requests.find((row): row is PageItem => isPageItem(row) && row.id === pageId)
+      : undefined
+  // An open Snapshot or Page Visit in the shown order is where stepping starts.
+  const openId = view === 'snapshot' ? viewed?.id : page?.id
+  const viewedAt = openId ? requests.findIndex(({ id }) => id === openId) : -1
   const shownAt = viewedAt >= 0 ? viewedAt : current ? requests.indexOf(current) : -1
   // A hidden selection steps from where it would sit: before the first older unpinned row, or the first newer one in a timeline.
   const older = current
     ? requests.findIndex((row) =>
         timeline
           ? row.sentAt > current.sentAt
-          : !pinnedIds.includes(row.id) && row.sentAt < current.sentAt,
+          : !isPageItem(row) && !pinnedIds.includes(row.id) && row.sentAt < current.sentAt,
       )
     : -1
   const before = shownAt >= 0 ? shownAt - 1 : (older < 0 ? requests.length : older) - 1
   const after = shownAt >= 0 ? shownAt + 1 : older
-  const select = (row: Row | SnapshotItem) => {
+  const select = (row: Row | SnapshotItem | PageItem) => {
+    if (isPageItem(row)) {
+      setPageId(row.id)
+      setView('page')
+      return
+    }
     if (isSnapshotItem(row)) {
       setViewed(row.snapshot)
       setView('snapshot')
@@ -215,11 +229,12 @@ export function App({ tabId }: { tabId: number }) {
     setFollow(row.id === newestOwn)
     setView('details')
   }
-  const onPrevious = current && before >= 0 ? () => select(requests[before]) : undefined
-  const onNext = current && after >= 0 && after <= last ? () => select(requests[after]) : undefined
+  const from = current || viewedAt >= 0
+  const onPrevious = from && before >= 0 ? () => select(requests[before]) : undefined
+  const onNext = from && after >= 0 && after <= last ? () => select(requests[after]) : undefined
 
   useEffect(() => {
-    if (view !== 'details' && view !== 'snapshot') return
+    if (view !== 'details' && view !== 'snapshot' && view !== 'page') return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as Element
@@ -264,7 +279,9 @@ export function App({ tabId }: { tabId: number }) {
     if (!wide) setSidebarOpen(false)
   }
   const showsDetails =
-    !['console', 'match-patterns', 'settings'].includes(view) && !(view === 'snapshot' && viewed)
+    !['console', 'match-patterns', 'settings'].includes(view) &&
+    !(view === 'snapshot' && viewed) &&
+    !page
   // Match patterns has Upload, and empty Request Details its own call to action.
   const viewHasPrimary = view === 'match-patterns' || (showsDetails && !current)
   const sidebarLabel = sidebarOpen ? 'Hide Captured Requests' : 'Show Captured Requests'
@@ -421,7 +438,7 @@ export function App({ tabId }: { tabId: number }) {
                   }
                   collapsed={collapsed}
                   onToggle={toggleSection}
-                  selectedId={current?.id}
+                  selectedId={page?.id ?? current?.id}
                   onSelect={select}
                   onPick={closeOverlay}
                   pinnedRows={pinnedRows}
@@ -487,7 +504,7 @@ export function App({ tabId }: { tabId: number }) {
                         }
                         collapsed={collapsed}
                         onToggle={toggleSection}
-                        selectedId={viewedAt >= 0 ? viewed?.id : current?.id}
+                        selectedId={viewedAt >= 0 ? openId : current?.id}
                         onSelect={select}
                         onPick={closeOverlay}
                         order={requests}
@@ -534,6 +551,8 @@ export function App({ tabId }: { tabId: number }) {
             <MatchPatternsPage onBack={() => setView('details')} />
           ) : view === 'settings' ? (
             <SettingsPage onBack={() => setView('details')} />
+          ) : page ? (
+            <PageView page={page} />
           ) : view === 'snapshot' && viewed ? (
             <SnapshotView
               snapshot={viewed}

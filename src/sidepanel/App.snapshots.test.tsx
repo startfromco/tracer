@@ -8,6 +8,7 @@ import type { Recording } from '../domain/recording'
 import type { Snapshot } from '../domain/snapshot'
 import { putCapturedRequest, putRecording, putSnapshot } from '../storage/db'
 import { type FakePort, installFakeChrome } from '../testing/fake-chrome'
+import { ROW } from '../testing/rows'
 import { App } from './App'
 
 let fake: ReturnType<typeof installFakeChrome>
@@ -78,7 +79,7 @@ const openTimeline = async () => {
 const timelineList = () => screen.getByRole('listbox', { name: 'Recording timeline' })
 const items = () =>
   within(timelineList())
-    .queryAllByRole('option')
+    .queryAllByRole('option', ROW)
     .map((option) => option.textContent)
 
 test('Snapshots sit among the timeline requests in time order with their offsets, and new ones arrive live', async () => {
@@ -97,7 +98,7 @@ test('Snapshots sit among the timeline requests in time order with their offsets
   await waitFor(() => expect(items()).toHaveLength(4))
   const sections = within(timelineList()).getAllByRole('group')
   expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual(['/home', '/cart'])
-  expect(within(sections[1]).getByRole('option').textContent).toContain('+01:00.0')
+  expect(within(sections[1]).getByRole('option', ROW).textContent).toContain('+01:00.0')
 })
 
 const warning = () =>
@@ -129,7 +130,7 @@ const openSnapshot = async (stored = snapshot('s1', 5_000, 'home')) => {
   await putSnapshot(stored)
   render(<App tabId={3} />)
   await openTimeline()
-  fireEvent.click(await within(timelineList()).findByRole('option'))
+  fireEvent.click(await within(timelineList()).findByRole('option', ROW))
 }
 
 test('opening a Snapshot shows its PNG at full width with its offset, Recording name, URL and Copy URL; Back closes it', async () => {
@@ -204,7 +205,7 @@ test('on a narrow panel, opening a Snapshot closes the sidebar overlay', async (
   render(<App tabId={3} />)
   fireEvent.click(screen.getByRole('button', { name: 'Show Captured Requests' }))
   await openTimeline()
-  fireEvent.click(await within(timelineList()).findByRole('option'))
+  fireEvent.click(await within(timelineList()).findByRole('option', ROW))
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(viewer()).toBeDefined()
 })
@@ -216,9 +217,9 @@ test('selecting a request while a Snapshot is open shows it in Request Details',
   render(<App tabId={3} />)
   await openTimeline()
   await waitFor(() => expect(items()).toHaveLength(2))
-  fireEvent.click(within(timelineList()).getAllByRole('option')[0])
+  fireEvent.click(within(timelineList()).getAllByRole('option', ROW)[0])
   expect(viewer()).toBeDefined()
-  fireEvent.click(within(timelineList()).getAllByRole('option')[1])
+  fireEvent.click(within(timelineList()).getAllByRole('option', ROW)[1])
   expect(screen.queryByRole('region', { name: 'Snapshot' })).toBeNull()
 })
 
@@ -230,7 +231,7 @@ test('arrow keys and j/k step onto Snapshots in the timeline, focusing and openi
   render(<App tabId={3} />)
   await openTimeline()
   await waitFor(() => expect(items()).toHaveLength(3))
-  const options = () => within(timelineList()).getAllByRole('option')
+  const options = () => within(timelineList()).getAllByRole('option', ROW)
   fireEvent.click(options()[0])
   fireEvent.keyDown(options()[0], { key: 'ArrowDown' })
   expect(document.activeElement).toBe(options()[1])
