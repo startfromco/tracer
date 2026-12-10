@@ -112,7 +112,7 @@ test('selecting a timeline Page Visit shows its page view', async () => {
   await putCapturedRequest(request('/home-hit', 500, 'home'))
   render(<App tabId={3} />)
   await openTimeline()
-  fireEvent.click(await within(timelineList()).findByRole('option', { name: 'Page /home' }))
+  fireEvent.click(await within(timelineList()).findByRole('option', { name: 'Page Visit /home' }))
   expect(title()).toBe('/home')
   expect(screen.getByRole('main').textContent).toContain('https://shop.example.com/home')
 })
@@ -140,7 +140,7 @@ test('a timeline from another tab, with nothing selected, still has one tabbable
   await waitFor(() => expect(items()).toHaveLength(2))
   const options = within(timelineList()).getAllByRole('option')
   expect(options.filter((o) => o.tabIndex === 0)).toEqual([
-    within(timelineList()).getByRole('option', { name: 'Page /home' }),
+    within(timelineList()).getByRole('option', { name: 'Page Visit /home' }),
   ])
 })
 

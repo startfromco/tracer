@@ -41,7 +41,7 @@ import {
 } from './ExportDialog'
 import { HistoryFilters, HistorySidebar, type Row } from './HistorySidebar'
 import { MatchPatternsPage } from './MatchPatternsPage'
-import { PageView } from './PageView'
+import { PageVisitView } from './PageVisitView'
 import { PasteDialog } from './PasteDialog'
 import { PendingRestoreBanner } from './PendingRestoreBanner'
 import { RecordingsPanel } from './RecordingsPanel'
@@ -58,7 +58,7 @@ import { Tooltip, TooltipProvider } from './ui/tooltip'
 import { usePanelConnection } from './usePanelConnection'
 import { usePermission } from './usePermission'
 
-type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot' | 'page'
+type View = 'details' | 'console' | 'match-patterns' | 'settings' | 'snapshot' | 'page-visit'
 
 const SIDEBAR_PINNED_KEY = 'tracer:sidebar-pinned'
 
@@ -197,7 +197,7 @@ export function App({ tabId }: { tabId: number }) {
     list.find((request) => request.id === selectedId) ??
     list.find((request) => request.id === newestOwn)
   const page =
-    view === 'page'
+    view === 'page-visit'
       ? requests.find((row): row is PageItem => isPageItem(row) && row.id === pageId)
       : undefined
   // An open Snapshot or Page Visit in the shown order is where stepping starts.
@@ -217,7 +217,7 @@ export function App({ tabId }: { tabId: number }) {
   const select = (row: Row | SnapshotItem | PageItem) => {
     if (isPageItem(row)) {
       setPageId(row.id)
-      setView('page')
+      setView('page-visit')
       return
     }
     if (isSnapshotItem(row)) {
@@ -229,12 +229,12 @@ export function App({ tabId }: { tabId: number }) {
     setFollow(row.id === newestOwn)
     setView('details')
   }
-  const from = current || viewedAt >= 0
-  const onPrevious = from && before >= 0 ? () => select(requests[before]) : undefined
-  const onNext = from && after >= 0 && after <= last ? () => select(requests[after]) : undefined
+  const canStep = current || viewedAt >= 0
+  const onPrevious = canStep && before >= 0 ? () => select(requests[before]) : undefined
+  const onNext = canStep && after >= 0 && after <= last ? () => select(requests[after]) : undefined
 
   useEffect(() => {
-    if (view !== 'details' && view !== 'snapshot' && view !== 'page') return
+    if (view !== 'details' && view !== 'snapshot' && view !== 'page-visit') return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as Element
@@ -552,7 +552,7 @@ export function App({ tabId }: { tabId: number }) {
           ) : view === 'settings' ? (
             <SettingsPage onBack={() => setView('details')} />
           ) : page ? (
-            <PageView page={page} />
+            <PageVisitView page={page} />
           ) : view === 'snapshot' && viewed ? (
             <SnapshotView
               snapshot={viewed}

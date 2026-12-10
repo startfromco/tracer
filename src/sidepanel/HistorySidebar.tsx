@@ -50,7 +50,7 @@ export function HistorySidebar({
   collapsed: ReadonlySet<string>
   onToggle: (sectionKey: string) => void
   selectedId?: string
-  /** A Snapshot selected opens in the viewer, a Page Visit in the page view. */
+  /** A Snapshot selected opens in the viewer, a Page Visit in its own view. */
   onSelect: (item: Row | SnapshotItem | PageItem) => void
   onPick: () => void
   /** Pinned requests, kept out of `days`. */
@@ -179,7 +179,8 @@ function Section({
       <div
         role="option"
         data-id={page.id}
-        aria-label={`Page ${visit.path}`}
+        aria-label={`Page Visit ${visit.path}`}
+        aria-keyshortcuts="ArrowLeft ArrowRight"
         aria-selected={selected}
         tabIndex={tabbable ? 0 : -1}
         onClick={() => onPick(page)}
@@ -188,6 +189,9 @@ function Section({
           if (event.key === 'Enter' || event.key === ' ') onPick(page)
           else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
             onStep(page, event.key === 'ArrowDown' ? 1 : -1)
+          // As in a tree: Left collapses the Page Visit, Right expands it.
+          else if ((event.key === 'ArrowLeft' && open) || (event.key === 'ArrowRight' && !open))
+            onToggle()
           else return
           event.preventDefault()
         }}
@@ -215,7 +219,7 @@ function Section({
         </span>
         <Button
           variant="icon"
-          aria-label={visit.path}
+          aria-label={`${visit.path} requests`}
           aria-expanded={open}
           tabIndex={-1}
           onClick={(event) => {

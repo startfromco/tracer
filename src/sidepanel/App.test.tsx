@@ -880,9 +880,9 @@ test('the history groups requests by day, then by Page Visit with its path, star
   const text = list.textContent ?? ''
   expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'))
   expect(text.indexOf('Yesterday')).toBeLessThan(text.indexOf('Nov 19, 2026'))
-  const visit = screen.getByRole('button', { name: '/' })
+  const visit = screen.getByRole('button', { name: '/ requests' })
   expect(visit.getAttribute('aria-expanded')).toBe('true')
-  const page = screen.getByRole('option', { name: 'Page /' })
+  const page = screen.getByRole('option', { name: 'Page Visit /' })
   expect(within(page).getByText('/').classList).toContain('font-mono')
   const started = new Date(now - 60_000).toLocaleTimeString([], {
     hour: '2-digit',
@@ -905,7 +905,7 @@ test('selecting a Page Visit shows its Route and decoded query parameters, and k
   const home = onPage('v1', 'https://shop.com/?utm_source=mail%20list&gclid=abc')
   await putCapturedRequest({ ...hit('a', 'page_view', 1000), ...home })
   render(<App tabId={3} />)
-  const page = await screen.findByRole('option', { name: 'Page /' })
+  const page = await screen.findByRole('option', { name: 'Page Visit /' })
   fireEvent.click(page)
   expect(page.getAttribute('aria-selected')).toBe('true')
   expect(title()).toBe('/')
@@ -914,7 +914,7 @@ test('selecting a Page Visit shows its Route and decoded query parameters, and k
   expect(main.textContent).toContain('shop.com · 2 parameters')
   expect(within(main).getByText('utm_source').nextElementSibling?.textContent).toBe('mail list')
   expect(within(main).getByText('gclid').nextElementSibling?.textContent).toBe('abc')
-  expect(within(main).getByRole('button', { name: 'Copy URL' })).toBeDefined()
+  expect(within(main).getByRole('button', { name: 'Copy Route' })).toBeDefined()
   expect(within(screen.getByRole('group', { name: '/' })).getAllByRole('option', ROW)).toHaveLength(
     1,
   )
@@ -930,8 +930,8 @@ test('a Page Visit whose Route has no query says so', async () => {
     ...onPage('v1', 'https://shop.com/cart'),
   })
   render(<App tabId={3} />)
-  fireEvent.click(await screen.findByRole('option', { name: 'Page /cart' }))
-  expect(screen.getByRole('main').textContent).toContain('This page URL has no query parameters.')
+  fireEvent.click(await screen.findByRole('option', { name: 'Page Visit /cart' }))
+  expect(screen.getByRole('main').textContent).toContain('This Route has no query parameters.')
 })
 
 test('the chevron collapses a Page Visit without selecting it, and a collapsed Page Visit stays selectable', async () => {
@@ -941,12 +941,32 @@ test('the chevron collapses a Page Visit without selecting it, and a collapsed P
     ...onPage('v1', 'https://shop.com/?q=1'),
   })
   render(<App tabId={3} />)
-  const page = await screen.findByRole('option', { name: 'Page /' })
-  fireEvent.click(screen.getByRole('button', { name: '/', expanded: true }))
+  const page = await screen.findByRole('option', { name: 'Page Visit /' })
+  fireEvent.click(screen.getByRole('button', { name: '/ requests', expanded: true }))
   expect(page.getAttribute('aria-selected')).toBe('false')
   expect(screen.queryByRole('option', { name: /page_view/ })).toBeNull()
-  fireEvent.click(screen.getByRole('option', { name: 'Page /' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Page Visit /' }))
   expect(title()).toBe('/')
+})
+
+test('the arrow keys reach a Page Visit row, and Left and Right collapse and expand it', async () => {
+  setWide(true)
+  const home = onPage('v1', 'https://shop.com/?q=1')
+  await putCapturedRequest({ ...hit('a', 'a', 1000), ...home })
+  await putCapturedRequest({ ...hit('b', 'b', 2000), ...home })
+  render(<App tabId={3} />)
+  await vi.waitFor(() => expect(optionTitles()).toEqual(['b', 'a']))
+  fireEvent.keyDown(screen.getAllByRole('option', ROW)[0], { key: 'ArrowUp' })
+  const page = screen.getByRole('option', { name: 'Page Visit /' })
+  expect(document.activeElement).toBe(page)
+  expect(title()).toBe('/')
+  fireEvent.keyDown(page, { key: 'ArrowLeft' })
+  expect(screen.getByRole('button', { name: '/ requests' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  )
+  expect(screen.queryAllByRole('option', ROW)).toHaveLength(0)
+  fireEvent.keyDown(page, { key: 'ArrowRight' })
+  expect(optionTitles()).toEqual(['b', 'a'])
 })
 
 test('keyboard stepping follows the grouped order and skips collapsed sections', async () => {
@@ -967,11 +987,11 @@ test('keyboard stepping follows the grouped order and skips collapsed sections',
   fireEvent.keyDown(a3, { key: 'ArrowDown' })
   expect(title()).toBe('a1')
   expect(document.activeElement).toBe(a1)
-  fireEvent.click(screen.getByRole('button', { name: '/b' }))
+  fireEvent.click(screen.getByRole('button', { name: '/b requests' }))
   // A collapsed Page Visit's own row is still stepped onto; its requests are skipped.
   fireEvent.keyDown(a1, { key: 'ArrowDown' })
   expect(title()).toBe('/b')
-  expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Page /b' }))
+  expect(document.activeElement).toBe(screen.getByRole('option', { name: 'Page Visit /b' }))
   fireEvent.keyDown(document.body, { key: 'j' })
   expect(title()).toBe('/c')
   fireEvent.keyDown(document.body, { key: 'j' })

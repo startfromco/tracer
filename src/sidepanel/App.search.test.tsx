@@ -134,7 +134,7 @@ test('a search keeps the Page Visit counts of the whole visit', async () => {
   await open({ ...ga4('a', 'page_view', 1000), page }, { ...api('cart', 2000), page })
   type('cart')
   expect(rows()).toEqual(['/cart'])
-  expect(screen.getByRole('option', { name: 'Page /shop' }).textContent).toContain(
+  expect(screen.getByRole('option', { name: 'Page Visit /shop' }).textContent).toContain(
     '1 analytics · 1 API',
   )
 })
