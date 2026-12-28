@@ -16,7 +16,7 @@ Load it: `chrome://extensions` → enable Developer mode → **Load unpacked** �
 ## Layout
 
 - `manifest.config.ts` — manifest source (version comes from `package.json`)
-- `public/icons/` — toolbar and store icons (16, 32, 48, 128, plus a 512 asset), rasterised from `icon.svg`
+- `public/icons/` — toolbar and store icons (16, 32, 48, 128, plus a 512 asset). `icon.svg` is the source for 128 and 512; 16, 32 and 48 leave out its grid lines, so don't re-render those from it
 - `src/background/` — service worker
 - `src/sidepanel/` — React side panel UI
 
