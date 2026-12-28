@@ -1,6 +1,9 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <title>Tracer</title>
-  <!-- Source art for public/icons/icon{16,32,48,128,512}.png. Flat: square canvas, Google Blue, no shadow. -->
-  <rect width="1024" height="1024" fill="#8AB4F8" />
-  <path d="M176 200 H848 L604 560 V824 H420 V560 Z" fill="#ffffff" />
+  <defs><clipPath id="tracer-tile"><rect width="1024" height="1024" rx="225"/></clipPath></defs>
+  <g clip-path="url(#tracer-tile)">
+    <rect width="1024" height="1024" fill="#3578E5" />
+    <path d="M128 128h768v192h-768zM192 320h640v64h-640zM256 384h512v64h-512zM320 448h384v64h-384zM384 512h256v384h-256z" fill="#FFFFFF" />
+    <path d="M64 0V1024M0 64H1024M128 0V1024M0 128H1024M192 0V1024M0 192H1024M256 0V1024M0 256H1024M320 0V1024M0 320H1024M384 0V1024M0 384H1024M448 0V1024M0 448H1024M512 0V1024M0 512H1024M576 0V1024M0 576H1024M640 0V1024M0 640H1024M704 0V1024M0 704H1024M768 0V1024M0 768H1024M832 0V1024M0 832H1024M896 0V1024M0 896H1024M960 0V1024M0 960H1024" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="5" />
+  </g>
 </svg>
