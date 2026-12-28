@@ -1,6 +1,8 @@
 # Tracer
 
-<img src="public/icons/icon512.png" width="128" height="128" alt="Tracer icon: a white pixel funnel on a blue rounded tile">
+<p align="center">
+  <img src="public/icons/icon512.png" width="128" height="128" alt="Tracer icon: a white pixel funnel on a blue rounded tile">
+</p>
 
 Chrome extension (Manifest V3) that intercepts network requests matching user-defined matchers and shows them in a side panel.
 
